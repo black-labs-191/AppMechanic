@@ -30,6 +30,37 @@ public class ArchiveTest {
         String path = "assets/studio.json";
         try (Archive a = new Archive(new File("out/AppMechanic.apk"))) {
             check(a.entries.containsKey("classes.dex"));
+            VisualIndex index = new VisualIndex(a);
+            check(index.manifest(a).getString("name").equals("com.blacklabs.appmechanic"));
+            check(index.layouts.containsValue("welcome_dialog"));
+            check(index.find(a,"WELCOME TO").length()==1);
+            check(index.find(a,"not a sample string").length()==0);
+            String layout = index.layouts.keySet().iterator().next();
+            JSONArray controls = index.screen(a, layout);
+            check(controls.length() == 4);
+            check(controls.getJSONObject(0).getString("label").equals("Welcome to Studio"));
+            check(controls.getJSONObject(2).getString("kind").equals("switch"));
+            mustFail(() -> index.screen(a, "classes.dex"));
+            File wrapped = File.createTempFile("wrapped", ".zip");
+            wrapped.deleteOnExit();
+            try (ZipOutputStream out = new ZipOutputStream(new FileOutputStream(wrapped))) {
+                for (String name : a.entries.keySet()) {
+                    out.putNextEntry(new ZipEntry("Package/" + name));
+                    a.write(name, out, Archive.MAX, true);
+                }
+            }
+            try (Archive nested = new Archive(wrapped)) {
+                check(nested.wrapped && nested.entries.keySet().equals(a.entries.keySet()));
+                VisualIndex nestedIndex = new VisualIndex(nested);
+                check(nestedIndex.manifest(nested).getString("name").equals("com.blacklabs.appmechanic"));
+                check(nestedIndex.screen(nested,layout).length()==4);
+                check(Arrays.equals(nested.read(path,Archive.TEXT,true),a.read(path,Archive.TEXT,true)));
+            }
+            try (Archive bad = new Archive(fixture("res/layout/bad.xml"))) {
+                VisualIndex invalid = new VisualIndex(bad);
+                mustFail(() -> invalid.screen(bad,"res/layout/bad.xml"));
+                mustFail(() -> invalid.manifest(bad));
+            }
             check(a.search("WELCOME").contains(path));
             byte[] original = a.read(path, Archive.TEXT, true);
             JSONObject config = new JSONObject(Archive.text(original));

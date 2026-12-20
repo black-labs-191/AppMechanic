@@ -22,6 +22,7 @@ public final class Main extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private WebView web;
     private Archive archive;
+    private VisualIndex visuals;
     private File temporary;
     private JSONObject picker;
     private static final String HOME = "file:///android_asset/index.html";
@@ -78,6 +79,7 @@ public final class Main extends Activity {
         if (archive != null) try { archive.close(); } catch (IOException ignored) {}
         if (temporary != null) temporary.delete();
         archive = null;
+        visuals = null;
         temporary = null;
     }
 
@@ -100,7 +102,7 @@ public final class Main extends Activity {
             try {
                 JSONObject req = new JSONObject(input);
                 String op = req.getString("op");
-                if (op.equals("import") || op.equals("extract") || op.equals("export") || op.equals("replace"))
+                if (op.equals("layoutExport") || op.equals("import") || op.equals("extract") || op.equals("export") || op.equals("replace"))
                     runOnUiThread(() -> choose(req));
                 else if (op.equals("ai")) runOnUiThread(() -> ask(req));
                 else worker.execute(() -> process(req, null));
@@ -109,12 +111,15 @@ public final class Main extends Activity {
     }
 
     private void choose(JSONObject req) {
-        boolean save = Arrays.asList("extract", "export").contains(req.optString("op"));
+        boolean save = Arrays.asList("extract", "export", "layoutExport").contains(req.optString("op"));
         Intent intent = new Intent(save ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(req.optString("op").equals("replace") ? "image/*" : "*/*");
         if (save) {
-            if (req.optString("op").equals("export")) {
+            if (req.optString("op").equals("layoutExport")) {
+                intent.setType("application/xml");
+                intent.putExtra(Intent.EXTRA_TITLE, "studio_preview.xml");
+            } else if (req.optString("op").equals("export")) {
                 intent.setType("application/zip");
                 intent.putExtra(Intent.EXTRA_TITLE, req.optBoolean("only") ? "changes.zip" : "assets.zip");
             } else {
@@ -156,23 +161,25 @@ public final class Main extends Activity {
                 }
             }
             candidate = new Archive(apk);
-            PackageInfo pkg = getPackageManager().getPackageArchiveInfo(apk.getPath(), PackageManager.GET_PERMISSIONS
+            VisualIndex index = new VisualIndex(candidate);
+            PackageInfo pkg = candidate.wrapped ? null : getPackageManager().getPackageArchiveInfo(apk.getPath(), PackageManager.GET_PERMISSIONS
                     | PackageManager.GET_ACTIVITIES | PackageManager.GET_SERVICES
                     | PackageManager.GET_PROVIDERS | PackageManager.GET_RECEIVERS);
-            if (pkg == null) throw new IOException("Android cannot read this package. Choose a standalone APK.");
             JSONArray files = new JSONArray();
-            for (ZipEntry e : candidate.entries.values()) {
-                String name = e.getName();
+            for (String name : candidate.entries.keySet()) {
+                ZipEntry e = candidate.entries.get(name);
                 files.put(new JSONArray().put(name).put(e.getSize()).put(Archive.kind(name)).put(Archive.editable(name)));
             }
-            JSONObject info = new JSONObject().put("name", pkg.packageName).put("version", pkg.versionName)
+            JSONObject info = pkg == null ? index.manifest(candidate) : new JSONObject().put("name", pkg.packageName).put("version", pkg.versionName)
                     .put("min", pkg.applicationInfo.minSdkVersion).put("target", pkg.applicationInfo.targetSdkVersion)
                     .put("activities", componentNames(pkg.activities)).put("services", componentNames(pkg.services))
                     .put("receivers", componentNames(pkg.receivers)).put("providers", componentNames(pkg.providers))
-                    .put("sample", uri == null).put("size", apk.length()).put("files", files)
                     .put("permissions", pkg.requestedPermissions == null ? new JSONArray() :
                             new JSONArray(Arrays.asList(pkg.requestedPermissions)));
+            info.put("sample", uri == null).put("size", apk.length()).put("files", files)
+                    .put("layouts", index.list()).put("wrapped",candidate.wrapped);
             clearProject();
+            visuals = index;
             archive = candidate;
             temporary = uri == null ? null : apk;
             return info;
@@ -200,6 +207,15 @@ public final class Main extends Activity {
             switch (op) {
                 case "import": case "demo": result = load(uri); break;
                 case "close": clearProject(); break;
+                case "layoutFind": result = visuals.find(archive, req.getString("term")); break;
+                case "layout": result = visuals.screen(archive,path); break;
+                case "layoutExport":
+                    byte[] data = req.getString("value").getBytes(StandardCharsets.UTF_8);
+                    if (data.length > Archive.MB) throw new IOException("Layout is too large.");
+                    try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                        out.write(data);
+                    }
+                    break;
                 case "search": result = new JSONArray(archive.search(req.getString("term"))); break;
                 case "read":
                     boolean original = req.optBoolean("original");

@@ -1,5 +1,6 @@
 """Exercise the packaged frontend using a simulated Android bridge."""
 import json
+import xml.etree.ElementTree as ET
 import os
 import shutil
 from functools import partial
@@ -35,11 +36,17 @@ with sync_playwright() as pw:
             result = {name:"com.blacklabs.appmechanic", sample:op==="demo", version:"1.0.0",
               min:26, target:35, size:100000, permissions:["android.permission.INTERNET"],
               activities:["Main"], services:[], providers:[], receivers:[],
+              layouts:[["res/layout/welcome_dialog.xml","welcome_dialog"]],
               files:[[samplePath,132,"text",true],["classes.dex",100,"binary",false],
               ["assets/<script>alert(1)</script>.txt",20,"text",true],
               ["assets/mark.png",150,"image",true]]};
             break;
-          case "ai": result = JSON.stringify({...JSON.parse(value),title:"Welcome 🐳"}); break;
+          case "layoutFind": result=["res/layout/welcome_dialog.xml"]; break;
+          case "layout":
+            result=[{kind:"text",label:"Welcome to Studio"},{kind:"text",label:"Keep your projects and recent edits in one place."},
+              {kind:"switch",label:"Show tips on startup"},{kind:"button",label:"Get started"}]; break;
+          case "layoutExport": window.xml=value; break;
+          case "ai": result = !value.startsWith("{")?"Hello there":JSON.stringify({...JSON.parse(value),title:"Welcome 🐳"}); break;
           case "read": result = path.endsWith(".png")?"mark.png":saved; break;
           case "search": result = [samplePath]; break;
           case "save": saved = value; result = {[path]:value.length}; break;
@@ -65,6 +72,53 @@ with sync_playwright() as pw:
         fits()
     page.set_viewport_size({'width': 390, 'height': 844})
     page.screenshot(path="out/home.png")
+    click('v-start')
+    expect(page.locator('.block')).to_have_count(4)
+    for width in (320, 390):
+        page.set_viewport_size({'width': width,'height': 844})
+        fits()
+    page.locator('.block.switch').click()
+    page.screenshot(path='out/designer.png',full_page=True)
+    click('v-remove')
+    expect(page.locator('.block')).to_have_count(3)
+    click('v-undo')
+    expect(page.locator('.block.switch')).to_be_visible()
+    click('v-redo')
+    click('v-hide')
+    expect(page.locator('.noLayer')).to_be_visible()
+    click('v-hide')
+    click('v-compare')
+    expect(page.locator('.block')).to_have_count(4)
+    click('v-compare')
+    click('v-select')
+    click('v-ai')
+    page.locator('#rewrite').fill('Shorter')
+    click('v-request')
+    expect(page.locator('#after')).to_have_text('Hello there')
+    click('v-use')
+    expect(page.locator('.chosen')).to_have_text('Hello there')
+    page.locator('#labelEdit').fill('Hello <example> & "friend"')
+    expect(page.locator('.chosen')).to_contain_text('Hello <example>')
+    click('v-advanced')
+    model = json.loads(page.locator('#model').input_value())
+    model['accent']='#2255aa'
+    model['rows'][0]['size']=19
+    page.locator('#model').fill(json.dumps(model))
+    click('v-apply')
+    expect(page.locator('.chosen')).to_have_css('font-size','19px')
+    click('v-export')
+    page.wait_for_function('window.xml !== undefined')
+    xml=page.evaluate('window.xml')
+    root=ET.fromstring(xml)
+    assert root.find("Switch") is None and "<example>" in root[0].get("{http://schemas.android.com/apk/res/android}text") and "#2255aa" in xml
+    Path('out/studio_preview.xml').write_text(xml)
+    click('back')
+    click('v-open')
+    expect(page.locator('.block')).to_have_count(3)
+    click('v-reset')
+    click('back')
+    click('home')
+    click('overview')
     click('play')
     expect(page.locator('#source')).to_be_visible()
     fits()
@@ -101,6 +155,17 @@ with sync_playwright() as pw:
     click('back')
     click('home')
     click('import')
+    click('v-start')
+    click('v-find')
+    page.locator('#labelQuery').fill('welcome')
+    click('v-search')
+    expect(page.locator('#screens .item')).to_have_count(1)
+    click('v-clear')
+    page.locator('#layoutSearch').fill('welcome')
+    click('v-open')
+    expect(page.locator('.block')).to_have_count(4)
+    click('back')
+    click('overview')
     click('components')
     expect(page.locator('#overlay')).to_contain_text('Main')
     click('dismiss')

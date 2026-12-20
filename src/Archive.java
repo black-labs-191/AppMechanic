@@ -15,6 +15,7 @@ final class Archive implements Closeable {
     final Map<String, ZipEntry> entries = new TreeMap<>();
     final Map<String, byte[]> edits = new LinkedHashMap<>();
     private final ZipFile zip;
+    boolean wrapped;
 
     Archive(File file) throws IOException {
         zip = new ZipFile(file);
@@ -37,7 +38,21 @@ final class Archive implements Closeable {
                         throw new IOException("Unsafe archive path.");
                 if (entries.put(path, item) != null) throw new IOException("Duplicate file.");
             }
-            if (!entries.containsKey("AndroidManifest.xml")) throw new IOException("Select an Android APK.");
+            if (!entries.containsKey("AndroidManifest.xml")) {
+                String prefix = null;
+                for (String path : entries.keySet()) {
+                    if (!path.endsWith("/AndroidManifest.xml")) continue;
+                    if (prefix != null) throw new IOException("Select a ZIP containing one Android package.");
+                    prefix = path.substring(0, path.lastIndexOf('/')+1);
+                }
+                if (prefix == null) throw new IOException("Choose an APK or ZIP with an Android manifest.");
+                Map<String,ZipEntry> normalized = new TreeMap<>();
+                for (Map.Entry<String,ZipEntry> e : entries.entrySet())
+                    if (e.getKey().startsWith(prefix)) normalized.put(e.getKey().substring(prefix.length()), e.getValue());
+                entries.clear();
+                entries.putAll(normalized);
+                wrapped = true;
+            }
         } catch (IOException | RuntimeException e) {
             close();
             throw e;

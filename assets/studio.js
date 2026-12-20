@@ -1,5 +1,8 @@
 'use strict';
 const paths = {
+  undo:'M9 4 3 10l6 6M3 10h11q7 0 7 9',
+  redo:'M15 4l6 6-6 6M21 10H10q-7 0-7 9',
+  screen:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2ZM11 18h2',
   help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4.7 2.5Q12 12.5 12 14M12 17h.01',
   plus:'M12 5v14M5 12h14',
   back:'M20 12H4m7-7-7 7 7 7',
@@ -67,19 +70,21 @@ function render(name,content,title){
   dismiss();
   const top= title ? '<div class="row">'+round('back','Back','back')+'<h2>'+title+'</h2></div>' : logo;
   $('main').innerHTML='<header>'+top+round('help','Help','help')+'</header>'+content;
-  $('nav').hidden=!project || name==='editor';
+  $('nav').hidden=!project || name==='editor' || name==='design';
   document.body.classList.toggle('tabs',!$('nav').hidden);
   $('nav').innerHTML=[['home','Home','home'],['overview','Overview','box'],['files','Files','folder'],['changes','Changes'+(count()?' ('+count()+')':''),'edit']]
     .map(([op,label,symbol])=>btn(op,label,name===op?'active':'',symbol)).join('');
   window.scrollTo(0,0);
 }
-const count=()=>Object.keys(edits).length;
+const count=()=>Object.keys(edits).length+visualChanges().length;
 function home(){
   const tile=(op,symbol,color,title,description)=>btn(op,'<div class="between">'+badge(symbol,color)+icon('launch')+'</div><h3>'+title+'</h3><p>'+description+'</p>','tile');
   const recent=project?btn('overview',badge('box')+'<div class="grow"><h3>'+esc(project.name)+'</h3><p>'+project.files.length+' files · '+count()+' changes</p></div>'+icon('arrow'),'card item'):
     btn('play',badge('sliders','orange')+'<div class="grow"><h3>Popup playground</h3><p>Edit a sample welcome screen</p></div>'+icon('arrow'),'card item');
-  render('home','<div class="hero"><img alt="" src="layers.svg"><div class="tag"><i class="dot"></i> On device</div><h1>APK Studio</h1><p>Explore, edit and export your app’s assets.</p>'+
-    btn('import','Import APK','primary','plus')+'</div>'+
+  render('home','<div class="hero"><img alt="" src="layers.svg"><div class="tag"><i class="dot"></i> On device</div><h1>APK Studio</h1><p>Preview layouts and edit app assets.</p>'+
+    btn('import','APK or ZIP','primary','plus')+'</div>'+
+    '<button data-op="v-start" class="item card visualEntry">'+badge('screen','teal')+
+      '<div class="grow"><h3>Live designer</h3><p>'+(project?(project.layouts||[]).length+' layouts · Quick & advanced edits':'Try editing a sample dialog')+'</p></div>'+icon('arrow')+'</button>'+
     '<section><h2>'+(project?'Continue editing':'Try a sample')+'</h2>'+recent+'</section>'+
     '<section><div class="between"><h2>Toolbox</h2><span class="pill">'+(project?'Current APK':'Sample APK')+'</span></div><div class="grid">'+
     tile('files','folder','blue','File explorer','Browse package files')+
@@ -89,14 +94,15 @@ function home(){
     '</div></section><footer>'+icon('lock')+'Local by default · AI is optional</footer>');
 }
 function help(){
-  sheet('About AppMechanic','<h3>Open a standalone APK</h3><p>Use packages you own or have permission to edit. Import reads a private copy up to 512 MiB. Files are indexed locally and extracted on demand. The package is never launched.</p>'+
+  sheet('About AppMechanic','<h3>Open an APK or ZIP</h3><p>Use packages you own or have permission to edit. Import reads a private copy up to 512 MiB. Files are indexed locally and extracted on demand. The package is never launched.</p>'+
+    '<h3>Live designer</h3><p>Import an APK or ZIP containing one compiled Android package. Select a static XML layout and tap a control to edit it. Some labels are placeholders. Export a simplified XML draft for your source project. Changes here are separate from asset edits.</p>'+
     '<h3>Work with assets</h3><p>Edit UTF-8 text up to 256 KiB and replace PNG, JPEG or WebP files up to 4 MiB inside assets/. Compiled files are read-only. To change an app’s behavior, rebuild its source with the exported assets.</p>'+
     '<h3>Optional AI</h3><p>AI uses your own OpenAI API key for one request. Review the file and remove secrets first. No APK is uploaded.</p>'+
-    '<h3>Session storage</h3><p>Export before closing, switching apps or importing again. Android can reclaim the session. Closing the project clears its copy and edits.</p><p>AppMechanic 1.0 · Black Labs</p>');
+    '<h3>Session storage</h3><p>Export before closing, switching apps or importing again. Android can reclaim the session. Closing the project clears its copy and edits.</p><p>AppMechanic 1.1 · Black Labs</p>');
 }
 async function openProject(op){
   const incoming=await request(op);
-  project=incoming;
+  project=incoming; resetDesigner();
   edits={}; contentPaths=null; query=''; filter='All'; page=0;
   current=null;
   dismiss();
@@ -118,9 +124,10 @@ async function tool(op){
 function overview(){
   const line=(title,value)=>'<div class="line"><p>'+title+'</p><b>'+esc(value)+'</b></div>';
   const n=project.files.filter(f=>f[3]).length;
-  render('overview','<div class="card pad"><div class="row">'+badge('box')+'<div class="grow"><span class="eyebrow">'+(project.sample?'Sample APK':'Imported APK')+'</span><h2>'+esc(project.name)+'</h2></div></div>'+
+  render('overview','<div class="card pad"><div class="row">'+badge('box')+'<div class="grow"><span class="eyebrow">'+(project.sample?'Sample APK':project.wrapped?'Imported ZIP':'Imported APK')+'</span><h2>'+esc(project.name)+'</h2></div></div>'+
     '<div class="mt">'+line('Version',project.version||'Unknown')+line('Package size',size(project.size))+line('Min / target SDK',project.min+' / '+project.target)+line('Total files',project.files.length)+line('Text and image assets',n)+'</div></div>'+
-    '<section><h2>Workspace</h2>'+btn('files','Browse files','wide primary','folder')+
+    '<section><h2>Workspace</h2>'+btn('v-start','Live designer · '+(project.layouts||[]).length+' layouts','wide primary','screen')+
+    btn('files','Browse files','wide secondary mt','folder')+
     btn('components','Manifest components','secondary wide mt','box')+
     btn('permissions','Permissions ('+project.permissions.length+')','secondary wide mt','shield')+
     (project.sample?btn('play','Popup playground','soft wide mt','sliders'):'')+
@@ -172,7 +179,9 @@ function results(){
 function changes(){
   const list=project.files.filter(f=>Object.prototype.hasOwnProperty.call(edits,f[0]));
   const assets=project.files.some(f=>f[0].startsWith('assets/'));
-  render('changes','<div class="card pad"><h2>'+list.length+' changed files</h2><p class="mt">Save a ZIP for your Android source project. Your APK stays unchanged. Export before leaving this session.</p>'+
+  const designs=visualChanges();
+  const designList=designs.map(d=>'<button class="item" data-op="v-open" data-path="'+esc(d.path)+'">'+badge('screen')+'<div class="grow">'+esc(d.name)+'<p>Open to export XML</p></div>'+icon('arrow')+'</button>').join('');
+  render('changes',(designs.length?'<h2>Layout drafts</h2><div class="card files mt">'+designList+'</div><p class="mt">Export layouts individually. Asset ZIPs exclude these drafts.</p><br>':'')+'<div class="card pad"><h2>'+list.length+' changed files</h2><p class="mt">Save a ZIP for your Android source project. Your APK stays unchanged. Export before leaving this session.</p>'+
     (list.length?btn('export','Export changes','primary wide mt','save'):'')+
     (assets?btn('all','Export all assets','secondary wide mt','folder'):'<p class="mt">No assets directory in this APK.</p>')+'</div>'+
     (list.length?'<section><h2>Review edits</h2><div class="card files">'+list.map(item).join('')+'</div></section>':btn('files','Browse files','soft wide mt','folder')),'Changes');
@@ -230,6 +239,7 @@ function leave(){
 function goBack(){
   if(pending) return true;
   if(!$('#overlay').hidden){ dismiss(); return true; }
+  if(view==='design'){ layoutLibrary(); return true; }
   if(view==='editor'){
     if($('#source') && $('#source').value!==draft) sheet('Discard your draft?',btn('discard','Discard draft','wide danger')+btn('dismiss','Keep editing'));
     else leave();
@@ -241,6 +251,7 @@ function goBack(){
   return true;
 }
 async function action(op,el){
+  if(op.startsWith('v-')) return designerAction(op,el);
   const path=current && current[0];
   switch(op){
     case 'dismiss': return dismiss();
@@ -253,7 +264,7 @@ async function action(op,el){
       break;
     case 'importNow': break;
     case 'close': return sheet('Close project?','<p>All session edits will be lost.</p>'+btn('dismiss','Keep editing')+btn('closeNow','Close project','wide danger'));
-    case 'closeNow': await request('close'); project=current=null; edits={}; return home();
+    case 'closeNow': await request('close'); resetDesigner(); project=current=null; edits={}; return home();
     case 'overview': return overview();
     case 'changes': return changes();
     case 'files': case 'play': case 'assistant': case 'permissions': case 'images': return tool(op);

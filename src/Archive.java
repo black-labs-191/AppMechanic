@@ -60,12 +60,21 @@ final class Archive implements Closeable {
     }
 
     static int copy(InputStream in, OutputStream out, int limit) throws IOException {
+        return copy(in, out, limit, null);
+    }
+
+    static int copy(InputStream in, OutputStream out, int limit, java.util.function.IntConsumer progress) throws IOException {
+        int checkpoint = 4 * MB;
         byte[] buf = new byte[32768];
         int total = 0, n;
         while ((n = in.read(buf)) != -1) {
             if (n > limit - total) throw new IOException("File exceeds the size limit.");
             out.write(buf, 0, n);
             total += n;
+            if (progress != null && total >= checkpoint) {
+                progress.accept(total);
+                checkpoint += 4 * MB;
+            }
         }
         return total;
     }

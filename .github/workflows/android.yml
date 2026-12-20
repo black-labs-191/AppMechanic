@@ -51,3 +51,9 @@ jobs:
           .sdk/android-15/apksigner verify --verbose out/verified/AppMechanic.apk
           .sdk/android-15/zipalign -c 4 out/verified/AppMechanic.apk
           sha256sum out/verified/AppMechanic.apk >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish tested standalone browser preview
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          archive: false
+          path: out/live/index.html
+          if-no-files-found: error

@@ -27,13 +27,15 @@ with sync_playwright() as pw:
       const original = %s;
       let saved = original;
       window.exported = null;
-      window.Mechanic = { send(raw) {
+      window.Mechanic = {
+        systemColors(){return "#205040,#d0fff0,#98e2bc";},
+        send(raw) {
         const {id, op, path, value, only} = JSON.parse(raw);
         let result = true;
         const samplePath = "assets/studio.json";
         switch(op){
-          case "import": case "demo":
-            result = {name:"com.blacklabs.appmechanic", sample:op==="demo", version:"1.0.0",
+          case "recent": case "import": case "demo":
+            result = {name:"com.blacklabs.appmechanic", sample:op==="demo", recentId:op==="demo"?null:"item-1", version:"1.2.0",
               min:26, target:35, size:100000, permissions:["android.permission.INTERNET"],
               activities:["Main"], services:[], providers:[], receivers:[],
               layouts:[["res/layout/welcome_dialog.xml","welcome_dialog"]],
@@ -100,6 +102,13 @@ with sync_playwright() as pw:
     page.locator('#labelEdit').fill('Hello <example> & "friend"')
     expect(page.locator('.chosen')).to_contain_text('Hello <example>')
     click('v-advanced')
+    page.locator('#fontSize').fill('23')
+    page.locator('#alignment').select_option('center')
+    click('v-style')
+    expect(page.locator('.chosen')).to_have_css('font-size','23px')
+    expect(page.locator('.chosen')).to_have_css('text-align','center')
+    click('v-advanced')
+    click('v-json')
     model = json.loads(page.locator('#model').input_value())
     model['accent']='#2255aa'
     model['rows'][0]['size']=19
@@ -190,6 +199,16 @@ with sync_playwright() as pw:
     click('edit')
     click('replace')
     expect(page.locator('.details')).to_contain_text('777 B')
+    click("back")
+    click("w-projects")
+    click("close")
+    click("closeNow")
+    click("w-projects")
+    click("w-recent-item-1")
+    expect(page.locator("main")).to_contain_text("com.blacklabs.appmechanic")
+    click("w-settings")
+    page.get_by_role("button",name="System",exact=True).click()
+    expect(page.locator("html")).to_have_attribute("data-accent","System")
     assert not errors, errors
     print("Mobile UI checks passed with simulated Android and AI responses")
     browser.close()

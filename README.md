@@ -1,6 +1,16 @@
-# AppMechanic
+# AppMechanic AI Pro
 
 A light Android workspace for inspecting APKs, previewing static layouts and editing source assets you own or have permission to change. Android 8.0+ with a current Android System WebView is required.
+
+## Phase 1 · Workspace and navigation
+
+See the [architecture audit](docs/AUDIT.md), [feature matrix](docs/MATRIX.md) and [tool integration review](docs/TOOLS.md). The Android shell uses Material 3 styling in the existing WebView. Tap the menu on mobile or use the desktop sidebar. Search Tools with Ctrl/Cmd+K. Customize up to six shortcuts and reorder with drag-and-drop or the arrows. Appearance settings include light, dark, AMOLED, motion, density and five accents. Android 12+ also offers the device accent. Preferences persist locally.
+
+The bell opens in-app activity for the latest 30 operations. Project history can reopen up to five original documents during the current Android activity. This relies on access granted by the system picker. Session edits are never written to the original. Export before switching projects or leaving the app.
+
+### Interactive browser preview
+
+After a successful build, run `python3 preview/build.py` and open `out/live/index.html` in a browser. The full test suite also generates this file. The GitHub Actions workflow publishes it separately. The offline preview includes the studio’s own packaged sample, with real metadata, files and extracted static layouts. Use **Try designer**, select a label, change its text, try **Advanced**, then download XML. The browser can extract individual original and edited files. Android is required for importing other packages, image replacement, ZIP export and the OpenAI editor. No user archives are embedded by the generator.
 
 ## Download the APK
 
@@ -13,7 +23,7 @@ Each push to `main` and each manual run creates a fresh debug signing key. If An
 From Home, tap **Live designer** for a sample dialog, or **APK or ZIP** to open a standalone APK or a ZIP containing one extracted Android package with a compiled manifest. Open **Live designer** on its overview. Use the dialog filter or **Find by visible text** to locate a static label. A ZIP may contain a single enclosing folder. The importer reads the package without installing or running it.
 
 - **Quick edit** updates the selected control while you type. Move, duplicate or remove a control, add new controls, change the accent, switch between screen and popup presentation, or hide the entire layer. Undo and redo apply to the current editing visit.
-- **Advanced** edits the preview model as JSON. Each row supports a label, alignment, size, color and kind. Apply the model before inspecting XML. **Original** compares your draft with the initial reconstruction.
+- **Advanced** opens a visual style editor with optional JSON editing. Each row supports a label, alignment, size, color and kind. Apply the model before inspecting XML. **Original** compares your draft with the initial reconstruction.
 - **AI rewrite** sends the selected label and instruction for a suggested replacement only after you confirm. You decide whether to apply it.
 - **XML** saves a simplified Android layout draft. A removed element is omitted and a hidden layer is marked gone. Save each layout separately. Reopen drafts through **Changes** while the project stays open.
 
@@ -23,7 +33,7 @@ The reader indexes up to 4,096 layouts and reads resource tables up to 24 MiB. E
 
 ## Asset editor
 
-Install the debug build from `out/AppMechanic.apk` on a test device. From Home, select **Popup playground**. The sample reads this app’s APK. Tap **Toggle popup**, **Preview**, then **Save edit**. Go back and select **Changes → Export changes**. Open the resulting ZIP to see `assets/studio.json` with the edited setting. This setting controls the preview, not other apps.
+Install the debug build from `out/AppMechanic.apk` on a test device. From Tools, select **Popup playground**. The sample reads this app’s APK. Tap **Toggle popup**, **Preview**, then **Save edit**. Go back and select **Changes → Export changes**. Open the resulting ZIP to see `assets/studio.json` with the edited setting. This setting controls the preview, not other apps.
 
 For your own project, use **APK or ZIP**. Review SDK levels, component names and requested permissions. The file explorer indexes archive entries, with path filters and a literal search across supported text assets. Open individual files to extract a copy. Text, JSON and matching-format image edits are limited to the assets directory. Look for the actual welcome message or setting with **Search inside text assets**. Only settings already used by your source code can affect its behavior.
 

@@ -1,10 +1,10 @@
 <svg viewBox="0 0 224 234" xmlns="http://www.w3.org/2000/svg">
 <defs>
- <linearGradient id="side"><stop stop-color="#5435cd"/><stop offset=".48" stop-color="#957aff"/><stop offset=".53" stop-color="#5636da"/><stop offset="1" stop-color="#361698"/></linearGradient>
- <linearGradient id="purple" x2=".7" y2="1"><stop stop-color="#b19aff"/><stop offset=".6" stop-color="#7e59ff"/><stop offset="1" stop-color="#512ee2"/></linearGradient>
- <linearGradient id="silver" x2="1" y2=".7"><stop stop-color="#fff"/><stop offset="1" stop-color="#bdaeff"/></linearGradient>
- <linearGradient id="white"><stop stop-color="#b6b7fa"/><stop offset=".47" stop-color="#fff"/><stop offset="1" stop-color="#9484e9"/></linearGradient>
- <radialGradient id="shade"><stop stop-color="#4a24c6" stop-opacity=".55"/><stop offset="1" stop-color="#775be6" stop-opacity="0"/></radialGradient>
+ <linearGradient id="side"><stop stop-color="#007a70"/><stop offset=".48" stop-color="#54dcca"/><stop offset=".53" stop-color="#00857e"/><stop offset="1" stop-color="#00525b"/></linearGradient>
+ <linearGradient id="purple" x2=".7" y2="1"><stop stop-color="#8af4d2"/><stop offset=".6" stop-color="#16b39d"/><stop offset="1" stop-color="#007471"/></linearGradient>
+ <linearGradient id="silver" x2="1" y2=".7"><stop stop-color="#fff"/><stop offset="1" stop-color="#a0eadd"/></linearGradient>
+ <linearGradient id="white"><stop stop-color="#9ce1dd"/><stop offset=".47" stop-color="#fff"/><stop offset="1" stop-color="#44afa8"/></linearGradient>
+ <radialGradient id="shade"><stop stop-color="#007562" stop-opacity=".55"/><stop offset="1" stop-color="#128b82" stop-opacity="0"/></radialGradient>
  <path id="top" d="M38 62 96 30Q112 21 128 30L186 62Q202 71 186 80L128 112Q112 121 96 112L38 80Q22 71 38 62Z"/>
  <path id="edge" d="M30 71V84Q30 90 38 94L96 126Q112 135 128 126L186 94Q194 90 194 84V71Z"/>
  <path id="star" d="M0 -12Q1 -1 10 0Q1 1 0 12Q-1 1 -10 0Q-1 -1 0 -12"/>
@@ -22,9 +22,9 @@
 <g transform="matrix(.96 .51 -.86 .56 112 71)">
 <path d="M-36 18a36 36 0 0 1 72 0Z" fill="white"/>
 <path d="M-17 -11L-26 -26M17 -11L26 -26" stroke="white" stroke-width="4.5" stroke-linecap="round"/>
-<g fill="#7952ef"><circle cx="-16" cy="4" r="3.6"/><circle cx="16" cy="4" r="3.6"/></g>
+<g fill="#0a897e"><circle cx="-16" cy="4" r="3.6"/><circle cx="16" cy="4" r="3.6"/></g>
 </g>
-<use href="#star" x="46" y="30" fill="#9377ff"/><use href="#star" x="186" y="31" fill="#6b45f7"/>
-<use href="#star" x="23" y="165" fill="#fff"/><use href="#star" x="200" y="180" fill="#9c83ff"/>
+<use href="#star" x="46" y="30" fill="#12a690"/><use href="#star" x="186" y="31" fill="#008c82"/>
+<use href="#star" x="23" y="165" fill="#fff"/><use href="#star" x="200" y="180" fill="#099b89"/>
 <circle cx="157" cy="17" r="4" fill="#fff"/><circle cx="13" cy="97" r="4" fill="#b9a6ff"/>
 </svg>

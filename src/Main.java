@@ -25,6 +25,13 @@ public final class Main extends Activity {
     private VisualIndex visuals;
     private File temporary;
     private JSONObject picker;
+    // Picker grants and these five document handles live only in this activity.
+    private final LinkedHashMap<String,Uri> recents = new LinkedHashMap<>();
+    private void stage(JSONObject req, String text) {
+        runOnUiThread(() -> {
+            if (!isDestroyed()) web.evaluateJavascript("workspace.progress(" + req.optInt("id") + "," + JSONObject.quote(text) + ")", null);
+        });
+    }
     private static final String HOME = "file:///android_asset/index.html";
 
     @Override public void onCreate(Bundle saved) {
@@ -97,7 +104,40 @@ public final class Main extends Activity {
         reply(req, null, message);
     }
 
+    @SuppressWarnings("deprecation")
     public final class Bridge {
+        @JavascriptInterface public String systemColors() {
+            if (Build.VERSION.SDK_INT < 31) return "";
+            return String.format(Locale.ROOT, "#%06x,#%06x,#%06x",
+                    getColor(android.R.color.system_accent1_700) & 0xffffff,
+                    getColor(android.R.color.system_accent1_100) & 0xffffff,
+                    getColor(android.R.color.system_accent1_200) & 0xffffff);
+        }
+        @JavascriptInterface public String appearance() {
+            return getPreferences(MODE_PRIVATE).getString("appearance", "{}");
+        }
+        @JavascriptInterface public void saveAppearance(String json) {
+            if (json.length() <= 1024) getPreferences(MODE_PRIVATE).edit().putString("appearance",json).apply();
+        }
+        @JavascriptInterface public void bars(String mode) {
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                boolean light = "Light".equals(mode);
+                int bg = light ? 0xfff6f8fb : "Dark".equals(mode) ? 0xff14191f : 0xff000000;
+                Window w = getWindow();
+                w.getDecorView().setBackgroundColor(bg);
+                if (Build.VERSION.SDK_INT >= 30 && w.getInsetsController() != null) {
+                    int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    w.getInsetsController().setSystemBarsAppearance(light ? mask : 0, mask);
+                } else {
+                    w.getDecorView().setSystemUiVisibility(light ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+                }
+                if (Build.VERSION.SDK_INT < 35) {
+                    w.setStatusBarColor(bg);
+                    w.setNavigationBarColor(bg);
+                }
+            });
+        }
         @JavascriptInterface public void send(String input) {
             try {
                 JSONObject req = new JSONObject(input);
@@ -149,7 +189,7 @@ public final class Main extends Activity {
         return result;
     }
 
-    private JSONObject load(Uri uri) throws Exception {
+    private JSONObject load(Uri uri, JSONObject req) throws Exception {
         File apk = uri == null ? new File(getApplicationInfo().sourceDir)
                 : File.createTempFile("import-", ".apk", getCacheDir());
         Archive candidate = null;
@@ -157,10 +197,14 @@ public final class Main extends Activity {
             if (uri != null) {
                 try (InputStream in = getContentResolver().openInputStream(uri);
                      OutputStream out = new FileOutputStream(apk)) {
-                    Archive.copy(in, out, Archive.MAX);
+                    stage(req,"Copying to private storage…");
+                    Archive.copy(in, out, Archive.MAX, bytes ->
+                            stage(req, "Copied " + (bytes/Archive.MB) + " MiB…"));
                 }
             }
+            stage(req,"Indexing archive…");
             candidate = new Archive(apk);
+            stage(req,"Reading resources and manifest…");
             VisualIndex index = new VisualIndex(candidate);
             PackageInfo pkg = candidate.wrapped ? null : getPackageManager().getPackageArchiveInfo(apk.getPath(), PackageManager.GET_PERMISSIONS
                     | PackageManager.GET_ACTIVITIES | PackageManager.GET_SERVICES
@@ -178,6 +222,16 @@ public final class Main extends Activity {
                             new JSONArray(Arrays.asList(pkg.requestedPermissions)));
             info.put("sample", uri == null).put("size", apk.length()).put("files", files)
                     .put("layouts", index.list()).put("wrapped",candidate.wrapped);
+            if (uri != null) {
+                String id = null;
+                for (Map.Entry<String,Uri> entry : recents.entrySet())
+                    if (entry.getValue().equals(uri)) id = entry.getKey();
+                if (id==null) id=UUID.randomUUID().toString();
+                recents.remove(id);
+                recents.put(id,uri);
+                if (recents.size()>5) recents.remove(recents.keySet().iterator().next());
+                info.put("recentId",id);
+            }
             clearProject();
             visuals = index;
             archive = candidate;
@@ -205,7 +259,12 @@ public final class Main extends Activity {
         try {
             Object result = true;
             switch (op) {
-                case "import": case "demo": result = load(uri); break;
+                case "recent":
+                    Uri source = recents.get(req.optString("recentId"));
+                    if (source == null) throw new IOException("Reopen this package from Files.");
+                    result = load(source, req);
+                    break;
+                case "import": case "demo": result = load(uri, req); break;
                 case "close": clearProject(); break;
                 case "layoutFind": result = visuals.find(archive, req.getString("term")); break;
                 case "layout": result = visuals.screen(archive,path); break;

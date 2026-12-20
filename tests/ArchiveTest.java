@@ -27,6 +27,11 @@ public class ArchiveTest {
         return file;
     }
     public static void main(String[] args) throws Exception {
+        List<Integer> progress = new ArrayList<>();
+        int length = 4*Archive.MB+1;
+        check(Archive.copy(new ByteArrayInputStream(new byte[length]),new ByteArrayOutputStream(),length,progress::add)==length);
+        check(progress.equals(Arrays.asList(4*Archive.MB)));
+        mustFail(() -> Archive.copy(new ByteArrayInputStream(new byte[9]),new ByteArrayOutputStream(),8,progress::add));
         String path = "assets/studio.json";
         try (Archive a = new Archive(new File("out/AppMechanic.apk"))) {
             check(a.entries.containsKey("classes.dex"));

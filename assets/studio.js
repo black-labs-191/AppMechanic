@@ -27,7 +27,7 @@ const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" st
 const badge = (name,color='') => '<span class="icon '+color+'">'+icon(name)+'</span>';
 const btn = (op,label,kind='primary wide',symbol='') => '<button class="'+kind+'" data-op="'+op+'">'+(symbol?icon(symbol):'')+label+'</button>';
 const round = (op,label,symbol) => '<button class="round" aria-label="'+label+'" data-op="'+op+'">'+icon(symbol)+'</button>';
-const logo = '<div class="brand"><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="15" fill="#6846ef"/><path fill="white" d="M6 18 24 8 42 18 24 28ZM6 26 10 24 24 32 38 24 42 26 24 37Z"/></svg>AppMechanic</div>';
+const logo = '<div class="brand"><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="15" fill="var(--primary)"/><path fill="white" d="M6 18 24 8 42 18 24 28ZM6 26 10 24 24 32 38 24 42 26 24 37Z"/></svg>AppMechanic <small>AI PRO</small></div>';
 const size = n => n < 1024 ? n+' B' : n < 1048576 ? (n/1024).toFixed(1)+' KiB' : (n/1048576).toFixed(1)+' MiB';
 const base = path => path.split('/').pop();
 const sample = 'assets/studio.json';
@@ -41,12 +41,13 @@ function notice(text){
 }
 function request(op, data={}){
   if(pending) throw Error('An operation is already running.');
+  if(workspace.browser) return window.StudioPreview.request(op,data).then(value=>{workspace.finish(op,null);return value;},error=>{workspace.finish(op,error.message);throw error;});
   if(!window.Mechanic) throw Error('Open the Android app to use this feature.');
   const id=++serial;
-  $('#busy').textContent=op==='ai'?'Preparing a suggestion…':op==='import'?'Opening APK…':'Working…';
+  $('#busy').textContent=(workspace.names[op]||'Reading file')+'…';
   $('#busy').hidden=false;
   return new Promise((resolve,reject)=>{
-    pending={id,resolve,reject};
+    pending={id,op,resolve,reject};
     window.Mechanic.send(JSON.stringify({id,op,...data}));
   });
 }
@@ -54,6 +55,7 @@ function receive(encoded){
   const [id,value,error]=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))));
   if(!pending || pending.id!==id) return;
   const call=pending;
+  workspace.finish(call.op,error);
   pending=null;
   $('#busy').hidden=true;
   if(error) call.reject(Error(error)); else call.resolve(value);
@@ -68,40 +70,22 @@ function sheet(title,content){
 function render(name,content,title){
   view=name;
   dismiss();
-  const top= title ? '<div class="row">'+round('back','Back','back')+'<h2>'+title+'</h2></div>' : logo;
-  $('main').innerHTML='<header>'+top+round('help','Help','help')+'</header>'+content;
-  $('nav').hidden=!project || name==='editor' || name==='design';
-  document.body.classList.toggle('tabs',!$('nav').hidden);
-  $('nav').innerHTML=[['home','Home','home'],['overview','Overview','box'],['files','Files','folder'],['changes','Changes'+(count()?' ('+count()+')':''),'edit']]
-    .map(([op,label,symbol])=>btn(op,label,name===op?'active':'',symbol)).join('');
+  $('main').innerHTML='<header></header><div class="page">'+content+'</div>';
+  workspace.chrome(title);
   window.scrollTo(0,0);
 }
 const count=()=>Object.keys(edits).length+visualChanges().length;
-function home(){
-  const tile=(op,symbol,color,title,description)=>btn(op,'<div class="between">'+badge(symbol,color)+icon('launch')+'</div><h3>'+title+'</h3><p>'+description+'</p>','tile');
-  const recent=project?btn('overview',badge('box')+'<div class="grow"><h3>'+esc(project.name)+'</h3><p>'+project.files.length+' files · '+count()+' changes</p></div>'+icon('arrow'),'card item'):
-    btn('play',badge('sliders','orange')+'<div class="grow"><h3>Popup playground</h3><p>Edit a sample welcome screen</p></div>'+icon('arrow'),'card item');
-  render('home','<div class="hero"><img alt="" src="layers.svg"><div class="tag"><i class="dot"></i> On device</div><h1>APK Studio</h1><p>Preview layouts and edit app assets.</p>'+
-    btn('import','APK or ZIP','primary','plus')+'</div>'+
-    '<button data-op="v-start" class="item card visualEntry">'+badge('screen','teal')+
-      '<div class="grow"><h3>Live designer</h3><p>'+(project?(project.layouts||[]).length+' layouts · Quick & advanced edits':'Try editing a sample dialog')+'</p></div>'+icon('arrow')+'</button>'+
-    '<section><h2>'+(project?'Continue editing':'Try a sample')+'</h2>'+recent+'</section>'+
-    '<section><div class="between"><h2>Toolbox</h2><span class="pill">'+(project?'Current APK':'Sample APK')+'</span></div><div class="grid">'+
-    tile('files','folder','blue','File explorer','Browse package files')+
-    tile('assistant','ai','','AI editor','Rewrite a text asset')+
-    tile('permissions','shield','teal','Permissions','Review app access')+
-    tile('images','image','orange','Image studio','Preview and replace')+
-    '</div></section><footer>'+icon('lock')+'Local by default · AI is optional</footer>');
-}
+function home(){ workspace.dashboard(); }
 function help(){
-  sheet('About AppMechanic','<h3>Open an APK or ZIP</h3><p>Use packages you own or have permission to edit. Import reads a private copy up to 512 MiB. Files are indexed locally and extracted on demand. The package is never launched.</p>'+
+  sheet('About AppMechanic',(workspace.browser?'<p>Offline browser edition. This sample uses real data from the packaged APK. Android file picking, ZIP export, image replacement and AI require the Android app.</p>':'')+'<h3>Open an APK or ZIP</h3><p>Use packages you own or have permission to edit. Import reads a private copy up to 512 MiB. Files are indexed locally and extracted on demand. The package is never launched.</p>'+
     '<h3>Live designer</h3><p>Import an APK or ZIP containing one compiled Android package. Select a static XML layout and tap a control to edit it. Some labels are placeholders. Export a simplified XML draft for your source project. Changes here are separate from asset edits.</p>'+
     '<h3>Work with assets</h3><p>Edit UTF-8 text up to 256 KiB and replace PNG, JPEG or WebP files up to 4 MiB inside assets/. Compiled files are read-only. To change an app’s behavior, rebuild its source with the exported assets.</p>'+
     '<h3>Optional AI</h3><p>AI uses your own OpenAI API key for one request. Review the file and remove secrets first. No APK is uploaded.</p>'+
-    '<h3>Session storage</h3><p>Export before closing, switching apps or importing again. Android can reclaim the session. Closing the project clears its copy and edits.</p><p>AppMechanic 1.1 · Black Labs</p>');
+    '<h3>Session storage</h3><p>Export before closing, switching apps or importing again. Android can reclaim the session. Closing the project clears its copy and edits.</p><p>AppMechanic AI Pro 1.2 · Black Labs</p>');
 }
-async function openProject(op){
-  const incoming=await request(op);
+async function openProject(op,data={}){
+  const incoming=await request(op,data);
+  workspace.rememberProject(incoming);
   project=incoming; resetDesigner();
   edits={}; contentPaths=null; query=''; filter='All'; page=0;
   current=null;
@@ -172,7 +156,7 @@ function results(){
     }
   });
   const start=page*40;
-  $('#results').innerHTML=(contentPaths?btn('clearFind','Clear search for “'+esc(term)+'”','soft wide','close'):'')+'<p>'+matches.length+' files'+(filter==='Editable text'?' · Open a file to use AI':'')+'</p>'+
+  $('#results').innerHTML=(contentPaths?btn('clearFind','Clear search for “'+esc(term)+'”','soft wide','close'):'')+'<p>'+matches.length+' files'+(filter==='Editable text'&&!workspace.browser?' · Open a file to use AI':'')+'</p>'+
     '<div class="card files mt">'+(matches.length?matches.slice(start,start+40).map(item).join(''):'<p class="pad">No matching files. Try a different filter.</p>')+'</div>'+
     '<div class="between mt">'+(page?btn('prev','Previous','secondary'):'<span></span>')+(start+40<matches.length?btn('next','Next','secondary'):'')+'</div>';
 }
@@ -181,9 +165,9 @@ function changes(){
   const assets=project.files.some(f=>f[0].startsWith('assets/'));
   const designs=visualChanges();
   const designList=designs.map(d=>'<button class="item" data-op="v-open" data-path="'+esc(d.path)+'">'+badge('screen')+'<div class="grow">'+esc(d.name)+'<p>Open to export XML</p></div>'+icon('arrow')+'</button>').join('');
-  render('changes',(designs.length?'<h2>Layout drafts</h2><div class="card files mt">'+designList+'</div><p class="mt">Export layouts individually. Asset ZIPs exclude these drafts.</p><br>':'')+'<div class="card pad"><h2>'+list.length+' changed files</h2><p class="mt">Save a ZIP for your Android source project. Your APK stays unchanged. Export before leaving this session.</p>'+
-    (list.length?btn('export','Export changes','primary wide mt','save'):'')+
-    (assets?btn('all','Export all assets','secondary wide mt','folder'):'<p class="mt">No assets directory in this APK.</p>')+'</div>'+
+  render('changes',(designs.length?'<h2>Layout drafts</h2><div class="card files mt">'+designList+'</div><p class="mt">Export layouts individually. Asset ZIPs exclude these drafts.</p><br>':'')+'<div class="card pad"><h2>'+list.length+' changed files</h2><p class="mt">'+(workspace.browser?'Open an edited file and choose Extract saved file to download it. ZIP export requires Android.':'Save a ZIP for your Android source project. Your APK stays unchanged. Export before leaving this session.')+'</p>'+
+    (list.length&&!workspace.browser?btn('export','Export changes','primary wide mt','save'):'')+
+    (workspace.browser?'':assets?btn('all','Export all assets','secondary wide mt','folder'):'<p class="mt">No assets directory in this APK.</p>')+'</div>'+
     (list.length?'<section><h2>Review edits</h2><div class="card files">'+list.map(item).join('')+'</div></section>':btn('files','Browse files','soft wide mt','folder')),'Changes');
 }
 async function edit(f,from){
@@ -194,7 +178,7 @@ async function edit(f,from){
     catch(e){ reason=e.message; }
   }
   origin=from; current=f;
-  const editable=canEdit && data!==null;
+  const editable=canEdit && data!==null && (!workspace.browser||kind==='text');
   const text=kind==='text' && data!==null;
   draft=text?data:'';
   const changed=Object.prototype.hasOwnProperty.call(edits,path);
@@ -205,7 +189,7 @@ async function edit(f,from){
         (editable && path.toLowerCase().endsWith('.json')?btn('pretty','Format JSON','link'):'')+'</div>':'')+
     (text?'<textarea id="source" aria-label="File content" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>':
       data?'<img class="preview mt" alt="Asset preview">':'<p class="pad card mt">'+esc(reason)+'</p>')+
-    (editable && text?'<div class="row mt">'+btn('ai','AI edit','soft grow','ai')+btn('save','Save edit','primary grow','edit')+'</div>':
+    (editable && text?'<div class="row mt">'+(workspace.browser?'':btn('ai','AI edit','soft grow','ai'))+btn('save','Save edit','primary grow','edit')+'</div>':
       editable?btn('replace','Replace image','wide primary mt','image'):'')+
     btn('extract','Extract saved file','wide secondary mt','save')+
     (changed?btn('undo','Restore original','wide danger mt'):'')+
@@ -239,6 +223,8 @@ function leave(){
 function goBack(){
   if(pending) return true;
   if(!$('#overlay').hidden){ dismiss(); return true; }
+  if(document.body.classList.contains('drawerOpen')){workspace.hideDrawer();return true;}
+  if(view.startsWith('w-')){home();return true;}
   if(view==='design'){ layoutLibrary(); return true; }
   if(view==='editor'){
     if($('#source') && $('#source').value!==draft) sheet('Discard your draft?',btn('discard','Discard draft','wide danger')+btn('dismiss','Keep editing'));
@@ -251,6 +237,10 @@ function goBack(){
   return true;
 }
 async function action(op,el){
+  if(op.startsWith('w-')) return workspace.dispatch(op,el);
+  workspace.hideDrawer();
+  if(!project&&['components','overview','changes'].includes(op))await openProject('demo');
+  if(op==='components'&&view!=='overview') overview();
   if(op.startsWith('v-')) return designerAction(op,el);
   const path=current && current[0];
   switch(op){
@@ -360,8 +350,9 @@ document.addEventListener('click',event=>{
   if(pending) return;
   if(event.target===$('#overlay')) return dismiss();
   const el=event.target.closest('button[data-op]');
-  if(el) action(el.dataset.op,el).catch(error=>{
+  if(el && !el.disabled) action(el.dataset.op,el).catch(error=>{
     if(error.message!=='cancel') notice(error instanceof SyntaxError?'Invalid JSON. Check punctuation and quotes.':error.message);
   });
 });
+workspace.init();
 home();

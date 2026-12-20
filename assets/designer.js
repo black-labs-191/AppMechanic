@@ -129,6 +129,21 @@ function scene(){
   $('#stage').innerHTML='<div class="canvas" style="--accent:'+m.accent+'"><div class="between status"><span>9:41</span><i></i><span>▰ ▰</span></div>'+
     '<div class="viewport '+(m.popup?'dialogMode':'')+'">'+layer+'</div><div class="handle"></div></div>';
   $('.viewport').scrollTop=scroll;
+  let start=null;
+  if(!showingOriginal)document.querySelectorAll('.block').forEach(block=>{
+    block.draggable=true;
+    block.ondragstart=e=>{start=Number(block.dataset.index);e.dataTransfer.setData('text/plain',String(start));};
+    block.ondragend=()=>{start=null;};
+    block.ondragover=e=>{if(start!==null)e.preventDefault();};
+    block.ondrop=e=>{
+      e.preventDefault();
+      const end=Number(block.dataset.index);
+      if(start===null||start===end)return;
+      remember();
+      m.rows.splice(end,0,m.rows.splice(start,1)[0]);selected=end;
+      paint();
+    };
+  });
   $('[data-op="v-undo"]').disabled=showingOriginal||!undoStack.length;
   $('[data-op="v-redo"]').disabled=showingOriginal||!redoStack.length;
   $('[data-op="v-export"]').disabled=showingOriginal;
@@ -146,7 +161,7 @@ function paint(){
   }
   let quick='';
   if(row&&!m.hidden){
-    quick='<div class="between"><h3>Quick edit · '+esc(widgets[row.kind])+'</h3>'+btn('v-ai','AI rewrite','link','ai')+'</div>'+
+    quick='<div class="between"><h3>Quick edit · '+esc(widgets[row.kind])+'</h3>'+(workspace.browser?'':btn('v-ai','AI rewrite','link','ai'))+'</div>'+
       '<textarea id="labelEdit" maxlength="512" rows="2" aria-label="Selected label" placeholder="Label"></textarea>'+
       '<div class="between rowActions">'+btn('v-up','↑','soft')+btn('v-down','↓','soft')+btn('v-clone','Duplicate','soft grow')+btn('v-remove','Remove','danger')+'</div>';
   }
@@ -251,7 +266,36 @@ async function designerAction(op,el){
       selected=rows.length?selected+1:0;
       rows.splice(selected,0,op==='v-clone'?{...row}:newRow(el.dataset.kind,'New '+el.dataset.kind,selected));
       break;
-    case 'v-advanced':
+    case 'v-advanced': {
+      const choices=(title,id,values,active)=>'<label>'+title+'<select id="'+id+'">'+values.map(k=>'<option '+(active===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label>';
+      sheet('Appearance','<div class="visualForm">'+
+        '<label>Accent<input type="color" id="layoutAccent" value="'+m.accent+'"></label>'+
+        (row?'<label>Text size <output>'+row.size+'</output><input type="range" id="fontSize" min="10" max="36" value="'+row.size+'"></label>'+
+        choices('Alignment','alignment',['left','center','right'],row.align)+choices('Control','widget',Object.keys(widgets),row.kind)+
+        '<label>Text color<input type="color" id="textColor" value="'+colorFor(row,m)+'"></label><div class="styleExample"></div>':'')+
+        '</div>'+btn('v-style','Apply appearance')+btn('v-json','Advanced JSON','link wide'));
+      if(row) {
+        const refresh=()=>{
+          const example=$('.styleExample');
+          example.textContent=row.label;
+          $('output').textContent=$('#fontSize').value;
+          Object.assign(example.style,{color:$('#textColor').value,fontSize:$('#fontSize').value+'px',textAlign:$('#alignment').value,
+            background:$('#widget').value==='button'?$('#layoutAccent').value:'#fff'});
+        };
+        $('.visualForm').oninput=refresh;
+        refresh();
+      }
+      return;
+    }
+    case 'v-style': {
+      const next=copyModel(m);
+      next.accent=$('#layoutAccent').value;
+      if(row) Object.assign(next.rows[selected],{size:Number($('#fontSize').value),align:$('#alignment').value,
+        kind:$('#widget').value,color:$('#textColor').value===colorFor(row,m)?row.color:$('#textColor').value});
+      const valid=normalized(next);
+      remember();canvas.model=valid;break;
+    }
+    case 'v-json':
       sheet('Advanced editor','<p>Edit the preview model. Each row has a label, type, text color, size (10–36) and alignment (left, center or right). Use six-digit hex colors.</p>'+
         '<textarea id="model" spellcheck="false" aria-label="Layout JSON" rows="14"></textarea>'+btn('v-apply','Apply to preview')+
         btn('v-xml','Inspect current XML','secondary wide'));

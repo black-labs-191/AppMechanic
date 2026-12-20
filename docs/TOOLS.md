@@ -22,3 +22,52 @@ The review used the installed Android 35 build tools, upstream repository metada
 - Android handles document access, in-memory edits, the resource index, design previews, local preferences and export. The optional text assistant uses a separate HTTPS connection. It has no build, signing, storage or shell authority.
 - Desktop and Linux CI build this studio with ECJ, D8, AAPT2, zipalign and apksigner. Run `./setup.sh && ./build.sh && ./test.sh` on Linux. Windows developers can use a Linux environment such as WSL2. Native Windows compilation and WSL2 have not been validated.
 - Later workers need declared inputs, tool versions, CPU and memory quotas, cancellation, isolated scratch storage, no default credentials, restricted network access, and a structured artifact manifest. Separate signing from untrusted builds. Test adapters on public fixtures before handling user data.
+
+## Adapter registry and selection gates
+
+Priority follows the earliest phase where each tool may be needed. Host denotes a separate Linux worker, with Windows evaluation where the distribution supports it. Host tools are candidates for remote adapters only after the isolation and consent gates. Android denotes local operation with no implicit remote access. No runtime permissions are granted by this document.
+
+| Priority and candidate | Execution platform and prerequisites | Intended scope, permissions and proposed test | Limits and dependency review |
+| --- | --- | --- | --- |
+| 1 · [AAPT2](https://developer.android.com/tools/aapt2), [zipalign](https://developer.android.com/tools/zipalign), [apksigner](https://developer.android.com/tools/apksigner), [D8](https://developer.android.com/tools/d8) | Linux SDK 35, platform jar, JDK | Build workspace and private debug key. Compile, align, verify and compare downloaded studio artifact | SDK terms. Current CI only, no binaries shipped with app |
+| 2 · Android PackageManager, SAF, ADB, Shizuku, App Manager | Android package visibility or picker grants. ADB uses paired host. Shizuku needs an installed authorized service | Compare visible package results on Android 8 and 11+, denied grants, split fixture and revoked pairing | Private data excluded. Elevated development profiles need separate user approval and API review |
+| 3 · Apktool, JADX, [Google smali and baksmali](https://github.com/google/smali) | Host JVM with read-only fixture and scratch storage | Evaluate resource inventory and owned-code comprehension on a known build, compare with original sources | Resource and code fidelity varies. Mixed notices for smali modules need manual review |
+| 5 · [bundletool](https://github.com/google/bundletool), Gradle, [Maven](https://github.com/apache/maven), [OpenJDK](https://github.com/openjdk/jdk), [Kotlin](https://github.com/JetBrains/kotlin) | Host JDK, SDK, pinned dependency mirror and worker cache | Isolated source builds with permission to write artifacts. Verify outputs, variant, ABI and clean repeat build | Apache-2.0 for bundletool, Maven and Kotlin compiler project with dependency notices. OpenJDK GPLv2 with applicable Classpath exceptions |
+| 5 · NDK, CMake, LLVM, Clang, [GCC](https://gcc.gnu.org/) | Host toolchain, SDK, ABI sysroot | Native compile and cross-ABI fixture checks. No worker signing secrets | Current NDK uses Clang. GCC for separate host projects only, GPLv3+ with component exceptions |
+| 7 · Git, Python, Node.js, Termux, BusyBox | Host processes, optional external Android environment | Scoped development workspace and explicitly authorized commands. Verify timeout, cleanup and denied paths | Never assume a POSIX environment or runtime exists on Android. Dependency hooks need isolation |
+| 7 · Ghidra, radare2, Rizin, [GNU readelf and objdump](https://www.gnu.org/software/binutils/), [LLVM object tools](https://llvm.org/docs/CommandGuide/llvm-readobj.html) | Host desktop or headless worker, native binaries, JDK for Ghidra | Read-only ELF headers and section reports on own builds. Cross-check ABI and lengths with compiler output | GNU binutils GPLv3+. Bound parser resources. For local hex preview prefer an internal paged byte reader without external executable |
+| 7 · [AndroidX Test](https://github.com/android/android-test), Android Studio and SDK debugging | Android test application plus approved host or emulator | Instrument debug variants only, check test result serialization and permission denial | AndroidX Test Apache-2.0. Emulator images, IDEs and device access are separate dependencies |
+| 7 · MobSF, [Dependency-Check](https://github.com/dependency-check/DependencyCheck), [ORT](https://github.com/oss-review-toolkit/ort) | Isolated Linux service or JVM worker with cached data | Opt-in reports for owned fixtures, dependency inventory and notices. Check offline data age, false positives and redaction | Both JVM tools Apache-2.0. Third-party databases and network services have additional terms |
+| 9 · [Moby](https://github.com/moby/moby), [Podman](https://github.com/podman-container-tools/podman) | Linux hosts with private image store, per-job identity, quotas and external isolation | Ephemeral workers. Verify no cross-job reads, credential leakage or orphaned storage | Apache-2.0 projects. Docker Desktop terms separate. Do not expose host runtime sockets to projects |
+
+**Maintenance and sizing.** GitHub metadata for the following repositories was checked during the Phase 1 review. None was marked archived. That signal does not establish support commitments. An empty or ambiguous license field requires upstream file-level review. Release support for SDK, IDE, GNU and standalone distributions must be confirmed at selection. Memory and disk requirements are unmeasured except for the current local tools described in FOUNDATION.md. Before enabling each adapter, record the exact distribution and notices, installed bytes, cold and warm peak memory, scratch and cache high-water marks on small and large fixtures. Reject jobs without a matching measured worker profile.
+
+| Repository | Last push date returned by GitHub | Repository license signal |
+| --- | --- | --- |
+| [iBotPeaches/Apktool](https://github.com/iBotPeaches/Apktool) | 2026-12-14 | Apache-2.0 |
+| [skylot/jadx](https://github.com/skylot/jadx) | 2026-12-14 | Apache-2.0 |
+| [google/smali](https://github.com/google/smali) | 2026-12-18 | NOASSERTION |
+| [google/bundletool](https://github.com/google/bundletool) | 2025-12-15 | Apache-2.0 |
+| [gradle/gradle](https://github.com/gradle/gradle) | 2026-12-20 | Apache-2.0 |
+| [termux/termux-app](https://github.com/termux/termux-app) | 2026-12-19 | NOASSERTION |
+| [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) | 2025-06-18 | Apache-2.0 |
+| [MuntashirAkon/AppManager](https://github.com/MuntashirAkon/AppManager) | 2026-11-03 | NOASSERTION |
+| [NationalSecurityAgency/ghidra](https://github.com/NationalSecurityAgency/ghidra) | 2026-12-17 | Apache-2.0 |
+| [radareorg/radare2](https://github.com/radareorg/radare2) | 2026-12-20 | NOASSERTION |
+| [rizinorg/rizin](https://github.com/rizinorg/rizin) | 2026-12-20 | LGPL-3.0 |
+| [llvm/llvm-project](https://github.com/llvm/llvm-project) | 2026-12-20 | NOASSERTION |
+| [git/git](https://github.com/git/git) | 2026-12-20 | NOASSERTION |
+| [python/cpython](https://github.com/python/cpython) | 2026-12-20 | NOASSERTION |
+| [nodejs/node](https://github.com/nodejs/node) | 2026-12-20 | NOASSERTION |
+| [openjdk/jdk](https://github.com/openjdk/jdk) | 2026-12-20 | GPL-2.0 |
+| [JetBrains/kotlin](https://github.com/JetBrains/kotlin) | 2026-12-20 | Review required |
+| [gcc-mirror/gcc](https://github.com/gcc-mirror/gcc) | 2026-12-20 | GPL-2.0 |
+| [Kitware/CMake](https://github.com/Kitware/CMake) | 2026-12-20 | BSD-3-Clause |
+| [apache/maven](https://github.com/apache/maven) | 2026-12-20 | Apache-2.0 |
+| [moby/moby](https://github.com/moby/moby) | 2026-12-18 | Apache-2.0 |
+| [podman-container-tools/podman](https://github.com/podman-container-tools/podman) | 2026-12-20 | Apache-2.0 |
+| [MobSF/Mobile-Security-Framework-MobSF](https://github.com/MobSF/Mobile-Security-Framework-MobSF) | 2026-12-13 | GPL-3.0 |
+| [dependency-check/DependencyCheck](https://github.com/dependency-check/DependencyCheck) | 2026-12-18 | Apache-2.0 |
+| [oss-review-toolkit/ort](https://github.com/oss-review-toolkit/ort) | 2026-12-18 | Apache-2.0 |
+| [android/ndk](https://github.com/android/ndk) | 2026-12-01 | Review required |
+| [android/android-test](https://github.com/android/android-test) | 2026-12-18 | Apache-2.0 |

@@ -26,7 +26,42 @@ public class ArchiveTest {
         }
         return file;
     }
+    static void projectChecks() throws Exception {
+        File folder = java.nio.file.Files.createTempDirectory("vault").toFile();
+        ProjectVault vault = new ProjectVault(folder);
+        File source = new File("out/AppMechanic.apk");
+        String path = "assets/studio.json";
+        JSONObject req = new JSONObject().put("title","Project one").put("tags","test")
+                .put("drafts",new JSONArray().put(new JSONObject().put("name","dialog")));
+        byte[] saved = "{ }".getBytes("UTF-8");
+        try (Archive a = new Archive(source)) {
+            a.save(path,saved);
+            JSONObject row = vault.save(source,a,req);
+            String key = row.getString("key");
+            check(!source.equals(vault.source(key)));
+            check(vault.list().length()==1);
+            mustFail(() -> vault.source("../unsafe"));
+            mustFail(() -> vault.save(source,a,req.put("title"," ")));
+            check(vault.list().length()==1);
+            vault.edit(req.put("key",key).put("favorite",true).put("title","Copy").put("archived",true));
+            JSONObject meta = vault.list().getJSONObject(0);
+            check(meta.getBoolean("archived") && meta.getBoolean("favorite"));
+            a.save(path,"{}".getBytes("UTF-8"));
+            check(!vault.save(source,a,req).getString("key").equals(key));
+            try (Archive fresh = new Archive(vault.source(key))) {
+                JSONObject result = new JSONObject();
+                vault.restore(key,fresh,result);
+                check(Arrays.equals(fresh.read(path,Archive.TEXT,false),saved));
+                check(Arrays.equals(fresh.read(path,Archive.TEXT,true),a.read(path,Archive.TEXT,true)));
+                check(result.getString("title").equals("Copy") && result.getJSONArray("drafts").length()==1);
+                check(result.getJSONObject("sizes").getInt(path)==saved.length);
+                java.nio.file.Files.write(new File(folder,key+"/assets.bin").toPath(),new byte[]{-1,-1,-1,-1});
+                mustFail(() -> vault.restore(key,fresh,result));
+            }
+        }
+    }
     public static void main(String[] args) throws Exception {
+        projectChecks();
         List<Integer> progress = new ArrayList<>();
         int length = 4*Archive.MB+1;
         check(Archive.copy(new ByteArrayInputStream(new byte[length]),new ByteArrayOutputStream(),length,progress::add)==length);

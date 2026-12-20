@@ -18,7 +18,36 @@ window.StudioPreview=(()=>{
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
   function contains(s,term){return s.toLowerCase().includes(term.toLowerCase().trim());}
-  async function request(operation,{path,value,term}){
+  function projects(operation,args){
+    const store='studio.projects.1';
+    const rows=JSON.parse(localStorage.getItem(store)||'[]');
+    if(operation==='projectList')return rows.map(r=>r.meta);
+    const record=rows.find(r=>r.meta.key===args.key);
+    if(operation!=='projectSave'&&!record)throw Error('Project copy unavailable.');
+    if(operation==='projectOpen'){
+      const drafts=projectDesk.drafts(record.drafts);
+      const restored=new Map();
+      for(const [path,text] of record.files){
+        if(!sample.metadata.files.some(f=>f[0]===path&&f[3])||typeof text!=='string')
+          throw Error('Invalid saved asset.');
+        restored.set(path,new TextEncoder().encode(text));
+      }
+      changes.clear();
+      restored.forEach((bytes,path)=>changes.set(path,bytes));
+      return {...sample.metadata,title:record.meta.title,tags:record.meta.tags,drafts,
+        sizes:Object.fromEntries(Array.from(changes,([k,v])=>[k,v.length]))};
+    }
+    const {title,tags,favorite,archived}=args;
+    const fields={title,tags,favorite,archived};
+    if(operation==='projectEdit')Object.assign(record.meta,fields);
+    else rows.push({meta:{...fields,key:crypto.randomUUID(),created:Date.now()},
+      drafts:args.drafts,files:Array.from(changes,([k,v])=>[k,new TextDecoder().decode(v)])});
+    localStorage.setItem(store,JSON.stringify(rows));
+    return true;
+  }
+  async function request(operation,args){
+    if(['projectSave','projectList','projectOpen','projectEdit'].includes(operation))return projects(operation,args);
+    const {path,value,term}=args;
     switch(operation){
       case 'demo':changes.clear();return sample.metadata;
       case 'close':changes.clear();return;

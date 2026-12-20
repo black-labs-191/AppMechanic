@@ -82,7 +82,13 @@ public final class Main extends Activity {
         super.onDestroy();
     }
 
+    private File activeSource;
+    private ProjectVault vault() {
+        return new ProjectVault(new File(getNoBackupFilesDir(), "projects"));
+    }
+
     private void clearProject() {
+        activeSource = null;
         if (archive != null) try { archive.close(); } catch (IOException ignored) {}
         if (temporary != null) temporary.delete();
         archive = null;
@@ -112,6 +118,13 @@ public final class Main extends Activity {
                     getColor(android.R.color.system_accent1_700) & 0xffffff,
                     getColor(android.R.color.system_accent1_100) & 0xffffff,
                     getColor(android.R.color.system_accent1_200) & 0xffffff);
+        }
+        @JavascriptInterface public void feedback() {
+            runOnUiThread(() -> web.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY));
+        }
+        @JavascriptInterface public String resources() {
+            Runtime r = Runtime.getRuntime();
+            return getFilesDir().getUsableSpace() + "," + (r.totalMemory()-r.freeMemory()) + "," + r.maxMemory();
         }
         @JavascriptInterface public String appearance() {
             return getPreferences(MODE_PRIVATE).getString("appearance", "{}");
@@ -190,7 +203,8 @@ public final class Main extends Activity {
     }
 
     private JSONObject load(Uri uri, JSONObject req) throws Exception {
-        File apk = uri == null ? new File(getApplicationInfo().sourceDir)
+        String key = "projectOpen".equals(req.optString("op")) ? req.getString("key") : null;
+        File apk = key != null ? vault().source(key) : uri == null ? new File(getApplicationInfo().sourceDir)
                 : File.createTempFile("import-", ".apk", getCacheDir());
         Archive candidate = null;
         try {
@@ -232,7 +246,9 @@ public final class Main extends Activity {
                 if (recents.size()>5) recents.remove(recents.keySet().iterator().next());
                 info.put("recentId",id);
             }
+            if (key != null) vault().restore(key,candidate,info);
             clearProject();
+            activeSource = apk;
             visuals = index;
             archive = candidate;
             temporary = uri == null ? null : apk;
@@ -259,6 +275,10 @@ public final class Main extends Activity {
         try {
             Object result = true;
             switch (op) {
+                case "projectOpen": result = load(null,req); break;
+                case "projectList": result = vault().list(); break;
+                case "projectEdit": result = vault().edit(req); break;
+                case "projectSave": result = vault().save(activeSource,archive,req); break;
                 case "recent":
                     Uri source = recents.get(req.optString("recentId"));
                     if (source == null) throw new IOException("Reopen this package from Files.");

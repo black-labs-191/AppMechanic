@@ -1,3 +1,5 @@
+> Historical baseline. Use [the current audit](FOUNDATION.md) and [delivery ledger](DELIVERY.md) for version 1.3 and the revised phase order.
+
 # AppMechanic AI Pro • engineering audit
 
 ## Baseline

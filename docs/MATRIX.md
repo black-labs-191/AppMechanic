@@ -1,3 +1,5 @@
+> Historical baseline. Use [the current audit](FOUNDATION.md) and [delivery ledger](DELIVERY.md) for version 1.3 and the revised phase order.
+
 # AppMechanic AI Pro • implementation checklist
 
 Track implementation and validation separately. **I** implemented in the indicated scope, **P** partial, **N** planned, **U** unsupported. Items in a cell share that status. An entry in the roadmap is not a control exposed by the app. Phases are incremental and start from the 1.1 baseline.

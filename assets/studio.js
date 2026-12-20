@@ -81,13 +81,15 @@ function help(){
     '<h3>Live designer</h3><p>Import an APK or ZIP containing one compiled Android package. Select a static XML layout and tap a control to edit it. Some labels are placeholders. Export a simplified XML draft for your source project. Changes here are separate from asset edits.</p>'+
     '<h3>Work with assets</h3><p>Edit UTF-8 text up to 256 KiB and replace PNG, JPEG or WebP files up to 4 MiB inside assets/. Compiled files are read-only. To change an app’s behavior, rebuild its source with the exported assets.</p>'+
     '<h3>Optional AI</h3><p>AI uses your own OpenAI API key for one request. Review the file and remove secrets first. No APK is uploaded.</p>'+
-    '<h3>Session storage</h3><p>Export before closing, switching apps or importing again. Android can reclaim the session. Closing the project clears its copy and edits.</p><p>AppMechanic AI Pro 1.2 · Black Labs</p>');
+    '<h3>Project storage</h3><p>Use Save a copy to preserve edits and layouts before closing or switching. Export important files separately. Clearing storage or uninstalling removes saved projects.</p><p>AppMechanic AI Pro 1.3 · Black Labs</p>');
 }
 async function openProject(op,data={}){
   const incoming=await request(op,data);
   workspace.rememberProject(incoming);
+  const restored=projectDesk.drafts(incoming.drafts);
   project=incoming; resetDesigner();
-  edits={}; contentPaths=null; query=''; filter='All'; page=0;
+  restored.forEach(d=>layouts.set(d.path,d));
+  edits=incoming.sizes||{}; contentPaths=null; query=''; filter='All'; page=0;
   current=null;
   dismiss();
 }
@@ -109,12 +111,13 @@ function overview(){
   const line=(title,value)=>'<div class="line"><p>'+title+'</p><b>'+esc(value)+'</b></div>';
   const n=project.files.filter(f=>f[3]).length;
   render('overview','<div class="card pad"><div class="row">'+badge('box')+'<div class="grow"><span class="eyebrow">'+(project.sample?'Sample APK':project.wrapped?'Imported ZIP':'Imported APK')+'</span><h2>'+esc(project.name)+'</h2></div></div>'+
-    '<div class="mt">'+line('Version',project.version||'Unknown')+line('Package size',size(project.size))+line('Min / target SDK',project.min+' / '+project.target)+line('Total files',project.files.length)+line('Text and image assets',n)+'</div></div>'+
+    '<div class="mt">'+(project.title?line('Saved copy',project.title):'')+line('Version',project.version||'Unknown')+line('Package size',size(project.size))+line('Min / target SDK',project.min+' / '+project.target)+line('Total files',project.files.length)+line('Text and image assets',n)+'</div></div>'+
     '<section><h2>Workspace</h2>'+btn('v-start','Live designer · '+(project.layouts||[]).length+' layouts','wide primary','screen')+
     btn('files','Browse files','wide secondary mt','folder')+
     btn('components','Manifest components','secondary wide mt','box')+
     btn('permissions','Permissions ('+project.permissions.length+')','secondary wide mt','shield')+
     (project.sample?btn('play','Popup playground','soft wide mt','sliders'):'')+
+    btn('p-save','Save a copy','secondary wide mt','folder')+
     btn('changes','Export assets','secondary wide mt','save')+
     btn('close','Close project','danger wide mt')+'</section>','Overview');
 }
@@ -165,7 +168,7 @@ function changes(){
   const assets=project.files.some(f=>f[0].startsWith('assets/'));
   const designs=visualChanges();
   const designList=designs.map(d=>'<button class="item" data-op="v-open" data-path="'+esc(d.path)+'">'+badge('screen')+'<div class="grow">'+esc(d.name)+'<p>Open to export XML</p></div>'+icon('arrow')+'</button>').join('');
-  render('changes',(designs.length?'<h2>Layout drafts</h2><div class="card files mt">'+designList+'</div><p class="mt">Export layouts individually. Asset ZIPs exclude these drafts.</p><br>':'')+'<div class="card pad"><h2>'+list.length+' changed files</h2><p class="mt">'+(workspace.browser?'Open an edited file and choose Extract saved file to download it. ZIP export requires Android.':'Save a ZIP for your Android source project. Your APK stays unchanged. Export before leaving this session.')+'</p>'+
+  render('changes',btn('p-save','Save a copy','soft wide','folder')+(designs.length?'<h2>Layout drafts</h2><div class="card files mt">'+designList+'</div><p class="mt">Export layouts individually. Asset ZIPs exclude these drafts.</p><br>':'')+'<div class="card pad"><h2>'+list.length+' changed files</h2><p class="mt">'+(workspace.browser?'Open an edited file and choose Extract saved file to download it. ZIP export requires Android.':'Save a ZIP for your Android source project. Your APK stays unchanged. Export before leaving this session.')+'</p>'+
     (list.length&&!workspace.browser?btn('export','Export changes','primary wide mt','save'):'')+
     (workspace.browser?'':assets?btn('all','Export all assets','secondary wide mt','folder'):'<p class="mt">No assets directory in this APK.</p>')+'</div>'+
     (list.length?'<section><h2>Review edits</h2><div class="card files">'+list.map(item).join('')+'</div></section>':btn('files','Browse files','soft wide mt','folder')),'Changes');
@@ -216,7 +219,8 @@ function assistant(){
     btn('suggest','Review and send','primary wide','ai'));
 }
 function leave(){
-  if(origin==='changes') changes();
+  if(origin==='w-tools') workspace.dispatch('w-tools');
+  else if(origin==='changes') changes();
   else if(origin==='overview') overview();
   else files();
 }
@@ -231,12 +235,13 @@ function goBack(){
     else leave();
   } else if(view==='home'){
     if(!project) return false;
-    sheet('Close this session?','<p>Export changes before closing. Edits are held in memory.</p>'+btn('closeNow','Close project','wide danger')+btn('dismiss','Keep working'));
+    sheet('Close this session?','<p>Save your edits before closing. Previously saved copies will be kept.</p>'+btn('p-save','Save a copy')+btn('closeNow','Close project','wide danger')+btn('dismiss','Keep working'));
   } else if(view==='overview') home();
   else overview();
   return true;
 }
 async function action(op,el){
+  if(op.startsWith('p-')) return projectDesk.dispatch(op,el);
   if(op.startsWith('w-')) return workspace.dispatch(op,el);
   workspace.hideDrawer();
   if(!project&&['components','overview','changes'].includes(op))await openProject('demo');

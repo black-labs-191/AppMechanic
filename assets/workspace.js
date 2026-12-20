@@ -16,15 +16,26 @@ const workspace=(()=>{
   ].filter(t=>!browser||t[6]!=='android');
   const tabs=[['home','Home','home'],['w-tools','Tools','grid'],['w-projects','Projects','folder'],['w-settings','Settings','settings']];
   const accents=['Lagoon','Blue','Iris','Rose','Amber'];
-  const defaults={theme:'Light',accent:'Lagoon',density:'Comfortable',motion:true,pins:catalog.slice(0,4).map(t=>t[0])};
+  const choices={
+    theme:['Light','Dark','AMOLED','Glass','Minimal'],
+    mode:['Beginner','Professional'],
+    layout:['Grid','List','Focus','Icons','Projects','Stack'],
+    navigation:['Labels','Icons'],density:['Comfortable','Compact'],
+    backdrop:['Plain','Gradient'],radius:['Square','Rounded','Pill'],
+    scale:['Standard','Large','Extra large'],icons:['Small','Medium','Large']
+  };
+  const defaults={mode:'Beginner',layout:'Grid',navigation:'Labels',backdrop:'Plain',
+    radius:'Rounded',scale:'Standard',icons:'Medium',wide:[],feedback:false,custom:'#006c63',theme:'Light',accent:'Lagoon',density:'Comfortable',motion:true,pins:catalog.slice(0,4).map(t=>t[0])};
   let prefs={...defaults},events=[],recent=[],unread=false,category='All',search='';
   let pinUndo=[],pinRedo=[];
   function read(){
     try{
       const d=JSON.parse(window.Mechanic?.appearance?.()||localStorage.getItem('appearance')||'{}');
-      if(['Light','Dark','AMOLED'].includes(d.theme)) prefs.theme=d.theme;
-      if(accents.includes(d.accent)) prefs.accent=d.accent;
-      if(d.density==='Compact') prefs.density=d.density;
+      for(const [key,values] of Object.entries(choices))if(values.includes(d[key]))prefs[key]=d[key];
+      if(validHex(d.custom))prefs.custom=d.custom;
+      if([...accents,'Custom'].includes(d.accent))prefs.accent=d.accent;
+      if(Array.isArray(d.wide))prefs.wide=catalog.map(t=>t[0]).filter(id=>d.wide.includes(id));
+      prefs.feedback=d.feedback===true;
       if(d.motion===false) prefs.motion=false;
       if(Array.isArray(d.pins)) prefs.pins=[...new Set(d.pins)].filter(id=>catalog.some(t=>t[0]===id)).slice(0,6);
     }catch(e){ /* Private browser sessions can deny storage. */ }
@@ -33,7 +44,9 @@ const workspace=(()=>{
   function apply(){
     const root=document.documentElement;
     Object.assign(root.dataset,{theme:prefs.theme,accent:prefs.accent,density:prefs.density,motion:String(prefs.motion)});
-    window.Mechanic?.bars?.(prefs.theme);
+    for(const key of Object.keys(choices))root.dataset[key]=prefs[key];
+    root.style.setProperty('--custom',prefs.custom);
+    window.Mechanic?.bars?.(['Dark','AMOLED'].includes(prefs.theme)?prefs.theme:'Light');
   }
   function persist(){
     apply();
@@ -61,6 +74,9 @@ const workspace=(()=>{
     });
     read();
     $('#scrim').onclick=hideDrawer;
+    document.addEventListener('click',e=>{
+      if(prefs.feedback&&e.target.closest('button:not(:disabled)'))window.Mechanic?.feedback?.();
+    },true);
     document.addEventListener('keydown',e=>{
       if(e.key==='Escape') goBack();
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!pending&&!isEditor()){
@@ -78,7 +94,7 @@ const workspace=(()=>{
   }
   function navButton([id,title,symbol]){
     const active=view===id || (id==='w-projects'&&['overview','changes','files','library'].includes(view));
-    return '<button data-op="'+id+'" '+(active?'class="active" aria-current="page"':'')+'><span>'+icon(symbol)+'</span>'+title+'</button>';
+    return '<button aria-label="'+title+'" data-op="'+id+'" '+(active?'class="active" aria-current="page"':'')+'><span>'+icon(symbol)+'</span>'+title+'</button>';
   }
   function chrome(title){
     hideDrawer();
@@ -100,19 +116,19 @@ const workspace=(()=>{
       tabs.map(navButton).join('')+
       (project?'<p class="eyebrow">Workspace</p>'+[['overview','Overview','box'],['files','Files','folder'],['changes','Changes ('+count()+')','edit']].map(navButton).join(''):'')+
       '<p class="eyebrow">Studio</p>'+[['w-activity','Activity','bell'],['help','Help & about','help']].map(navButton).join('')+'</div>'+
-      '<p class="asideFoot">'+(browser?'Browser preview · Sample only':'Android · On device')+'<br>AppMechanic 1.2.0</p>';
+      '<p class="asideFoot">'+(browser?'Browser preview · Sample only':'Android · On device')+'<br>AppMechanic 1.3.0</p>';
     document.body.classList.toggle('unread',unread);
   }
   function toolButton(t){
     const [id,name,desc,symbol,color]=t;
-    return '<button class="tile" data-op="'+id+'" draggable="true" data-shortcut="'+id+'"><span class="between">'+
+    return '<button class="tile '+(prefs.wide.includes(id)?'expanded':'')+'" data-op="'+id+'" draggable="true" data-shortcut="'+id+'"><span class="between">'+
       badge(symbol,color)+icon('launch')+'</span><h3>'+name+'</h3><p>'+desc+'</p></button>';
   }
   function listRow(id,name,desc,symbol,color=''){
     return btn(id,badge(symbol,color)+'<div class="grow"><h3>'+esc(name)+'</h3><p>'+esc(desc)+'</p></div>'+icon('arrow'),'item');
   }
   function recentRows(){
-    const live=project?listRow('overview',project.name,project.files.length+' files · '+count()+' changes · Open','box','teal'):'';
+    const live=project?listRow('overview',project.title||project.name,project.files.length+' files · '+count()+' changes · Open','box','teal'):'';
     const previous=recent.filter(r=>r.id!==project?.recentId).map(r=>
       listRow('w-recent-'+r.id,r.name,'Reopen original · '+size(r.size),'clock','blue')).join('');
     const sampleRow=project?.sample?'':listRow('w-demo','AppMechanic sample','Built-in APK · Explore a dialog','screen','blue');
@@ -124,16 +140,56 @@ const workspace=(()=>{
     if(!info.recentId || !/^[a-z0-9-]{1,64}$/i.test(info.recentId)) return;
     recent=[{id:info.recentId,name:info.name,size:info.size},...recent.filter(r=>r.id!==info.recentId)].slice(0,5);
   }
+  function command(){
+    const query=$('#command').value.trim().toLowerCase();
+    const terms=[
+      [/permissions?|access/,'permissions'],[/components?|activities|services/,'components'],
+      [/layouts?|design|visual|button|dialog|popup/,'v-start'],[/images?|photos?/,'images'],
+      [/files?|assets?/,'files'],[/changes|export/,'changes'],[/package|analy[sz]e|inspect/,'overview'],
+      [/assistant|rewrite|ai edit/,'assistant']
+    ];
+    const matched=terms.find(([pattern])=>pattern.test(query));
+    const target=catalog.filter(visible).find(t=>t[1].toLowerCase()===query)||
+      catalog.filter(visible).find(t=>t[0]===matched?.[1]);
+    if(!target){
+      search=query;category='All';library();return;
+    }
+    sheet('Open '+target[1]+'?','<p>'+esc(target[2])+' · '+esc(project?.title||project?.name||'Built-in sample')+
+      '</p><p>Local shortcut matching. Opening this tool will not change any files.</p>'+btn(target[0],'Open tool','primary wide',target[3]));
+  }
+  function stats(){
+    const values=window.Mechanic?.resources?.()?.split(',').map(Number);
+    const metrics=[catalog.filter(visible).length+' tools',project?project.files.length+' files':'No package open'];
+    if(values?.length===3&&values.every(Number.isFinite))
+      metrics.push(size(values[0])+' free',size(values[1])+' / '+size(values[2])+' Java heap');
+    return '<div class="stats">'+metrics.map(text=>'<span>'+text+'</span>').join('')+'</div>';
+  }
+  function guide(){
+    const step=project?(count()?2:1):0;
+    const steps=[
+      ['Explore a package','Open the sample to see version, SDK and permission details.','w-demo','Open sample'],
+      ['Make a visual change','Choose a layout, select a control and change its label. Return here to save.','v-start','Choose layout'],
+      ['Keep your work','Create a named project copy. Reopen it from Projects → Saved projects.','p-save','Save a copy']
+    ];
+    const [title,details,op,label]=steps[step];
+    sheet('Guided start','<span class="eyebrow">Step '+(step+1)+' of 3</span><h3>'+title+'</h3><p>'+details+'</p>'+btn(op,label));
+  }
   function dashboard(){
     const primary=browser?btn('v-start','Try designer','primary','screen'):btn('import','Import APK or ZIP','primary','plus');
     const usable=prefs.pins.map(id=>catalog.find(t=>t[0]===id)).filter(visible);
-    render('home','<div class="hero"><img src="layers.svg" alt=""><div class="tag"><i class="dot"></i>'+(browser?'Browser preview':'On device')+'</div>'+
+    render('home','<div class="row command">'+icon('search')+'<input type="search" aria-label="Find a task" id="command" placeholder="Try “show permissions”" maxlength="120">'+round('w-command','Find task','next')+'</div>'+
+      '<div class="hero"><img src="layers.svg" alt=""><div class="tag"><i class="dot"></i>'+(browser?'Browser preview':'On device')+'</div>'+
       '<h1>APK workspace</h1><p>'+(browser?'Explore the built-in sample and edit its layout.':'Inspect packages and design screens visually.')+'</p>'+primary+'</div>'+
-      '<section><div class="between"><h2>Shortcuts</h2>'+btn('w-pins','Customize','link','settings')+'</div>'+
+      (prefs.mode==='Professional'?stats()+'<div class="choices mt">'+btn('files','Files','soft','folder')+
+        btn('components','Components','soft','box')+btn('w-activity','Activity','soft','clock')+'</div>':
+        '<div class="between guide"><p>'+(project?(count()?'Save your progress':'Select a layout to edit'):'New to AppMechanic?')+'</p>'+
+        btn('w-guide','Guided start','link','next')+'</div>')+
+      '<section class="shortcuts"><div class="between"><h2>Shortcuts</h2>'+btn('w-pins','Customize','link','settings')+'</div>'+
       (usable.length?'<div class="grid quick">'+usable.map(toolButton).join('')+'</div>':btn('w-tools','Browse tools','secondary wide','grid'))+'</section>'+
-      '<section><div class="between"><h2>Recent projects</h2>'+btn('w-projects','View all','link','next')+'</div>'+recentRows()+'</section>'+
+      '<section class="recents"><div class="between"><h2>Recent projects</h2>'+btn('w-projects','View all','link','next')+'</div>'+recentRows()+'</section>'+
       (project?'<section class="card item">'+badge('edit')+'<div class="grow"><h3>'+count()+' changes</h3><p>Saved in this session</p></div>'+btn('changes','Review','link')+'</section>':'')+
       '<footer>'+icon('lock')+(browser?'Offline sample · Import and AI require Android':'Local by default · AI is optional')+'</footer>');
+    $('#command').onkeydown=e=>{if(e.key==='Enter')command();};
     let source;
     document.querySelectorAll('[data-shortcut]').forEach(tile=>{
       tile.ondragstart=e=>{source=tile.dataset.shortcut;e.dataTransfer.setData('text/plain',source);};
@@ -148,22 +204,47 @@ const workspace=(()=>{
   }
   function visible(t){return t && (t[6]!=='sample'||!project||project.sample);}
   function projects(){
-    render('w-projects','<h1>Projects</h1><p>Recently opened in this session. Reopening loads the original file.</p>'+
+    render('w-projects','<h1>Projects</h1><p>Save the package and all staged changes together. Each copy is independent.</p>'+
+      '<div class="choices mt">'+btn('p-browse','Saved projects','soft','folder')+(project?btn('p-save','Save a copy','secondary','plus'):'')+'</div><h2 class="mt">This session</h2>'+
       (browser?'':btn('import','Import APK or ZIP','primary mt','plus'))+'<section>'+recentRows()+'</section>'+
       (project?btn('changes','Review changes ('+count()+')','soft wide mt','edit')+btn('close','Close project','danger wide mt'):''));
   }
   function library(){
     render('w-tools','<h1>Tool library</h1><p>'+(project?esc(project.name):'Tools open the built-in sample until you import a project.')+'</p>'+
-      '<input id="findTool" class="mt" type="search" aria-label="Search tools" placeholder="Search by tool or task">'+
+      '<input id="findTool" class="mt" type="search" aria-label="Search tools" placeholder="Tools, settings and open package">'+
       '<div class="filters">'+['All','Design','Inspect','Project'].map(k=>btn('w-category',k,k===category?'active':'')).join('')+'</div><div id="matches"></div>');
     $('#findTool').value=search;
     $('#findTool').oninput=e=>{search=e.target.value;results();};
     results();
   }
   function results(){
-    const found=catalog.filter(visible).filter(t=>(category==='All'||t[5]===category)&&t.slice(1).join(' ').toLowerCase().includes(search.trim().toLowerCase()));
-    $('#matches').innerHTML=found.length?'<div class="card files">'+found.map(([id,title,desc,symbol,color])=>
-      '<div class="row toolRow">'+listRow(id,title,desc,symbol,color)+pinButton(id,title)+'</div>').join('')+'</div>':
+    const term=search.trim().toLowerCase();
+    const found=catalog.filter(visible).filter(t=>(category==='All'||t[5]===category)&&t.slice(1).join(' ').toLowerCase().includes(term));
+    const extra=[];
+    if(category==='All'&&term){
+      const destinations=[
+        ['w-settings','Settings','Appearance, themes, mode, accent, dashboard, density, navigation','settings'],
+        ['p-browse','Saved projects','Open, rename, archive and tag local copies','folder'],
+        ['w-activity','Activity','Recent operation log','clock'],['help','Help','Documentation and limits','help']
+      ];
+      for(const row of destinations)if(row.slice(1).join(' ').toLowerCase().includes(term))extra.push(listRow(...row));
+      if(project){
+        const match=text=>text.toLowerCase().includes(term);
+        if(match(project.title||project.name))extra.push(listRow('overview',project.title||project.name,'Active project','box'));
+        for(const type of ['permissions','activities','services','receivers','providers']){
+          for(const entry of project[type].filter(match).slice(0,3))
+            extra.push(listRow(type==='permissions'?type:'components',entry,type,'shield'));
+        }
+        for(const [path,name] of project.layouts.filter(r=>r.some(match)).slice(0,4))
+          extra.push('<button class="item" data-op="v-open" data-path="'+esc(path)+'">'+badge('screen')+esc(name)+'</button>');
+        for(const f of project.files){
+          if(extra.length>=20)break;
+          if(match(f[0]))extra.push(item(f));
+        }
+      }
+    }
+    $('#matches').innerHTML=found.length||extra.length?'<div class="card files">'+found.map(([id,title,desc,symbol,color])=>
+      '<div class="row toolRow">'+listRow(id,title,desc,symbol,color)+pinButton(id,title)+'</div>').join('')+extra.join('')+'</div>':
       '<p class="card pad">No matches. Clear the filter or try another task.</p>';
   }
   function pinButton(id,title){
@@ -181,24 +262,32 @@ const workspace=(()=>{
   }
   function pins(){
     const ordered=[...prefs.pins,...catalog.map(t=>t[0]).filter(id=>!prefs.pins.includes(id))];
-    sheet('Customize shortcuts','<p>Pin up to six. Use the arrows to reorder, or drag cards on the dashboard.</p>'+
+    sheet('Customize shortcuts','<p>Pin up to six. Use ↔ for a larger card and ↑ ↓ to reorder, or drag on Home.</p>'+
       '<div class="row">'+(pinUndo.length?btn('w-undo','Undo','link','undo'):'')+(pinRedo.length?btn('w-redo','Redo','link','redo'):'')+'</div>'+
       ordered.map((id,i)=>{
         const t=catalog.find(t=>t[0]===id);
         const move=(dir,label,symbol)=>'<button class="move" aria-label="'+label+' '+t[1]+'" data-op="w-move" data-i="'+i+'" data-dir="'+dir+'">'+symbol+'</button>';
         return '<div class="line"><b class="grow">'+t[1]+'</b>'+(i<prefs.pins.length?
+          '<button class="move" aria-label="Expand '+t[1]+'" aria-pressed="'+prefs.wide.includes(id)+'" data-op="w-size" data-id="'+id+'">↔</button>'+
           (i?move(-1,'Move up','↑'):'')+(i<prefs.pins.length-1?move(1,'Move down','↓'):''):'')+pinButton(id,t[1])+'</div>';
       }).join('')+btn('dismiss','Done','primary wide'));
   }
   function settings(){
-    const choice=(key,label,items)=>'<section class="card pad"><h3>'+label+'</h3><div class="choices mt">'+items.map(value=>
+    const choice=(key,label,items=choices[key])=>'<section class="card pad"><h3>'+label+'</h3><div class="choices mt">'+items.map(value=>
       '<button data-op="w-set" data-key="'+key+'" data-value="'+value+'" aria-pressed="'+(prefs[key]===value)+'">'+
       (key==='accent'?'<i data-accent="'+value+'"></i>':'')+value+'</button>').join('')+'</div></section>';
-    render('w-settings','<h1>Settings</h1><p>Personalize your studio</p>'+choice('theme','Appearance',['Light','Dark','AMOLED'])+
-      choice('accent','Accent color',accents)+choice('density','Interface density',['Comfortable','Compact'])+
+    render('w-settings','<h1>Settings</h1><p>Personalize your studio</p>'+choice('mode','Workspace mode')+
+      '<p class="mt">Beginner shows the guided workspace. Professional adds file, component and activity shortcuts with usage statistics on Home.</p>'+
+      choice('layout','Dashboard layout')+choice('theme','Appearance')+
+      choice('accent','Accent color',accents)+
+      '<div class="row mt"><input id="hex" maxlength="7" aria-label="Custom accent hex" value="'+prefs.custom+'">'+btn('w-custom','Apply accent','soft')+'</div>'+
+      choice('backdrop','Background')+choice('density','Interface density')+
+      choice('navigation','Bottom navigation')+choice('radius','Card corners')+
+      choice('scale','Reading size')+choice('icons','Tool icon size')+
+      (window.Mechanic?.feedback?'<section class="card pad between"><h3>Touch feedback</h3><button role="switch" aria-label="Touch feedback" aria-checked="'+prefs.feedback+'" data-op="w-feedback"><i></i></button></section>':'')+
       '<section class="card pad"><div class="between"><h3>Motion</h3><button role="switch" aria-label="Motion" aria-checked="'+prefs.motion+'" data-op="w-motion"><i></i></button></div>'+
       '<p>Reduced motion preferences on your device take priority.</p></section>'+
-      '<section class="card files">'+listRow('w-pins','Shortcuts','Choose and order tools','grid')+listRow('help','Help & about','AppMechanic AI Pro · 1.2.0','help','blue')+'</section>');
+      '<section class="card files">'+listRow('w-pins','Shortcuts','Choose and order tools','grid')+listRow('help','Help & about','AppMechanic AI Pro · 1.3.0','help','blue')+'</section>');
   }
   function log(label,status,destination){
     events.unshift({label,status,destination,time:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})});
@@ -212,7 +301,7 @@ const workspace=(()=>{
       (e.destination&&e.project===session&&project?btn(e.destination,'Review','link'):'')+'</div>').join(''):'<p>No operations yet.</p>')+
       (events.length?btn('w-clear','Clear activity','secondary wide'):''));
   }
-  const names={import:'Package import',demo:'Sample workspace',recent:'Reopen original',save:'Save asset',replace:'Replace image',export:'Export assets',layoutExport:'Export layout',extract:'Extract file',ai:'AI suggestion',undo:'Restore asset',close:'Close project',layout:'Read layout',search:'Text search',layoutFind:'Layout search'};
+  const names={projectList:'Read saved projects',projectSave:'Save project copy',projectOpen:'Restore project',projectEdit:'Organize project',import:'Package import',demo:'Sample workspace',recent:'Reopen original',save:'Save asset',replace:'Replace image',export:'Export assets',layoutExport:'Export layout',extract:'Extract file',ai:'AI suggestion',undo:'Restore asset',close:'Close project',layout:'Read layout',search:'Text search',layoutFind:'Layout search'};
   function finish(op,error){
     if(!names[op])return;
     log(names[op],error?(error==='cancel'?'Canceled':'Failed'):'Completed',!error&&['save','replace','undo','export'].includes(op)?'changes':null);
@@ -237,8 +326,30 @@ const workspace=(()=>{
         document.querySelectorAll('.filters button').forEach(b=>b.classList.toggle('active',b===el));
         return results();
       case 'w-settings':return settings();
-      case 'w-set':prefs[el.dataset.key]=el.dataset.value;persist();return settings();
-      case 'w-motion':prefs.motion=!prefs.motion;persist();return settings();
+      case 'w-guide':return guide();
+      case 'w-command':return command();
+      case 'w-custom':{
+        const hex=$('#hex').value.trim();
+        if(!validHex(hex))return notice('Enter a six-digit hex color such as #006c63.');
+        const [r,g,b]=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255)
+          .map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4);
+        if(.2126*r+.7152*g+.0722*b>.183)return notice('Choose a darker accent for readable white text.');
+        prefs.custom=hex;prefs.accent='Custom';persist();
+        document.querySelectorAll('[data-key=accent]').forEach(b=>b.setAttribute('aria-pressed','false'));
+        return notice('Custom accent applied');
+      }
+      case 'w-set':
+        prefs[el.dataset.key]=el.dataset.value;persist();
+        document.querySelectorAll('[data-key="'+el.dataset.key+'"]').forEach(b=>b.setAttribute('aria-pressed',b===el));
+        return;
+      case 'w-motion':case 'w-feedback':{
+        const k=op.slice(2);prefs[k]=!prefs[k];persist();el.setAttribute('aria-checked',prefs[k]);return;
+      }
+      case 'w-size':{
+        const id=el.dataset.id;
+        prefs.wide=prefs.wide.includes(id)?prefs.wide.filter(v=>v!==id):[...prefs.wide,id];
+        persist();break;
+      }
       case 'w-activity':return activity();
       case 'w-clear':events=[];return activity();
       case 'w-pins':return pins();

@@ -1,0 +1,131 @@
+"""Exercise the packaged frontend using a simulated Android bridge."""
+import json
+import os
+import shutil
+from functools import partial
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from pathlib import Path
+from threading import Thread
+from playwright.sync_api import sync_playwright, expect
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory='assets'))
+Thread(target=server.serve_forever, daemon=True).start()
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=None if os.environ.get("GITHUB_ACTIONS") else shutil.which("chromium"))
+    page = browser.new_page(viewport={'width': 390, 'height': 844})
+    page.set_default_timeout(3000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.add_init_script('''
+      const original = %s;
+      let saved = original;
+      window.exported = null;
+      window.Mechanic = { send(raw) {
+        const {id, op, path, value, only} = JSON.parse(raw);
+        let result = true;
+        const samplePath = "assets/studio.json";
+        switch(op){
+          case "import": case "demo":
+            result = {name:"com.blacklabs.appmechanic", sample:op==="demo", version:"1.0.0",
+              min:26, target:35, size:100000, permissions:["android.permission.INTERNET"],
+              activities:["Main"], services:[], providers:[], receivers:[],
+              files:[[samplePath,132,"text",true],["classes.dex",100,"binary",false],
+              ["assets/<script>alert(1)</script>.txt",20,"text",true],
+              ["assets/mark.png",150,"image",true]]};
+            break;
+          case "ai": result = JSON.stringify({...JSON.parse(value),title:"Welcome 🐳"}); break;
+          case "read": result = path.endsWith(".png")?"mark.png":saved; break;
+          case "search": result = [samplePath]; break;
+          case "save": saved = value; result = {[path]:value.length}; break;
+          case "undo": saved = original; result = {}; break;
+          case "replace": result = {[path]:777}; break;
+          case "export": window.exported = {only,saved}; break;
+        }
+        const text=JSON.stringify([id,result,null]);
+        setTimeout(()=>receive(btoa(unescape(encodeURIComponent(text)))),10);
+      }};
+    ''' % json.dumps(Path('assets/studio.json').read_text()))
+    page.goto('http://127.0.0.1:%d/' % server.server_port)
+    page.evaluate('document.fonts.ready')
+
+    def click(op):
+        page.locator(f'button[data-op="{op}"]:visible').first.click()
+
+    def fits():
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
+    for width in (320, 360, 390, 768):
+        page.set_viewport_size({'width': width, 'height': 844})
+        fits()
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.screenshot(path="out/home.png")
+    click('play')
+    expect(page.locator('#source')).to_be_visible()
+    fits()
+    click('pretty')
+    click('within')
+    page.locator('#needle').fill('showWelcomePopup')
+    click('locate')
+    assert page.locator('#source').evaluate('el => el.value.slice(el.selectionStart,el.selectionEnd)') == 'showWelcomePopup'
+    click('preview')
+    expect(page.locator('#overlay')).to_contain_text('Welcome back!')
+    click('dismiss')
+    click('toggle')
+    click('preview')
+    expect(page.locator('#overlay')).to_contain_text('popup is off')
+    click('dismiss')
+    click('ai')
+    page.locator('#prompt').fill("Shorter")
+    click('suggest')
+    expect(page.locator('#after')).to_contain_text("🐳")
+    assert "🐳" not in page.locator('#source').input_value()
+    click('apply')
+    click('save')
+    expect(page.locator('.details')).to_contain_text('Edited')
+    page.locator('#notice').wait_for(state='hidden', timeout=5000)
+    page.screenshot(path='out/editor.png')
+    click('back')
+    click('changes')
+    click('export')
+    page.wait_for_function('window.exported !== null')
+    assert page.evaluate('exported.only && JSON.parse(exported.saved).showWelcomePopup === false')
+    click("edit")
+    click("undo")
+    expect(page.locator(".details")).to_contain_text("Editable")
+    click('back')
+    click('home')
+    click('import')
+    click('components')
+    expect(page.locator('#overlay')).to_contain_text('Main')
+    click('dismiss')
+    click('permissions')
+    expect(page.locator('#overlay')).to_contain_text('INTERNET')
+    click('dismiss')
+    click('files')
+    fits()
+    assert page.locator('main script').count() == 0
+    click("find")
+    page.locator("#term").fill("welcome")
+    click("search")
+    expect(page.locator('#results .item')).to_have_count(1)
+    click("clearFind")
+    page.locator('#query').fill('dex')
+    click('edit')
+    expect(page.locator('.details')).to_contain_text('Read only')
+    assert page.locator('#source').count() == 0
+    click('back')
+    click('home')
+    click('images')
+    click('edit')
+    click('replace')
+    expect(page.locator('.details')).to_contain_text('777 B')
+    assert not errors, errors
+    print("Mobile UI checks passed with simulated Android and AI responses")
+    browser.close()
+server.shutdown()

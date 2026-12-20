@@ -1,0 +1,41 @@
+name: Build AppMechanic APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install verified Android tools
+        run: ./setup.sh
+      - name: Build and verify debug APK
+        run: ./build.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Set up browser tests
+        run: |
+          python -m pip install playwright==1.52.0
+          python -m playwright install --with-deps chromium
+      - name: Test APK and mobile interface
+        run: ./test.sh
+      - name: Upload AppMechanic APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AppMechanic-debug
+          path: out/AppMechanic.apk
+          if-no-files-found: error

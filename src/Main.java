@@ -1,0 +1,275 @@
+package com.blacklabs.appmechanic;
+
+import android.app.*;
+import android.content.Intent;
+import android.content.pm.*;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.os.*;
+import android.text.InputType;
+import android.util.Base64;
+import android.view.*;
+import android.webkit.*;
+import android.widget.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.zip.ZipEntry;
+import org.json.*;
+
+public final class Main extends Activity {
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private WebView web;
+    private Archive archive;
+    private File temporary;
+    private JSONObject picker;
+    private static final String HOME = "file:///android_asset/index.html";
+
+    @Override public void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        web = new WebView(this);
+        FrameLayout container = new FrameLayout(this);
+        container.addView(web);
+        if (Build.VERSION.SDK_INT >= 35) {
+            container.setOnApplyWindowInsetsListener((v, insets) -> {
+                android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        }
+        setContentView(container);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setBlockNetworkLoads(true);
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                return true;
+            }
+        });
+        web.addJavascriptInterface(new Bridge(), "Mechanic");
+        web.loadUrl(HOME);
+        worker.execute(() -> {
+            File[] stale = getCacheDir().listFiles((d, n) -> n.startsWith("import-") && n.endsWith(".apk"));
+            if (stale != null) for (File f : stale) f.delete();
+        });
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        web.evaluateJavascript("window.goBack && goBack()", result -> {
+            if (!"true".equals(result)) super.onBackPressed();
+        });
+    }
+
+    @Override public void onDestroy() {
+        web.removeJavascriptInterface("Mechanic");
+        web.destroy();
+        worker.execute(this::clearProject);
+        worker.shutdown();
+        super.onDestroy();
+    }
+
+    private void clearProject() {
+        if (archive != null) try { archive.close(); } catch (IOException ignored) {}
+        if (temporary != null) temporary.delete();
+        archive = null;
+        temporary = null;
+    }
+
+    private void reply(JSONObject request, Object value, String error) {
+        JSONArray packet = new JSONArray().put(request.optInt("id")).put(value).put(error);
+        String encoded = Base64.encodeToString(packet.toString().getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+        runOnUiThread(() -> {
+            if (!isDestroyed()) web.evaluateJavascript("receive('" + encoded + "')", null);
+        });
+    }
+
+    private void failure(JSONObject req, Exception e) {
+        String message = e instanceof IOException ? e.getMessage() : null;
+        if (message == null || message.length() > 200) message = "Could not complete the operation. Check the file and try again.";
+        reply(req, null, message);
+    }
+
+    public final class Bridge {
+        @JavascriptInterface public void send(String input) {
+            try {
+                JSONObject req = new JSONObject(input);
+                String op = req.getString("op");
+                if (op.equals("import") || op.equals("extract") || op.equals("export") || op.equals("replace"))
+                    runOnUiThread(() -> choose(req));
+                else if (op.equals("ai")) runOnUiThread(() -> ask(req));
+                else worker.execute(() -> process(req, null));
+            } catch (JSONException ignored) {}
+        }
+    }
+
+    private void choose(JSONObject req) {
+        boolean save = Arrays.asList("extract", "export").contains(req.optString("op"));
+        Intent intent = new Intent(save ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(req.optString("op").equals("replace") ? "image/*" : "*/*");
+        if (save) {
+            if (req.optString("op").equals("export")) {
+                intent.setType("application/zip");
+                intent.putExtra(Intent.EXTRA_TITLE, req.optBoolean("only") ? "changes.zip" : "assets.zip");
+            } else {
+                intent.setType("application/octet-stream");
+                intent.putExtra(Intent.EXTRA_TITLE, new File(req.optString("path")).getName());
+            }
+        }
+        picker = req;
+        try { startActivityForResult(intent, 90); }
+        catch (Exception e) { picker = null; failure(req, e); }
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code != 90 || picker == null) return;
+        JSONObject req = picker;
+        picker = null;
+        Uri uri = data == null ? null : data.getData();
+        if (result != RESULT_OK || uri == null) reply(req, null, "cancel");
+        else if (!"content".equals(uri.getScheme())) reply(req, null, "Select a document from Files.");
+        else worker.execute(() -> process(req, uri));
+    }
+
+    private static JSONArray componentNames(ComponentInfo[] components) {
+        JSONArray result = new JSONArray();
+        if (components != null) for (ComponentInfo c : components) result.put(c.name);
+        return result;
+    }
+
+    private JSONObject load(Uri uri) throws Exception {
+        File apk = uri == null ? new File(getApplicationInfo().sourceDir)
+                : File.createTempFile("import-", ".apk", getCacheDir());
+        Archive candidate = null;
+        try {
+            if (uri != null) {
+                try (InputStream in = getContentResolver().openInputStream(uri);
+                     OutputStream out = new FileOutputStream(apk)) {
+                    Archive.copy(in, out, Archive.MAX);
+                }
+            }
+            candidate = new Archive(apk);
+            PackageInfo pkg = getPackageManager().getPackageArchiveInfo(apk.getPath(), PackageManager.GET_PERMISSIONS
+                    | PackageManager.GET_ACTIVITIES | PackageManager.GET_SERVICES
+                    | PackageManager.GET_PROVIDERS | PackageManager.GET_RECEIVERS);
+            if (pkg == null) throw new IOException("Android cannot read this package. Choose a standalone APK.");
+            JSONArray files = new JSONArray();
+            for (ZipEntry e : candidate.entries.values()) {
+                String name = e.getName();
+                files.put(new JSONArray().put(name).put(e.getSize()).put(Archive.kind(name)).put(Archive.editable(name)));
+            }
+            JSONObject info = new JSONObject().put("name", pkg.packageName).put("version", pkg.versionName)
+                    .put("min", pkg.applicationInfo.minSdkVersion).put("target", pkg.applicationInfo.targetSdkVersion)
+                    .put("activities", componentNames(pkg.activities)).put("services", componentNames(pkg.services))
+                    .put("receivers", componentNames(pkg.receivers)).put("providers", componentNames(pkg.providers))
+                    .put("sample", uri == null).put("size", apk.length()).put("files", files)
+                    .put("permissions", pkg.requestedPermissions == null ? new JSONArray() :
+                            new JSONArray(Arrays.asList(pkg.requestedPermissions)));
+            clearProject();
+            archive = candidate;
+            temporary = uri == null ? null : apk;
+            return info;
+        } catch (Exception e) {
+            if (candidate != null) candidate.close();
+            if (uri != null) apk.delete();
+            throw e;
+        }
+    }
+
+    private static String mime(byte[] bytes) throws IOException {
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opts);
+        if (opts.outWidth < 1 || opts.outHeight < 1 || (long) opts.outWidth * opts.outHeight > 12000000
+                || !Arrays.asList("image/jpeg", "image/png", "image/webp").contains(opts.outMimeType))
+            throw new IOException("Choose a valid PNG, JPEG or WebP up to 12 megapixels.");
+        return opts.outMimeType;
+    }
+
+    private void process(JSONObject req, Uri uri) {
+        String op = req.optString("op"), path = req.optString("path");
+        try {
+            Object result = true;
+            switch (op) {
+                case "import": case "demo": result = load(uri); break;
+                case "close": clearProject(); break;
+                case "search": result = new JSONArray(archive.search(req.getString("term"))); break;
+                case "read":
+                    boolean original = req.optBoolean("original");
+                    if (Archive.kind(path).equals("image")) {
+                        byte[] bytes = archive.read(path, Archive.IMAGE, original);
+                        result = "data:" + mime(bytes) + ";base64," + Base64.encodeToString(bytes, Base64.NO_WRAP);
+                    } else result = Archive.text(archive.read(path, Archive.TEXT, original));
+                    break;
+                case "save":
+                    if (!Archive.kind(path).equals("text")) throw new IOException("Expected text.");
+                    archive.save(path, req.getString("value").getBytes(StandardCharsets.UTF_8));
+                    break;
+                case "replace":
+                    if (!Archive.kind(path).equals("image")) throw new IOException("Expected image.");
+                    try (InputStream in = getContentResolver().openInputStream(uri)) {
+                        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                        Archive.copy(in, bytes, Archive.IMAGE);
+                        byte[] replacement = bytes.toByteArray();
+                        if (!mime(replacement).equals(mime(archive.read(path, Archive.IMAGE, true))))
+                            throw new IOException("Use the same image format as the original.");
+                        archive.save(path, replacement);
+                    }
+                    break;
+                case "undo": archive.edits.remove(path); break;
+                case "export": case "extract":
+                    try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                        if (op.equals("extract")) archive.write(path, out, Archive.MAX, false);
+                        else archive.export(out, req.optBoolean("only"));
+                    }
+                    break;
+                default: throw new IOException("Unknown action.");
+            }
+            if (op.equals("save") || op.equals("replace") || op.equals("undo")) {
+                JSONObject sizes = new JSONObject();
+                for (Map.Entry<String, byte[]> item : archive.edits.entrySet())
+                    sizes.put(item.getKey(), item.getValue().length);
+                result = sizes;
+            }
+            reply(req, result, null);
+        } catch (Exception e) { failure(req, e); }
+    }
+
+    private void ask(JSONObject req) {
+        LinearLayout fields = new LinearLayout(this);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int)(20 * getResources().getDisplayMetrics().density);
+        fields.setPadding(pad, pad / 2, pad, 0);
+        EditText token = new EditText(this), model = new EditText(this);
+        token.setHint("OpenAI API key");
+        token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        token.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        model.setText("gpt-5-mini");
+        model.setHint("Model ID");
+        model.setSingleLine();
+        fields.addView(token);
+        fields.addView(model);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Send to OpenAI?")
+                .setMessage("This sends your instruction and the current editor text to api.openai.com. Remove private data first. API charges may apply. Your key is used once.")
+                .setView(fields)
+                .setOnCancelListener(d -> reply(req, null, "cancel"))
+                .setNegativeButton("Cancel", (d, i) -> reply(req, null, "cancel"))
+                .setPositiveButton("Send", (d, i) -> {
+                    String key = token.getText().toString().trim(), id = model.getText().toString().trim();
+                    token.setText("");
+                    worker.execute(() -> {
+                        try { reply(req, Assistant.suggest(key, id, req), null); }
+                        catch (Exception e) { failure(req, e); }
+                    });
+                }).create();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.show();
+    }
+}

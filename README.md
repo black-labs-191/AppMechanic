@@ -4,7 +4,7 @@ A light Android workspace for inspecting standalone APKs and editing source asse
 
 ## Download the APK
 
-Open [GitHub Actions](https://github.com/black-labs-191/AppMechanic/actions/workflows/android.yml), select the latest successful build and download **AppMechanic-debug** under Artifacts. Sign in to GitHub if needed. Unzip the artifact to get `AppMechanic.apk`.
+Open [GitHub Actions](https://github.com/black-labs-191/AppMechanic/actions/workflows/android.yml), select the latest successful build and download **AppMechanic.apk** under Artifacts. Sign in to GitHub if needed. The artifact is a signed APK ready to install.
 
 Each push to `main` and each manual run creates a fresh debug signing key. If Android reports a signature mismatch, export your changes before uninstalling the previous test build. These builds are for testing.
 

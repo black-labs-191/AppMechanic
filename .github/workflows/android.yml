@@ -38,7 +38,7 @@ jobs:
             python -m playwright install --with-deps chromium
           fi
       - name: Test APK and mobile interface
-        run: ./test.sh
+        run: bash ./test.sh
       - name: Upload AppMechanic APK
         uses: actions/upload-artifact@v7.0.2
         with:

@@ -1,6 +1,8 @@
 """Validated multi-file proposals, unified diffs and approval-gated staged copies."""
 from datetime import datetime, timezone
 import difflib
+import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -43,8 +45,6 @@ def validate_response(root, response, selected):
             raise ValueError("Invalid replacement")
         if not isinstance(edit["reason"], str) or not 1 <= len(edit["reason"]) <= 1000:
             raise ValueError("Change reason required")
-        if before != __import__("engineering.ai_security", fromlist=["redact"]).redact(before):
-            raise ValueError("Refusing AI replacement of a file containing redacted secrets")
         if redact(before) != before or redact(edit["after"]) != edit["after"]:
             raise ValueError("Sensitive source or generated secret detected")
         if before == edit["after"]:
@@ -93,12 +93,23 @@ def review(store, identifier, include_diff=False):
     return record
 
 
-def approve(store, identifier, destination):
+def fingerprint(record):
+    payload = {"id": record["id"], "revision": record["revision"],
+               "response": record["response"], "diffs": record["diffs"]}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def approve(store, identifier, destination, review_fingerprint=None):
     directory, _ = load(store, identifier)
     with locked(directory):
         _, record = load(store, identifier)
         if record["status"] != "pending":
             raise ValueError("Only pending proposals can be approved")
+        if not isinstance(review_fingerprint, str):
+            raise PermissionError("Reviewed proposal fingerprint required")
+        current = review(store, identifier, include_diff=True)
+        if not hmac.compare_digest(review_fingerprint, fingerprint(current)):
+            raise PermissionError("Proposal differs from reviewed revision")
         source = Project(Path(record["source"]))
         if source.package != record["project"] or source.revision != record["revision"]:
             raise ValueError("Source changed; regenerate proposal")

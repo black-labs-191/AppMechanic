@@ -43,6 +43,7 @@ const projectDesk=(()=>{
       case 'p-duplicate':
         if(!row)return;
         await request('projectDuplicate',{key:row.key});
+        filter='Active';term='';
         await browse();
         return notice('Independent project copy created');
       case 'p-backup': return backup(row);

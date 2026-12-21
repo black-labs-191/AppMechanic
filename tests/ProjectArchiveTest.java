@@ -27,6 +27,7 @@ public final class ProjectArchiveTest {
         write(new File(dir, "base.apk"), base);
         write(new File(dir, "drafts.json"), "[]".getBytes(StandardCharsets.UTF_8));
         JSONObject copy = ProjectArchive.duplicate(root, KEY);
+        check(!copy.optBoolean("archived") && !copy.optBoolean("favorite"), "copy starts active and unstarred");
         String copyKey = copy.getString("key");
         check(!KEY.equals(copyKey), "duplicate has an independent identifier");
         check(copy.getString("title").equals("Backup test (copy)"), "duplicate title");

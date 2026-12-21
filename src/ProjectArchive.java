@@ -52,7 +52,8 @@ final class ProjectArchive {
                         || from.length() > limit(name)) throw new IOException("Invalid project file: " + name);
                 Files.copy(from.toPath(), new File(stage, name).toPath());
             }
-            original.put("key", newKey).put("created", System.currentTimeMillis());
+            original.put("key", newKey).put("created", System.currentTimeMillis())
+                    .put("archived", false).put("favorite", false);
             String title = original.optString("title");
             String suffix = " (copy)";
             original.put("title", title.substring(0, Math.min(title.length(), 64 - suffix.length())) + suffix);

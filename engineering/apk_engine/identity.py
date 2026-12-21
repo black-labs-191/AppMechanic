@@ -1,10 +1,12 @@
-"""Stable, content-derived identifiers shared by Studio and its process bridge."""
+"""Canonical Studio identities and approval-bound proposal fingerprints."""
 import hashlib
 import json
-from .archive import ApkError
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 def digest(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+    return hashlib.sha256(canonical(value)).hexdigest()
 
 def project_id(source_sha256):
     return "apk:" + source_sha256

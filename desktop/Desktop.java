@@ -362,8 +362,45 @@ public final class Desktop {
         }
         String revised=data.toString(2);
         Blueprint.read(revised);
+        checkpointEditor();
         editor.setText(revised);
         status.setText("Project updated · "+summary(revised)+" · Save a copy to keep it.");
+    }
+
+    private final java.util.ArrayDeque<String> editHistory=new java.util.ArrayDeque<>();
+    private void checkpointEditor(){
+        String previous=editor.getText();
+        if(previous.isBlank())return;
+        editHistory.push(previous);
+        while(editHistory.size()>30)editHistory.removeLast();
+    }
+    private void newProject() throws Exception {
+        if(!discard())return;
+        String name=JOptionPane.showInputDialog(window,"Application name","New Studio project",
+            JOptionPane.QUESTION_MESSAGE);
+        if(name==null)return;
+        name=name.trim();
+        String id=JOptionPane.showInputDialog(window,"Lowercase package suffix (3–48 characters)",
+            "my_app");
+        if(id==null)return;
+        JSONObject data=new JSONObject().put("format","studio.flow/1").put("id",id.trim())
+            .put("name",name).put("accent","#176B63").put("background","#F4F8FA");
+        org.json.JSONArray controls=new org.json.JSONArray()
+            .put(new JSONObject().put("type","heading").put("text",name))
+            .put(new JSONObject().put("type","text").put("text","Your first screen"));
+        data.put("pages",new org.json.JSONArray()
+            .put(new JSONObject().put("title","Home").put("items",controls)));
+        String value=data.toString(2);
+        Blueprint.read(value);
+        editHistory.clear();
+        editor.setText(value);editor.setCaretPosition(0);
+        dirty=true;status.setText("New Studio project created. Save a copy to keep it.");
+    }
+    private void undoProject(){
+        if(editHistory.isEmpty()){status.setText("No previous project revision.");return;}
+        String previous=editHistory.pop();
+        editor.setText(previous);
+        dirty=true;status.setText("Previous project revision restored.");
     }
 
     private final JFrame window=new JFrame("AppMechanic   /   Visual projects");
@@ -421,11 +458,14 @@ public final class Desktop {
         });
         status.setEditable(false);status.setLineWrap(true);status.setWrapStyleWord(true);
         status.setBackground(new Color(227,246,241));status.setMargin(new Insets(10,15,10,15));
+        action("New project",this::newProject);
+        action("Undo project edit",this::undoProject);
         action("Open JSON",()->{
             if(!discard())return;
             Path source=pick("Open project",false);
             if(source==null)return;
             String raw=read(source);
+            editHistory.clear();
             editor.setText(Blueprint.read(raw).toString(2));editor.setCaretPosition(0);
             dirty=false;status.setText(summary(raw));
         });

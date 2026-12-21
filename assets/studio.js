@@ -82,7 +82,7 @@ function help(){
     '<h3>Live designer</h3><p>Import an APK or ZIP containing one compiled Android package. Select a static XML layout and tap a control to edit it. Some labels are placeholders. Export a simplified XML draft for your source project. Changes here are separate from asset edits.</p>'+
     '<h3>Work with assets</h3><p>Edit UTF-8 text up to 256 KiB and replace PNG, JPEG or WebP files up to 4 MiB inside assets/. Compiled files are read-only. To change an app’s behavior, rebuild its source with the exported assets.</p>'+
     '<h3>Optional AI</h3><p>AI uses your own OpenAI API key for one request. Review the file and remove secrets first. No APK is uploaded.</p>'+
-    '<h3>Project storage</h3><p>Use Save a copy to preserve edits and layouts before closing or switching. Export important files separately. Clearing storage or uninstalling removes saved projects.</p><p>AppMechanic AI Pro 1.5 · Black Labs</p>');
+    '<h3>Project storage</h3><p>Use Save a copy to preserve edits and layouts before closing or switching. Export important files separately. Clearing storage or uninstalling removes saved projects.</p><p>AppMechanic AI Pro 1.6 · Black Labs</p>');
 }
 async function openProject(op,data={}){
   const incoming=await request(op,data);
@@ -115,6 +115,7 @@ function overview(){
     '<div class="mt">'+(project.title?line('Saved copy',project.title):'')+line('Version',project.version||'Unknown')+line('Package size',size(project.size))+line('Min / target SDK',project.min+' / '+project.target)+line('Total files',project.files.length)+line('Text and image assets',n)+'</div></div>'+
     '<section><h2>Workspace</h2>'+btn('v-start','Live designer · '+(project.layouts||[]).length+' layouts','wide primary','screen')+
     btn('files','Browse files','wide secondary mt','folder')+
+    (project.name.startsWith('studio.local.')&&project.files.some(f=>f[0]==='assets/project.json')?btn('f-from-apk','Edit visual project','primary wide mt','edit'):'')+
     (project.name==='com.blacklabs.studiocard'?btn('c-open','Studio Card source build','soft wide mt','edit'):'')+
     (dexDesk.pathsFor(project).length?btn('d-open','Browse DEX','secondary wide mt','file'):'')+
     btn('components','Manifest components','secondary wide mt','box')+
@@ -231,6 +232,7 @@ function goBack(){
   if(pending) return true;
   if(!$('#overlay').hidden){ dismiss(); return true; }
   if(document.body.classList.contains('drawerOpen')){workspace.hideDrawer();return true;}
+  if(view==='flow'){home();return true;}
   if(view==='source-lab'){workspace.dispatch('w-tools');return true;}
   if(view==='card-lab'){if(project)overview();else workspace.dispatch('w-tools');return true;}
   if(view==='app-info'){appDesk.list();return true;}
@@ -247,6 +249,7 @@ function goBack(){
   return true;
 }
 async function action(op,el){
+  if(op.startsWith('f-'))return flowStudio.dispatch(op,el);
   if(op.startsWith('e-'))return sourceDesk.dispatch(op,el);
   if(op.startsWith('c-'))return cardStudio.dispatch(op);
   if(op.startsWith('d-'))return dexDesk.dispatch(op,el);

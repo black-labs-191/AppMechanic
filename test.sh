@@ -13,3 +13,5 @@ cp out/studio_preview.xml out/xml-test/layout/
 python3 preview/build.py
 python3 tests/shell.py
 python3 -B tests/worker.py
+
+bash tests/flow.sh

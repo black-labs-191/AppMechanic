@@ -157,7 +157,7 @@ public final class Main extends Activity {
             try {
                 JSONObject req = new JSONObject(input);
                 String op = req.getString("op");
-                if (exports.contains(op) || op.equals("import") || op.equals("sourceCatalog") || op.equals("replace"))
+                if (exports.contains(op) || op.equals("import") || op.equals("flowImport") || op.equals("sourceCatalog") || op.equals("replace"))
                     runOnUiThread(() -> choose(req));
                 else if (op.equals("ai")) runOnUiThread(() -> ask(req));
                 else worker.execute(() -> process(req, null));
@@ -166,7 +166,7 @@ public final class Main extends Activity {
     }
 
     private static final List<String> exports = Arrays.asList("extract","export","layoutExport",
-            "appBase","appSet","appReport","cardPlan","resourcePlan");
+            "appBase","appSet","appReport","cardPlan","resourcePlan","flowApk","flowJson","auditExport");
 
     private void choose(JSONObject req) {
         String op=req.optString("op");
@@ -175,7 +175,12 @@ public final class Main extends Activity {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(req.optString("op").equals("replace") ? "image/*" : "*/*");
         if (save) {
-            if (op.equals("cardPlan") || op.equals("resourcePlan")) {
+            if (op.equals("flowApk") || op.equals("flowJson") || op.equals("auditExport")) {
+                boolean apk=op.equals("flowApk");
+                intent.setType(apk?"application/vnd.android.package-archive":"application/json");
+                intent.putExtra(Intent.EXTRA_TITLE,op.equals("auditExport")?"inspection.json":
+                    req.optString("name","studio").replaceAll("[^A-Za-z0-9_-]","_")+(apk?".apk":".json"));
+            } else if (op.equals("cardPlan") || op.equals("resourcePlan")) {
                 intent.setType("application/json");
                 intent.putExtra(Intent.EXTRA_TITLE,op.equals("cardPlan")?"studio-card.json":"build-plan.json");
             } else if (op.startsWith("app")) {
@@ -201,6 +206,11 @@ public final class Main extends Activity {
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if(code==91){
+            if(result==RESULT_OK && data!=null)web.evaluateJavascript("flowStudio.locate("+
+                data.getIntExtra("page",0)+","+data.getIntExtra("item",0)+")",null);
+            return;
+        }
         if (code != 90 || picker == null) return;
         JSONObject req = picker;
         picker = null;
@@ -300,6 +310,37 @@ public final class Main extends Activity {
         try {
             Object result = true;
             switch (op) {
+                case "flowPreview":{
+                    String raw=req.getString("value");
+                    JSONObject blueprint=Blueprint.read(raw);
+                    int page=req.optInt("page",0);
+                    if(page<0||page>=blueprint.getJSONArray("pages").length())throw new IOException("Unknown screen");
+                    Intent preview=new Intent(this,FlowActivity.class).putExtra("project",raw).putExtra("page",page);
+                    runOnUiThread(()->startActivityForResult(preview,91));
+                    break;
+                }
+                case "flowSave": case "flowBuild":
+                    result=new FlowStore(this).save(req.getString("value"),op.equals("flowBuild"),msg->stage(req,msg));
+                    break;
+                case "flowList":result=new FlowStore(this).list();break;
+                case "flowOpen":result=new FlowStore(this).open(req.getString("key"));break;
+                case "flowApk":{
+                    File file=new FlowStore(this).checked(req.getString("key"),true);
+                    try(InputStream in=new FileInputStream(file);OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        Archive.copy(in,out,Archive.MB*8);
+                    }
+                    break;
+                }
+                case "flowImport":{
+                    try(InputStream in=getContentResolver().openInputStream(uri)){
+                        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                        Archive.copy(in,bytes,Blueprint.MAX);
+                        String raw=bytes.toString("UTF-8");
+                        Blueprint.read(raw);
+                        result=raw;
+                    }
+                    break;
+                }
                 case "cardPreview":
                     String greeting=req.getString("greeting"), accent=req.getString("accent");
                     if(greeting.trim().isEmpty() || greeting.length()>128 || !accent.matches("#[0-9a-fA-F]{6}"))
@@ -365,7 +406,7 @@ public final class Main extends Activity {
                         result = new JSONObject(buffer.toString("UTF-8"));
                     }
                     break;
-                case "resourcePlan": case "cardPlan": case "layoutExport":
+                case "flowJson": case "auditExport": case "resourcePlan": case "cardPlan": case "layoutExport":
                     byte[] data = req.getString("value").getBytes(StandardCharsets.UTF_8);
                     if (data.length > Archive.MB) throw new IOException("Layout is too large.");
                     try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {

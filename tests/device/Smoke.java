@@ -31,6 +31,54 @@ public final class Smoke extends Instrumentation {
         return result.poll(8,TimeUnit.SECONDS);
     }
 
+    private void testVisualBuild(Bundle status) throws Exception {
+        String data;
+        try(java.io.InputStream in=getContext().getAssets().open("flow.json")){
+            data=new String(in.readAllBytes(),"UTF-8");
+        }
+        String raw=org.json.JSONObject.quote(data);
+        eval("window.flowResult='waiting';(async()=>{try{let value="+raw+";"+
+            "const row=await request('flowBuild',{value});"+
+            "const copy=await request('flowOpen',{key:row.key});"+
+            "if(copy!==value||row.artifact.package!=='studio.local.fieldnotes')throw Error('restore or package');"+
+            "window.flowResult=row.key;}catch(e){window.flowResult='error '+e.message}})();void 0");
+        String result="";
+        for(int i=0;i<100;i++){
+            Thread.sleep(300);
+            result=eval("window.flowResult");
+            if(!"\"waiting\"".equals(result))break;
+        }
+        if(result==null||!result.matches("\"[0-9a-f-]{36}\""))throw new Exception("Visual build "+result);
+        String key=result.substring(1,37);
+        java.io.File apk=new java.io.File(getTargetContext().getNoBackupFilesDir(),"flows/"+key+"/app.apk");
+        android.content.ContentValues file=new android.content.ContentValues();
+        file.put("_display_name","FieldNotesDevice.apk");
+        file.put("mime_type","application/vnd.android.package-archive");
+        android.content.ContentResolver r=getTargetContext().getContentResolver();
+        android.net.Uri uri=r.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,file);
+        try(java.io.OutputStream out=r.openOutputStream(uri)){
+            java.nio.file.Files.copy(apk.toPath(),out);
+        }
+        status.putString("builder","PASS Keystore APK and checkpoint "+apk.length());
+        ActivityMonitor monitor=addMonitor("com.blacklabs.appmechanic.FlowActivity",null,false);
+        eval("request('flowPreview',{value:"+raw+",page:0});void 0");
+        Activity activity=waitForMonitorWithTimeout(monitor,8000);
+        removeMonitor(monitor);
+        if(activity==null)throw new Exception("Native project preview missing");
+        waitForIdleSync();
+        boolean[] hit={false};
+        runOnMainSync(()->{
+            ViewGroup content=activity.findViewById(android.R.id.content);
+            ViewGroup scroller=(ViewGroup)content.getChildAt(0);
+            ViewGroup page=(ViewGroup)scroller.getChildAt(0);
+            hit[0]=((android.widget.TextView)page.getChildAt(1)).getText().toString().equals("My observations");
+            page.getChildAt(1).performLongClick();
+        });
+        waitForIdleSync();
+        if(!hit[0])throw new Exception("Rendered control mismatch");
+        status.putString("visual","PASS preview and long press");
+    }
+
     private void testPicker() throws Exception {
         // Request a deterministic starting directory on a new emulator. Selection and grant
         // still come from the system's real DocumentsUI and the app's normal picker callback.
@@ -107,6 +155,7 @@ public final class Smoke extends Instrumentation {
                     waitForIdleSync();
                     testPicker();
                     status.putString("picker","PASS Android document picker and base import");
+                    testVisualBuild(status);
                     finish(Activity.RESULT_OK,status);
                     return;
                 }

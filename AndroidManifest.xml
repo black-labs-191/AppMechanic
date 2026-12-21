@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.blacklabs.appmechanic" android:versionName="1.5.0" android:versionCode="6">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.blacklabs.appmechanic" android:versionName="1.6.0" android:versionCode="7">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <queries>
@@ -8,6 +8,7 @@
     </intent>
   </queries>
   <application android:label="AppMechanic AI Pro" android:icon="@drawable/icon" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false">
+    <activity android:name=".FlowActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
     <activity android:name=".CardPreview" android:exported="false"/>
     <activity android:name=".Main" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize">
       <intent-filter>

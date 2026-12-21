@@ -213,3 +213,24 @@ section>.between .link{gap:6px;font-size:12px}
 #runtimeMap img{display:block;width:100%;border-radius:16px}
 #runtimeMap button{position:absolute;border:2px solid #00756b;border-radius:6px;background:#13b3961c;padding:0;min-height:0;box-shadow:0 0 0 1px white}
 #runtimeMap button:hover,#runtimeMap button:focus-visible{background:#00756b44;outline:3px solid #4171ff}
+.flowEntry{margin:14px 0}
+.flowName h1{margin:10px 0;overflow-wrap:anywhere}
+.flowBar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.flowBar button{padding-inline:13px}
+.flowBar select,.flowForm select,#f-provider{max-width:100%;min-width:0;display:block;background:var(--surface);color:var(--ink);border:1px solid var(--line);padding:10px;border-radius:12px;font:inherit;min-height:46px}
+.flowBar select{flex:1}
+.flowForm select,#f-provider{width:100%}
+.flowPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.flowPair label{min-width:0}
+.flowWorkspace{display:grid;gap:12px;align-items:start}
+.flowWorkspace section{margin:0;min-width:0}
+#flowCanvas{min-height:300px;max-height:65vh;overflow:auto;display:flex;flex-direction:column;gap:12px;border:1px solid var(--line);border-radius:22px;padding:32px 16px;margin:8px auto 18px}
+#flowCanvas.phone{max-width:340px}
+#flowCanvas .flowNode{display:block;min-height:0;line-height:1.32;max-width:100%;flex:none;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400;border:0}
+#flowCanvas .flowNode.heading{font-weight:800}
+#flowCanvas .flowNode.marked{outline:2px dashed #488ee1;outline-offset:3px}
+.flowMeter{display:block;height:5px;background:#ccd3df;margin-top:8px}
+.flowMeter i{display:block;height:100%}
+#f-source,#f-command{background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:12px;width:100%;min-height:108px;display:block;border-radius:12px;font:14px/1.6 monospace}
+#f-source{height:42vh;white-space:pre}
+@media(min-width:900px){.flowWorkspace{grid-template-columns:1.5fr 1fr}}

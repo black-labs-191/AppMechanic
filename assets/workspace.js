@@ -12,6 +12,7 @@ const workspace=(()=>{
     ['components','Components','Activities, services and providers','box','blue','Inspect'],
     ['play','Popup playground','Edit the sample welcome dialog','sliders','orange','Design','sample'],
     ['changes','Changes','Review edits and export drafts','edit','','Project'],
+    ['f-open','App builder','Create screens, test and export visual projects','box','teal','Project'],
     ['e-open','Source builds','Edit XML values, inspect tools and export build plans','box','teal','Project'],
     ['c-open','Sample build','Preview a Studio Card change and export a build plan','edit','teal','Project'],
     ['overview','Package details','Version, SDKs and file counts','box','teal','Project']
@@ -120,7 +121,7 @@ const workspace=(()=>{
       tabs.map(navButton).join('')+
       (project?'<p class="eyebrow">Workspace</p>'+[['overview','Overview','box'],['files','Files','folder'],['changes','Changes ('+count()+')','edit']].map(navButton).join(''):'')+
       '<p class="eyebrow">Studio</p>'+[['w-activity','Activity','bell'],['help','Help & about','help']].map(navButton).join('')+'</div>'+
-      '<p class="asideFoot">'+(browser?'Browser preview · Offline':'Android · On device')+'<br>AppMechanic 1.5.0</p>';
+      '<p class="asideFoot">'+(browser?'Browser preview · Offline':'Android · On device')+'<br>AppMechanic 1.6.0</p>';
     document.body.classList.toggle('unread',unread);
   }
   function toolButton(t){
@@ -147,6 +148,7 @@ const workspace=(()=>{
   function command(){
     const query=$('#command').value.trim().toLowerCase();
     const terms=[
+      [/build app|app builder|create app|make app|new app|build apk/,'f-open'],
       [/permissions?|access/,'permissions'],[/components?|activities|services/,'components'],
       [/layouts?|design|visual|button|dialog|popup/,'v-start'],[/images?|photos?/,'images'],
       [/files?|assets?/,'files'],[/changes|export/,'changes'],[/package|analy[sz]e|inspect/,'overview'],
@@ -185,6 +187,7 @@ const workspace=(()=>{
     render('home','<div class="row command">'+icon('search')+'<input type="search" aria-label="Find a task" id="command" placeholder="Try “show permissions”" maxlength="120">'+round('w-command','Find task','next')+'</div>'+
       '<div class="hero"><img src="layers.svg" alt=""><div class="tag"><i class="dot"></i>'+(browser?'Browser preview':'On device')+'</div>'+
       '<h1>APK workspace</h1><p>'+(browser?'Explore the built-in sample and edit its layout.':'Inspect packages and design screens visually.')+'</p>'+primary+'</div>'+
+      '<div class="card item flowEntry">'+badge('box','teal')+'<div class="grow"><h3>App builder</h3><p>'+(browser?'Design a visual project':'Build and sign on device')+'</p></div>'+btn('f-open','Create','soft','plus')+'</div>'+
       (prefs.mode==='Professional'?stats()+'<div class="choices mt">'+btn('files','Files','soft','folder')+
         btn('components','Components','soft','box')+btn('w-activity','Activity','soft','clock')+'</div>':
         '<div class="between guide"><p>'+(project?(count()?'Save your progress':'Select a layout to edit'):'New to AppMechanic?')+'</p>'+
@@ -292,7 +295,7 @@ const workspace=(()=>{
       (window.Mechanic?.feedback?'<section class="card pad between"><h3>Touch feedback</h3><button role="switch" aria-label="Touch feedback" aria-checked="'+prefs.feedback+'" data-op="w-feedback"><i></i></button></section>':'')+
       '<section class="card pad"><div class="between"><h3>Motion</h3><button role="switch" aria-label="Motion" aria-checked="'+prefs.motion+'" data-op="w-motion"><i></i></button></div>'+
       '<p>Reduced motion preferences on your device take priority.</p></section>'+
-      '<section class="card files">'+listRow('w-pins','Shortcuts','Choose and order tools','grid')+listRow('help','Help & about','AppMechanic AI Pro · 1.5.0','help','blue')+'</section>');
+      '<section class="card files">'+listRow('w-pins','Shortcuts','Choose and order tools','grid')+listRow('help','Help & about','AppMechanic AI Pro · 1.6.0','help','blue')+'</section>');
   }
   function log(label,status,destination){
     events.unshift({label,status,destination,time:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})});
@@ -306,7 +309,7 @@ const workspace=(()=>{
       (e.destination&&e.project===session&&project?btn(e.destination,'Review','link'):'')+'</div>').join(''):'<p>No operations yet.</p>')+
       (events.length?btn('w-clear','Clear activity','secondary wide'):''));
   }
-  const names={sourceCatalog:'Open source catalog',resourcePlan:'Export resource plan',cardPlan:'Export Studio Card plan',dexRead:'Read DEX',appList:'List packages',appInfo:'Read package details',appOpen:'Open base APK',appBase:'Export base APK',appSet:'Back up package set',appReport:'Export package report',appLaunch:'Request launch',appSettings:'Open Android settings',projectList:'Read saved projects',projectSave:'Save project copy',projectOpen:'Restore project',projectEdit:'Organize project',import:'Package import',demo:'Sample workspace',recent:'Reopen original',save:'Save asset',replace:'Replace image',export:'Export assets',layoutExport:'Export layout',extract:'Extract file',ai:'AI suggestion',undo:'Restore asset',close:'Close project',layout:'Read layout',search:'Text search',layoutFind:'Layout search'};
+  const names={flowSave:'Save project version',flowBuild:'Build and verify APK',flowApk:'Export APK',flowJson:'Export project',flowImport:'Import project',sourceCatalog:'Open source catalog',resourcePlan:'Export resource plan',cardPlan:'Export Studio Card plan',dexRead:'Read DEX',appList:'List packages',appInfo:'Read package details',appOpen:'Open base APK',appBase:'Export base APK',appSet:'Back up package set',appReport:'Export package report',appLaunch:'Request launch',appSettings:'Open Android settings',projectList:'Read saved projects',projectSave:'Save project copy',projectOpen:'Restore project',projectEdit:'Organize project',import:'Package import',demo:'Sample workspace',recent:'Reopen original',save:'Save asset',replace:'Replace image',export:'Export assets',layoutExport:'Export layout',extract:'Extract file',ai:'AI suggestion',undo:'Restore asset',close:'Close project',layout:'Read layout',search:'Text search',layoutFind:'Layout search'};
   function finish(op,error){
     if(!names[op])return;
     log(names[op],error?(error==='cancel'?'Canceled':'Failed'):'Completed',!error&&['save','replace','undo','export'].includes(op)?'changes':null);

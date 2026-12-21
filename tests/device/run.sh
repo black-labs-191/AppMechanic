@@ -128,3 +128,12 @@ PYTEST
     echo "Confirmed $name $variant ($label) on API 34" >> "$GITHUB_STEP_SUMMARY"
   done
 done
+grep -q 'builder=.*PASS' "$evidence/instrument.log"
+grep -q 'visual=.*PASS' "$evidence/instrument.log"
+adb pull /sdcard/Download/FieldNotesDevice.apk "$evidence/FieldNotesDevice.apk"
+.sdk/android-15/apksigner verify --verbose "$evidence/FieldNotesDevice.apk" | tee "$evidence/flow-signature.log"
+.sdk/android-15/zipalign -c 4 "$evidence/FieldNotesDevice.apk"
+adb install "$evidence/FieldNotesDevice.apk"
+adb shell am start -W -S -n studio.local.fieldnotes/com.blacklabs.appmechanic.FlowActivity >"$evidence/flow-launch.log"
+python3 tests/device/flow.py "$evidence" 2>&1 | tee "$evidence/flow-ui.log"
+echo "::notice::Verified on-device signing, installation, navigation and counter interaction"

@@ -61,6 +61,16 @@ window.StudioPreview=(()=>{
     if(['projectSave','projectList','projectOpen','projectEdit'].includes(operation))return projects(operation,args);
     const {path,value,term}=args;
     switch(operation){
+      case 'flowJson':return download(args.name+'.json',value);
+      case 'flowList':case 'flowSave':case 'flowOpen':{
+        const rows=JSON.parse(localStorage.getItem('flow.versions')||'[]');
+        if(operation==='flowList')return rows.map(r=>r.meta);
+        if(operation==='flowOpen')return rows.find(r=>r.meta.key===args.key).value;
+        const p=flowStudio.validate(JSON.parse(value));
+        const meta={name:p.name,id:p.id,time:Date.now(),key:crypto.randomUUID()};
+        localStorage.setItem('flow.versions',JSON.stringify([{value,meta},...rows]));
+        return meta;
+      }
       case 'resourcePlan':return download('build-plan.json',value);
       case 'cardPlan':return download('studio-card.json',value);
       case 'dexRead':return sample.contents[path];

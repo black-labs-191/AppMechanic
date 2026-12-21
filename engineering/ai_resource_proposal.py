@@ -2,7 +2,7 @@
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-from engineering.ai_security import read_source
+from engineering.ai_security import read_source, redact
 from engineering.ai_proposals import save_proposal
 from engineering.project import Project, ResourcePlan, xml
 
@@ -21,6 +21,8 @@ def from_plan(root, plan_data, store):
     replacements = []
     for name, changes in by_file.items():
         before, checksum = read_source(project.root, name)
+        if redact(before) != before:
+            raise ValueError("Sensitive resource file cannot be proposed")
         root_element = xml(project.root / name)
         matched = set()
         for element in root_element:
@@ -31,6 +33,8 @@ def from_plan(root, plan_data, store):
         if matched != {change.key for change in changes}:
             raise ValueError("Resource targets changed")
         after = ET.tostring(root_element, encoding="unicode")
+        if len(after.encode("utf-8")) > 48 * 1024:
+            raise ValueError("Replacement exceeds allowed size")
         if before.lstrip().startswith("<?xml"):
             after = '<?xml version="1.0" encoding="utf-8"?>\n' + after
         replacements.append({"path": name, "before_sha256": checksum,

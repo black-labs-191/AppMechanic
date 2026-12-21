@@ -140,16 +140,20 @@ public final class Desktop {
             long limit=128L*1024*1024;
             if(entry.getSize()<0||entry.getSize()>limit)throw new IOException("Entry exceeds 128 MiB.");
             long total=0;
-            try(InputStream input=zip.getInputStream(entry);
-                OutputStream output=Files.newOutputStream(destination,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)){
-                byte[] buffer=new byte[32768];int n;
-                while((n=input.read(buffer))!=-1){
-                    total+=n;
-                    if(total>limit)throw new IOException("Entry exceeds 128 MiB.");
-                    output.write(buffer,0,n);
+            boolean created=false;
+            try(InputStream input=zip.getInputStream(entry)){
+                try(OutputStream output=Files.newOutputStream(destination,
+                    StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)){
+                    created=true;
+                    byte[] buffer=new byte[32768];int n;
+                    while((n=input.read(buffer))!=-1){
+                        total+=n;
+                        if(total>limit)throw new IOException("Entry exceeds 128 MiB.");
+                        output.write(buffer,0,n);
+                    }
                 }
             }catch(Exception failure){
-                Files.deleteIfExists(destination);
+                if(created)Files.deleteIfExists(destination);
                 throw failure;
             }
             if(total!=entry.getSize()){

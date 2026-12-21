@@ -11,6 +11,7 @@ from engineering.ai_security import redact
 from engineering.project import Project, Change, ResourcePlan, ANDROID
 
 MAX_TARGETS = 48
+MAX_RESOURCES = 256
 
 
 def targets(root):
@@ -32,10 +33,14 @@ def targets(root):
                 break
         if len(found) >= MAX_TARGETS:
             break
+    resources = [{"file": f, "kind": k, "name": n}
+                 for f, k, n in project.values if k in ("string", "color")]
+    if len(resources) > MAX_RESOURCES:
+        raise ValueError("Visual catalog exceeds bounded resource selection")
+    if redact(__import__("json").dumps({"targets": found, "resources": resources})) != __import__("json").dumps({"targets": found, "resources": resources}):
+        raise ValueError("Visual catalog contains sensitive metadata")
     return {"project": project.package, "revision": project.revision,
-            "targets": found,
-            "resources": [{"file": f, "kind": k, "name": n}
-                          for f, k, n in project.values]}
+            "targets": found, "resources": resources}
 
 
 def _compile(root, commands):

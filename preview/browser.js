@@ -61,6 +61,13 @@ window.StudioPreview=(()=>{
     if(['projectSave','projectList','projectOpen','projectEdit'].includes(operation))return projects(operation,args);
     const {path,value,term}=args;
     switch(operation){
+      case 'desktopExport':return download('AppMechanic-PC.jar',bytes('assets/AppMechanic-PC.jar'));
+      case 'recipeExport':return download('workflow.json',value);
+      case 'recipeSave':case 'recipeList':{
+        const data=JSON.parse(localStorage.getItem('flow.steps')||'[]');
+        if(operation==='recipeList')return data;
+        data.unshift(JSON.parse(value));localStorage.setItem('flow.steps',JSON.stringify(data));return true;
+      }
       case 'flowJson':return download(args.name+'.json',value);
       case 'flowList':case 'flowSave':case 'flowOpen':{
         const rows=JSON.parse(localStorage.getItem('flow.versions')||'[]');

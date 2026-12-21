@@ -57,6 +57,16 @@ with sync_playwright() as pw:
           case "layout":
             result=[{kind:"text",label:"Welcome to Studio"},{kind:"text",label:"Keep your projects and recent edits in one place."},
               {kind:"switch",label:"Show tips on startup"},{kind:"button",label:"Get started"}]; break;
+          case "setImport":result=[{path:"base.apk",bytes:443},{path:"split-en.apk",bytes:111}];break;
+          case "deviceInfo":result={model:'Test Android',abi:'arm64',version:'14',api:34,available:512,ram:1024,storage:1024,battery:71,enabled:false};break;
+          case "alertEnable":
+            setTimeout(()=>receive(btoa(JSON.stringify([id,null,'Notification permission denied. Building still works.']))),10);return;
+          case "audit": case "auditCompare":{
+            const original={name:"org.example",bytes:123,unpacked:555,files:3,version:'1.1',versionCode:'5',signature:'Verified',certificates:[],permissions:['CAMERA'],components:[],largest:[],duplicates:[],duplicateBytes:0,duplicateCount:0};
+            const diff={added:[],removed:[]};
+            result=op==='audit'?{original}:{original,candidate:{...original,version:'2.0'},changes:{added:[],removed:[],modified:['assets/color.json'],permissions:diff,components:diff,certificates:diff}};
+            break;
+          }
           case "sourceCatalog":result=window.catalog;break;
           case "layoutExport": window.xml=value; break;
           case "ai":
@@ -99,6 +109,21 @@ with sync_playwright() as pw:
     sys.path.insert(0,str(Path.cwd()))
     from engineering.project import Project
     page.evaluate('c=>{window.catalog=c;window.bad=true}',Project(Path('engineering/fixtures/pulse')).catalog())
+    click('l-sets')
+    click('l-set-file')
+    page.locator('#partSearch').fill('split-en')
+    expect(page.locator('#partRows button')).to_have_count(1)
+    click('w-tools')
+    click('l-device')
+    expect(page.locator('main')).to_contain_text('Test Android')
+    click('l-enable')
+    expect(page.locator('#notice')).to_contain_text('permission denied')
+    click('w-tools')
+    click('l-scan')
+    expect(page.locator('main')).to_contain_text('Verified')
+    click('l-compare')
+    expect(page.locator('main')).to_contain_text('assets/color.json')
+    click('w-tools')
     click('e-open')
     click('e-file')
     page.locator('#instruction').fill('Change the title')

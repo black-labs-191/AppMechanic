@@ -16,6 +16,7 @@ java -jar .sdk/ecj-3.39.0.jar -8 -proc:none -encoding UTF-8 -bootclasspath "$and
 unzip -p "$dir/manifest.apk" AndroidManifest.xml > "$dir/runtime/template.axml"
 cp -R assets "$dir/assets"
 cp -R "$dir/runtime" "$dir/assets/runtime"
+bash desktop/build.sh "$dir"
 
 java -jar .sdk/ecj-3.39.0.jar -8 -proc:none -encoding UTF-8 -bootclasspath "$android:$tools/core-lambda-stubs.jar" -cp "$dir/apksig.jar" -d "$dir/classes" src/*.java
 (cd "$dir/classes" && zip -qr ../classes.jar .)

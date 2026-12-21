@@ -125,10 +125,15 @@ public final class Smoke extends Instrumentation {
                 "if(project.name!==name||!project.layouts.length)throw Error('package');"+
                 "const data=await request('layout',{path:project.layouts[0][0]});"+
                 "if(!data.length)throw Error('layout');"+
+                "const check=(await request('audit')).original;"+
+                "if(check.name!==name||check.sha256.length!==64||check.signature!=='Verified'||!check.files)throw Error('audit '+check.signature);"+
+                "const system=await request('deviceInfo');"+
+                "if(system.api!==34||!system.ram||!system.storage||system.enabled)throw Error('device readings');"+
+                "await request('alertEnable');await request('alertTest');await request('alertDisable');"+
                 "const copy=await request('projectSave',{title:'Studio test',tags:'emulator',drafts:[]});"+
                 "await request('close');await openProject('projectOpen',{key:copy.key});"+
                 "if(project.title!=='Studio test'||project.name!==name)throw Error('restore');"+
-                "window.proof='PASS '+all.length+' visible packages, icon, certificate, components, DEX, installed APK import, layout, project save and restore';"+
+                "window.proof='PASS audit, device, notifications, '+all.length+' visible packages, icon, certificate, components, DEX, installed APK import, layout, project save and restore';"+
                 "}catch(e){window.proof='ERROR '+e.message}})();void 0");
             for(int n=0;n<160;n++) {
                 String proof=eval("window.proof");

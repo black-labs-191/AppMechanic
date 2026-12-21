@@ -10,6 +10,26 @@ import org.json.*;
 public class PackageFilesTest {
     static void check(boolean value) { if(!value) throw new AssertionError(); }
     public static void main(String[] args) throws Exception {
+        File a=File.createTempFile("left",".apk"),b=File.createTempFile("right",".apk");
+        a.deleteOnExit();b.deleteOnExit();
+        for(File f:new File[]{a,b})try(ZipOutputStream z=new ZipOutputStream(new FileOutputStream(f))){
+            for(String path:new String[]{"AndroidManifest.xml","assets/data",f==a?"added":"gone"}){
+                z.putNextEntry(new ZipEntry(path));
+                z.write((path.equals("assets/data")&&f==a?"first":"second").getBytes("UTF-8"));
+            }
+        }
+        try(Archive left=new Archive(a);Archive right=new Archive(b)){
+            Inventory original=new Inventory(left),candidate=new Inventory(right);
+            check(candidate.waste==12 && candidate.duplicates.length()==2);
+            JSONObject changes=original.compare(candidate);
+            check(changes.getJSONArray("modified").getString(0).equals("assets/data"));
+            check(changes.getJSONArray("added").getString(0).equals("gone"));
+            check(changes.getJSONArray("removed").getString(0).equals("added"));
+            check(candidate.compare(candidate).getJSONArray("modified").length()==0);
+            Thread.currentThread().interrupt();
+            try{new Inventory(left);throw new AssertionError("Ignored interrupt");}
+            catch(InterruptedIOException stopped){Thread.interrupted();}
+        }
         File apk=new File("out/AppMechanic.apk");
         File split=File.createTempFile("fixture",".apk");
         split.deleteOnExit();
@@ -30,6 +50,16 @@ public class PackageFilesTest {
         List<Integer> progress=new ArrayList<>();
         files.exportSet(bundle,"com.blacklabs.appmechanic","5",progress::add);
         check(progress.size()==2 && progress.get(1)==apk.length()+split.length());
+        File set=File.createTempFile("set",".apks");
+        set.deleteOnExit();
+        Files.write(set.toPath(),bundle.toByteArray());
+        try(Archive archive=new Archive(set,true)){
+            check(archive.entries.size()==2);
+            check(Arrays.equals(archive.read("base.apk",Archive.MAX,true),copy.toByteArray()));
+            try{archive.read("../bad.apk",100,true);throw new AssertionError();}catch(IOException expected){}
+        }
+        try(Archive ignored=new Archive(a,true)){throw new AssertionError("Accepted empty APK set");}
+        catch(IOException expected){}
         Map<String,byte[]> entries=new LinkedHashMap<>();
         try (ZipInputStream in=new ZipInputStream(new ByteArrayInputStream(bundle.toByteArray()))) {
             ZipEntry e;

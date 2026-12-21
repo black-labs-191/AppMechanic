@@ -97,6 +97,8 @@ async function design(path,custom=false){
     '<div class="row designTools">'+btn('v-undo','Undo','link','undo')+btn('v-redo','Redo','link','redo')+
     '<span class="grow"></span>'+btn('v-compare','Original','link')+btn('v-advanced','Advanced','link')+'</div>'+
     '<div id="stage"></div><div id="inspector"></div>'+
+    btn('v-copy-flow','Copy controls to app builder','soft wide mt','box')+
+    '<p class="foot">A copy uses a vertical layout and text in place of images. Buttons start as counters. Original logic and permissions stay out of the copy.</p>'+
     '<p class="foot">Tap a control to edit. This mockup approximates layout and text. Export XML separately for your source project.</p>','Live designer');
   paint();
 }
@@ -147,6 +149,7 @@ function scene(){
   $('[data-op="v-undo"]').disabled=showingOriginal||!undoStack.length;
   $('[data-op="v-redo"]').disabled=showingOriginal||!redoStack.length;
   $('[data-op="v-export"]').disabled=showingOriginal;
+  $('[data-op="v-copy-flow"]').disabled=showingOriginal;
   $('[data-op="v-advanced"]').disabled=showingOriginal;
   $('[data-op="v-compare"]').textContent=showingOriginal?'Edited':'Original';
 }
@@ -243,6 +246,7 @@ async function designerAction(op,el){
   if(op==='v-compare'){showingOriginal=!showingOriginal;return paint();}
   if(showingOriginal) return;
   switch(op){
+    case 'v-copy-flow':return flowStudio.convert(canvas);
     case 'v-select': selected=Number(el.dataset.index); paint(); return;
     case 'v-undo': return historyStep(undoStack,redoStack);
     case 'v-redo': return historyStep(redoStack,undoStack);

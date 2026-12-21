@@ -17,7 +17,9 @@ final class Archive implements Closeable {
     private final ZipFile zip;
     boolean wrapped;
 
-    Archive(File file) throws IOException {
+    Archive(File file) throws IOException {this(file,false);}
+
+    Archive(File file,boolean splitSet) throws IOException {
         zip = new ZipFile(file);
         try {
             int count = 0, names = 0;
@@ -37,6 +39,13 @@ final class Archive implements Closeable {
                     if (part.isEmpty() || part.equals(".") || part.equals(".."))
                         throw new IOException("Unsafe archive path.");
                 if (entries.put(path, item) != null) throw new IOException("Duplicate file.");
+            }
+            if(splitSet){
+                entries.entrySet().removeIf(e->!e.getKey().toLowerCase(Locale.ROOT).endsWith(".apk"));
+                if(entries.isEmpty()||entries.size()>512)throw new IOException("Choose an unencrypted ZIP set containing 1–512 APK entries.");
+                for(ZipEntry e:entries.values())if(e.getSize()>MAX||e.getSize()==0)
+                    throw new IOException("Each APK must be nonempty and at most 512 MiB.");
+                return;
             }
             if (!entries.containsKey("AndroidManifest.xml")) {
                 String prefix = null;

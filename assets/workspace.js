@@ -12,6 +12,9 @@ const workspace=(()=>{
     ['components','Components','Activities, services and providers','box','blue','Inspect'],
     ['play','Popup playground','Edit the sample welcome dialog','sliders','orange','Design','sample'],
     ['changes','Changes','Review edits and export drafts','edit','','Project'],
+    ['l-sets','Split packages','Browse APKM, XAPK and APKS files','folder','blue','Inspect','android'],
+    ['l-scan','Package checks','Verify signatures, find duplicates and compare APKs','shield','teal','Inspect','android'],
+    ['l-device','Device lab','Memory, storage, battery and notification controls','sliders','blue','Inspect','android'],
     ['f-open','App builder','Create screens, test and export visual projects','box','teal','Project'],
     ['e-open','Source builds','Edit XML values, inspect tools and export build plans','box','teal','Project'],
     ['c-open','Sample build','Preview a Studio Card change and export a build plan','edit','teal','Project'],
@@ -148,6 +151,7 @@ const workspace=(()=>{
   function command(){
     const query=$('#command').value.trim().toLowerCase();
     const terms=[
+      [/compare|verify|audit|signature/,'l-scan'],[/device|notification|battery/,'l-device'],
       [/build app|app builder|create app|make app|new app|build apk/,'f-open'],
       [/permissions?|access/,'permissions'],[/components?|activities|services/,'components'],
       [/layouts?|design|visual|button|dialog|popup/,'v-start'],[/images?|photos?/,'images'],
@@ -309,7 +313,7 @@ const workspace=(()=>{
       (e.destination&&e.project===session&&project?btn(e.destination,'Review','link'):'')+'</div>').join(''):'<p>No operations yet.</p>')+
       (events.length?btn('w-clear','Clear activity','secondary wide'):''));
   }
-  const names={flowSave:'Save project version',flowBuild:'Build and verify APK',flowApk:'Export APK',flowJson:'Export project',flowImport:'Import project',sourceCatalog:'Open source catalog',resourcePlan:'Export resource plan',cardPlan:'Export Studio Card plan',dexRead:'Read DEX',appList:'List packages',appInfo:'Read package details',appOpen:'Open base APK',appBase:'Export base APK',appSet:'Back up package set',appReport:'Export package report',appLaunch:'Request launch',appSettings:'Open Android settings',projectList:'Read saved projects',projectSave:'Save project copy',projectOpen:'Restore project',projectEdit:'Organize project',import:'Package import',demo:'Sample workspace',recent:'Reopen original',save:'Save asset',replace:'Replace image',export:'Export assets',layoutExport:'Export layout',extract:'Extract file',ai:'AI suggestion',undo:'Restore asset',close:'Close project',layout:'Read layout',search:'Text search',layoutFind:'Layout search'};
+  const names={audit:'Check APK',auditCompare:'Compare APKs',auditExport:'Export checks',alertTest:'Send test notification',flowSave:'Save project version',flowBuild:'Build and verify APK',flowApk:'Export APK',flowJson:'Export project',flowImport:'Import project',sourceCatalog:'Open source catalog',resourcePlan:'Export resource plan',cardPlan:'Export Studio Card plan',dexRead:'Read DEX',appList:'List packages',appInfo:'Read package details',appOpen:'Open base APK',appBase:'Export base APK',appSet:'Back up package set',appReport:'Export package report',appLaunch:'Request launch',appSettings:'Open Android settings',projectList:'Read saved projects',projectSave:'Save project copy',projectOpen:'Restore project',projectEdit:'Organize project',import:'Package import',demo:'Sample workspace',recent:'Reopen original',save:'Save asset',replace:'Replace image',export:'Export assets',layoutExport:'Export layout',extract:'Extract file',ai:'AI suggestion',undo:'Restore asset',close:'Close project',layout:'Read layout',search:'Text search',layoutFind:'Layout search'};
   function finish(op,error){
     if(!names[op])return;
     log(names[op],error?(error==='cancel'?'Canceled':'Failed'):'Completed',!error&&['save','replace','undo','export'].includes(op)?'changes':null);

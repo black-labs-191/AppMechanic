@@ -70,6 +70,37 @@ with sync_playwright() as pw:
     click('f-local')
     click('f-accept')
     expect(page.locator('h1')).to_have_text('Trails')
+    click('f-steps')
+    page.locator('#recipeName').fill('Test workflow')
+    page.locator('#argA').fill('#123456')
+    click('r-add')
+    page.locator('#recipeOp').select_option('require')
+    page.locator('#argA').fill('Missing screen')
+    click('r-add')
+    click('r-review')
+    expect(page.locator('#notice')).to_contain_text('Missing screen')
+    page.locator('button[data-op=r-remove]').last.click()
+    click('r-save')
+    click('r-library')
+    page.get_by_text('Test workflow',exact=False).first.click()
+    with page.expect_download() as steps:
+        click('r-export')
+    assert json.loads(Path(steps.value.path()).read_text())['steps'][0]['op']=='accent'
+    page.locator('#recipeFile').set_input_files(dict(name='untrusted.json',mimeType='application/json',
+        buffer=b'{"format":"studio.steps/1","name":"danger","steps":[{"op":"execute","a":"test","b":"","scope":"all"}]}'))
+    expect(page.locator('#notice')).to_contain_text('Invalid workflow')
+    click('r-review')
+    click('f-accept')
+    click('f-config')
+    expect(page.locator('#f-accent')).to_have_value('#123456')
+    click('dismiss')
+    click('f-pc')
+    with page.expect_download() as companion:
+        click('f-pc-save')
+    import zipfile
+    with zipfile.ZipFile('out/AppMechanic.apk') as apk:
+        assert Path(companion.value.path()).read_bytes()==apk.read('assets/AppMechanic-PC.jar')
+    click('dismiss')
     click('f-code')
     page.locator('#f-source').fill('{"format":"bad"}')
     click('f-validate')
@@ -237,6 +268,9 @@ with sync_playwright() as pw:
     with page.expect_download() as event:
         click('v-export')
     assert 'Offline preview' in Path(event.value.path()).read_text()
+    click('v-copy-flow')
+    expect(page.locator('#overlay')).to_contain_text('Offline preview')
+    click('dismiss')
     click('back')
     click('overview')
     click('play')

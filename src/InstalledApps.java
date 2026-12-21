@@ -113,13 +113,13 @@ final class InstalledApps {
         return new PackageFiles(new File(a.publicSourceDir),splits,p.splitNames);
     }
 
-    private static void components(JSONArray rows, ComponentInfo[] items, String type) throws JSONException {
+    static void components(JSONArray rows, ComponentInfo[] items, String type) throws JSONException {
         if (items==null) return;
         for (ComponentInfo c:items) rows.put(new JSONObject().put("type",type).put("name",c.name)
                 .put("exported",c.exported).put("enabled",c.enabled));
     }
 
-    private static JSONArray certificates(PackageInfo p) throws Exception {
+    static JSONArray certificates(PackageInfo p) throws Exception {
         JSONArray rows = new JSONArray();
         Signature[] signatures = Build.VERSION.SDK_INT>=28 ?
                 (p.signingInfo==null?null:p.signingInfo.getApkContentsSigners()) : p.signatures;

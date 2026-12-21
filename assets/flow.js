@@ -100,7 +100,7 @@ const flowStudio=(()=>{
       (browser?'<p>Export JSON to open this project on Android for native preview and APK packaging.</p>':
       btn('f-run','Run native preview','soft wide mt','screen')+'<p>Long-press a preview control to edit it.</p>'+btn('f-build','Build APK','primary wide mt','box'))+
       btn('f-check','Test project','secondary wide mt','check')+btn('f-automate',browser?'Local commands':'AI &amp; commands','secondary wide mt','ai')+
-      btn('f-code','Project JSON','secondary wide mt','file')+'<p class="mt">Visual projects use an embedded Android runtime. Save versions before switching devices.</p></section></div>','App builder');
+      btn('f-steps','Workflow builder','secondary wide mt','sliders')+btn('f-code','Project JSON','secondary wide mt','file')+btn('f-pc','Desktop companion','secondary wide mt','launch')+'<p class="mt">Visual projects use an embedded Android runtime. Save versions before switching devices.</p></section></div>','App builder');
     paint();
     $('#f-screen').onchange=e=>{page=+e.target.value;selected=0;open();};
     if(browser)$('#flowFile').onchange=async e=>{
@@ -129,12 +129,20 @@ const flowStudio=(()=>{
       (n.type==='button'?'<label>On tap<select id="f-action">'+options(['Open screen','Go back','Show dialog','Count taps'],choices.indexOf(n.action))+'</select></label>'+
       '<label id="targetField">Target<select id="f-target">'+options(p.pages.map(s=>s.title),n.target||0)+'</select></label><div id="messageField">'+field('message','Dialog message',n.message||'')+'</div>':'')+
       btn('f-property','Apply changes','primary wide mt')+btn('f-remove','Remove control','danger wide mt')+'</div>');
+    const omit=id=>$('#f-'+id).closest('label').hidden=true;
+    if(!['button','card'].includes(n.type))omit('radius');
+    if(['divider','space','slider','progress'].includes(n.type))omit('size');
+    if(['divider','slider','progress'].includes(n.type))omit('padding');
+    if(['divider','space'].includes(n.type))omit('text');
+    if(n.type==='space')omit('color');
     if(n.type==='button'){
       const update=()=>{$('#targetField').hidden=val('action')!=='0';$('#messageField').hidden=val('action')!=='2';};
       $('#f-action').onchange=update;update();
     }
   }
-  function review(data,title){
+  let proposalPage=0;
+  function review(data,title,position=0){
+    proposalPage=position;
     proposal=validate(data);
     const a=JSON.stringify(p,null,2),b=JSON.stringify(data,null,2);
     ensure(a!==b,'This matches the current project.');
@@ -192,7 +200,7 @@ const flowStudio=(()=>{
     const next=clone(p),s=next.pages[page],n=s.items[selected];
     switch(op){
       case 'f-open':return open();
-      case 'f-select':selected=+el.dataset.i;paint();return edit();
+      case 'f-select':selected=+el.dataset.i;paint();document.querySelector('[data-op=f-edit]').textContent='Edit '+focus().type;return edit();
       case 'f-edit':return edit();
       case 'f-mode':mode=mode==='phone'?'wide':'phone';return open();
       case 'f-up':return move(selected,selected-1);
@@ -252,13 +260,16 @@ const flowStudio=(()=>{
       case 'f-confirm':{
         const row=await request('flowBuild',{value:JSON.stringify(validate(p))});dirty=false;rows=[row];open();
         return sheet('APK verified','<h3>'+esc(row.name)+'</h3><p>'+esc(row.artifact.package)+' · '+size(row.artifact.bytes)+' · '+row.artifact.ms+' ms</p>'+
-          '<p>SHA-256</p><code>'+esc(row.artifact.sha256)+'</code><p>Saved in Versions. Export to Files and open with Android’s installer to test.</p><button data-op="f-apk" data-i="0" class="primary wide">Export APK</button>');
+          (row.alertBlocked?'<p>Android blocked the build notification.</p>':'')+'<p>SHA-256</p><code>'+esc(row.artifact.sha256)+'</code><p>Saved in Versions. Export to Files and open with Android’s installer to test.</p><button data-op="f-apk" data-i="0" class="primary wide">Export APK</button>');
       }
+      case 'f-pc':return sheet('Desktop companion','<p>Export your project as JSON, then transfer it with the companion JAR to your computer. Install Java 17 or newer and run</p><pre>java -jar AppMechanic-PC.jar</pre><p>Open, edit and validate the project. Building requires your own single-key development PKCS12 keystore. The phone key stays on this device. Use a separate test installation for the desktop build.</p>'+btn('f-pc-save','Export companion JAR'));
+      case 'f-pc-save':return request('desktopExport');
+      case 'f-steps':return recipes.open(p,page,review);
       case 'f-code':return sheet('Project JSON','<textarea id="f-source" spellcheck="false" aria-label="Project JSON">'+esc(JSON.stringify(p,null,2))+'</textarea>'+
         btn('f-format','Format','soft wide mt')+btn('f-validate','Review edits','primary wide mt'));
       case 'f-format':$('#f-source').value=JSON.stringify(JSON.parse(val('source')),null,2);return;
       case 'f-validate':return review(JSON.parse(val('source')),'Review project changes');
-      case 'f-accept':await checkpoint();return commit(proposal,0,0);
+      case 'f-accept':await checkpoint();return commit(proposal,proposalPage,0);
       case 'f-automate':return sheet('Project commands','<p>One local command per line. Commands apply together after review.</p><pre>rename Field Notes\naccent #176B63\nbackground #FAFAFA\nadd heading Travel\nadd screen Settings\nreplace Home with Today</pre>'+
         '<textarea id="f-command" aria-label="Instructions" placeholder="Describe your changes"></textarea>'+btn('f-local','Plan local commands','soft wide mt')+
         (browser?'':'<p>AI sends the project JSON and instructions to your selected provider after confirmation. Remove private text first.</p>'+
@@ -271,5 +282,18 @@ const flowStudio=(()=>{
       }
     }
   }
-  return {dispatch,locate,validate};
+  function convert(design){
+    const model=normalized(design.model);
+    ensure(!model.hidden&&model.rows.length>0,'Select a visible layout with controls.');
+    ensure(model.rows.length<=64,'Keep up to 64 elements in a visual screen.');
+    const layout={title:design.name.slice(0,64),items:model.rows.map(row=>({
+      type:({input:'field',image:'text'})[row.kind]||row.kind,text:row.label,size:row.size,
+      align:({left:'start',center:'center',right:'end'})[row.align],
+      ...(row.color?{color:row.color}:{}),...(row.kind==='button'?{action:'count'}:{})
+    }))};
+    const data=clone(p);
+    data.pages.push(layout);
+    review(data,'Append a layout copy?',data.pages.length-1);
+  }
+  return {dispatch,locate,validate,convert};
 })();

@@ -25,7 +25,7 @@ public final class Main extends Activity {
     private Archive archive;
     private VisualIndex visuals;
     private File temporary;
-    private JSONObject picker;
+    private JSONObject picker, pendingAlert;
     // Picker grants and these five document handles live only in this activity.
     private final LinkedHashMap<String,Uri> recents = new LinkedHashMap<>();
     private void stage(JSONObject req, String text) {
@@ -79,17 +79,19 @@ public final class Main extends Activity {
     @Override public void onDestroy() {
         web.removeJavascriptInterface("Mechanic");
         web.destroy();
-        worker.execute(this::clearProject);
+        worker.execute(()->{clearProject();if(splitFile!=null)splitFile.delete();});
         worker.shutdown();
         super.onDestroy();
     }
 
-    private File activeSource;
+    private File activeSource, splitFile;
+    private JSONObject audit;
     private ProjectVault vault() {
         return new ProjectVault(new File(getNoBackupFilesDir(), "projects"));
     }
 
     private void clearProject() {
+        audit=null;
         activeSource = null;
         if (archive != null) try { archive.close(); } catch (IOException ignored) {}
         if (temporary != null) temporary.delete();
@@ -157,8 +159,13 @@ public final class Main extends Activity {
             try {
                 JSONObject req = new JSONObject(input);
                 String op = req.getString("op");
-                if (exports.contains(op) || op.equals("import") || op.equals("flowImport") || op.equals("sourceCatalog") || op.equals("replace"))
+                if (exports.contains(op) || op.equals("import") || op.equals("auditCompare") || op.equals("setImport") || op.equals("flowImport") || op.equals("recipeImport") || op.equals("sourceCatalog") || op.equals("replace"))
                     runOnUiThread(() -> choose(req));
+                else if(op.equals("alertEnable")||op.equals("alertTest"))runOnUiThread(()->{
+                    if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED){
+                        pendingAlert=req; requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},92);
+                    }else worker.execute(()->process(req,null));
+                });
                 else if (op.equals("ai")) runOnUiThread(() -> ask(req));
                 else worker.execute(() -> process(req, null));
             } catch (JSONException ignored) {}
@@ -166,7 +173,7 @@ public final class Main extends Activity {
     }
 
     private static final List<String> exports = Arrays.asList("extract","export","layoutExport",
-            "appBase","appSet","appReport","cardPlan","resourcePlan","flowApk","flowJson","auditExport");
+            "appBase","appSet","appReport","cardPlan","resourcePlan","flowApk","flowJson","auditExport","desktopExport","recipeExport");
 
     private void choose(JSONObject req) {
         String op=req.optString("op");
@@ -175,7 +182,11 @@ public final class Main extends Activity {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(req.optString("op").equals("replace") ? "image/*" : "*/*");
         if (save) {
-            if (op.equals("flowApk") || op.equals("flowJson") || op.equals("auditExport")) {
+            if(op.equals("desktopExport")){
+                intent.setType("application/java-archive");intent.putExtra(Intent.EXTRA_TITLE,"AppMechanic-PC.jar");
+            }else if(op.equals("recipeExport")){
+                intent.setType("application/json");intent.putExtra(Intent.EXTRA_TITLE,"workflow.json");
+            }else if (op.equals("flowApk") || op.equals("flowJson") || op.equals("auditExport")) {
                 boolean apk=op.equals("flowApk");
                 intent.setType(apk?"application/vnd.android.package-archive":"application/json");
                 intent.putExtra(Intent.EXTRA_TITLE,op.equals("auditExport")?"inspection.json":
@@ -220,6 +231,14 @@ public final class Main extends Activity {
         else worker.execute(() -> process(req, uri));
     }
 
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code!=92||pendingAlert==null)return;
+        JSONObject req=pendingAlert; pendingAlert=null;
+        if(results.length==0||results[0]!=PackageManager.PERMISSION_GRANTED)reply(req,null,"Notification permission denied. Building still works.");
+        else worker.execute(()->process(req,null));
+    }
+
     private static JSONArray componentNames(ComponentInfo[] components) {
         JSONArray result = new JSONArray();
         if (components != null) for (ComponentInfo c : components) result.put(c.name);
@@ -229,12 +248,19 @@ public final class Main extends Activity {
     private JSONObject load(Uri uri, JSONObject req) throws Exception {
         String key = "projectOpen".equals(req.optString("op")) ? req.getString("key") : null;
         boolean fromDevice = "appOpen".equals(req.optString("op"));
-        boolean cache = fromDevice || uri!=null;
+        boolean part="setOpen".equals(req.optString("op"));
+        boolean cache = part || fromDevice || uri!=null;
         File apk = key != null ? vault().source(key) : !cache ? new File(getApplicationInfo().sourceDir)
                 : File.createTempFile("import-", ".apk", getCacheDir());
         Archive candidate = null;
         try {
-            if (fromDevice) {
+            if(part){
+                if(splitFile==null||!splitFile.exists())throw new IOException("Select a split package first.");
+                stage(req,"Reading selected APK…");
+                try(Archive parts=new Archive(splitFile,true);OutputStream out=new FileOutputStream(apk)){
+                    parts.write(req.getString("part"),out,Archive.MAX,true);
+                }
+            }else if (fromDevice) {
                 PackageInfo selected=installed.resolve(req,false);
                 stage(req,"Copying installed base APK…");
                 try (OutputStream out=new FileOutputStream(apk)) {
@@ -310,6 +336,66 @@ public final class Main extends Activity {
         try {
             Object result = true;
             switch (op) {
+                case "desktopExport":{
+                    try(InputStream in=getAssets().open("AppMechanic-PC.jar");
+                        OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        Archive.copy(in,out,4*Archive.MB);
+                    }
+                    break;
+                }
+                case "setImport":{
+                    File candidate=File.createTempFile("import-",".apk",getCacheDir());
+                    try{
+                        stage(req,"Reading split package…");
+                        try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(candidate)){
+                            Archive.copy(in,out,Archive.MAX);
+                        }
+                        JSONArray parts=new JSONArray();
+                        try(Archive set=new Archive(candidate,true)){
+                            for(Map.Entry<String,ZipEntry> entry:set.entries.entrySet())
+                                parts.put(new JSONObject().put("path",entry.getKey()).put("bytes",entry.getValue().getSize()));
+                        }
+                        if(splitFile!=null)splitFile.delete();
+                        splitFile=candidate;
+                        result=parts;
+                    }finally{if(splitFile!=candidate)candidate.delete();}
+                    break;
+                }
+                case "setOpen":result=load(null,req);break;
+                case "deviceInfo":result=new DeviceDesk(this).info();break;
+                case "alertEnable":case "alertDisable":
+                    new DeviceDesk(this).configure(op.equals("alertEnable"));break;
+                case "alertTest":
+                    new DeviceDesk(this).notify("AppMechanic test","Build notifications are available.",true);break;
+                case "alertSettings":
+                    new DeviceDesk(this).settings();break;
+                case "audit":case "auditCompare":{
+                    if(activeSource==null)throw new IOException("Open a package first.");
+                    stage(req,"Checking archive contents and signature…");
+                    PackageAudit original=new PackageAudit(getPackageManager(),activeSource);
+                    JSONObject data;
+                    if(op.equals("auditCompare")){
+                        File other=File.createTempFile("import-",".apk",getCacheDir());
+                        try{
+                            try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(other)){
+                                Archive.copy(in,out,Archive.MAX);
+                            }
+                            stage(req,"Comparing the selected package…");
+                            data=original.compare(new PackageAudit(getPackageManager(),other));
+                        }finally{other.delete();}
+                    }else data=new JSONObject().put("original",original.report);
+                    if(data.toString().getBytes(StandardCharsets.UTF_8).length>2*Archive.MB)
+                        throw new IOException("This comparison exceeds the 2 MiB report limit.");
+                    audit=data;result=data;
+                    break;
+                }
+                case "auditExport":{
+                    if(audit==null)throw new IOException("Run a scan first.");
+                    try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        out.write(audit.toString(2).getBytes(StandardCharsets.UTF_8));
+                    }
+                    break;
+                }
                 case "flowPreview":{
                     String raw=req.getString("value");
                     JSONObject blueprint=Blueprint.read(raw);
@@ -321,6 +407,10 @@ public final class Main extends Activity {
                 }
                 case "flowSave": case "flowBuild":
                     result=new FlowStore(this).save(req.getString("value"),op.equals("flowBuild"),msg->stage(req,msg));
+                    if(op.equals("flowBuild")){
+                        try{new DeviceDesk(this).notify("APK verified","Open AppMechanic → App builder → Versions to export.",false);}
+                        catch(Exception blocked){((JSONObject)result).put("alertBlocked",true);}
+                    }
                     break;
                 case "flowList":result=new FlowStore(this).list();break;
                 case "flowOpen":result=new FlowStore(this).open(req.getString("key"));break;
@@ -331,12 +421,25 @@ public final class Main extends Activity {
                     }
                     break;
                 }
-                case "flowImport":{
+                case "recipeList":case "recipeSave":{
+                    android.content.SharedPreferences prefs=getSharedPreferences("workflows",MODE_PRIVATE);
+                    JSONArray rows=new JSONArray(prefs.getString("library","[]"));
+                    if(op.equals("recipeList")){result=rows;break;}
+                    String flow=req.getString("value");
+                    JSONObject data=new JSONObject(flow);
+                    if(flow.getBytes(StandardCharsets.UTF_8).length>65536||!"studio.steps/1".equals(data.optString("format"))
+                        ||data.getJSONArray("steps").length()>32||rows.length()>=100||prefs.getString("library","[]").length()>512000)
+                        throw new IOException("Check workflow format or export a file instead. Library limit reached.");
+                    rows.put(data);
+                    if(!prefs.edit().putString("library",rows.toString()).commit())throw new IOException("Cannot persist workflow.");
+                    break;
+                }
+                case "recipeImport":case "flowImport":{
                     try(InputStream in=getContentResolver().openInputStream(uri)){
                         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-                        Archive.copy(in,bytes,Blueprint.MAX);
+                        Archive.copy(in,bytes,op.equals("flowImport")?Blueprint.MAX:65536);
                         String raw=bytes.toString("UTF-8");
-                        Blueprint.read(raw);
+                        if(op.equals("flowImport"))Blueprint.read(raw);
                         result=raw;
                     }
                     break;
@@ -406,7 +509,7 @@ public final class Main extends Activity {
                         result = new JSONObject(buffer.toString("UTF-8"));
                     }
                     break;
-                case "flowJson": case "auditExport": case "resourcePlan": case "cardPlan": case "layoutExport":
+                case "recipeExport": case "flowJson": case "resourcePlan": case "cardPlan": case "layoutExport":
                     byte[] data = req.getString("value").getBytes(StandardCharsets.UTF_8);
                     if (data.length > Archive.MB) throw new IOException("Layout is too large.");
                     try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {

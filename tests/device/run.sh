@@ -52,6 +52,7 @@ adb shell svc power stayon true
 sleep 6
 adb install out/AppMechanic.apk
 adb install -t out/Smoke.apk
+adb shell pm grant com.blacklabs.appmechanic android.permission.POST_NOTIFICATIONS
 check_card(){
   local variant="$1" heading="$2" xml="$evidence/$1.xml"
   for attempt in 1 2 3 4; do

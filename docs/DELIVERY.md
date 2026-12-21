@@ -1,5 +1,23 @@
 # Delivery ledger
 
+## 1.6.0 integrated Android build
+
+The existing 1.5 worker, catalog exchange, design and package tools remain available. The new **App builder** produces an APK locally from an editable visual project. The Android runtime and desktop companion are packaged inside the single AppMechanic APK. No model subscription, desktop connection or system privileges are required for this path.
+
+| Feature | Status | Backend and UI | Verification and boundaries |
+| --- | --- | --- | --- |
+| Visual APK creation | Tested | Home → App builder. Native runtime, precompiled resources, project descriptor, local signing and verification | [Android 14 gate](https://github.com/black-labs-191/AppMechanic/actions/runs/50749271893) built Field Notes on the emulator. The harness installed it, opened the next screen and confirmed a counter increment. This packages a fixed runtime with project data. No arbitrary bytecode or Gradle execution |
+| Native interaction | Tested | Run native preview, long press a control to return to its editor. Navigation, dialogs, form widgets, resizing, colors, reordering and inspection | Preview and long press checked by instrumentation. Browser layout is a sketch. Text fields and button state are temporary |
+| Project recovery | Partially implemented | Versions, new snapshots before proposals and builds, duplication, undo/redo, JSON import/export, embedded project reopening | JS, Java and device tests. Save manual edits before closing. App data deletion removes local revisions and the development key |
+| AI and workflow tools | Partially implemented | Project prompts, structured JSON proposals, local commands and a reusable ordered workflow editor with import, validation, conditions, scope and approval | Failure isolation and invalid operation rejection in browser. Provider requests need user access. No live inference qualification, scheduler, hosted plugin execution or multi-agent system |
+| PC companion | Partially implemented | Export a self-contained Java 17 desktop JAR. Open, edit, validate, save and build with a user-owned PKCS12 key | Linux JVM and command-line tests, edited JSON round trip, independent verification, wrong-password and overwrite tests. Swing GUI and Windows hardware unqualified. Transfer files manually |
+| Split package browsing | Partially implemented | Tools → Split packages. Bounded ZIP index, search and individual APK opening | Generated set and invalid archive tests. Does not combine splits or unlock encrypted containers |
+| Package checks | Partially implemented | Original APK signature inspection, duplicate content, file and manifest comparison, certificate and component differences, report export | Host file tests, browser fixtures and Android gate. No private data, protocol interception or dynamic instrumentation of other packages |
+| Device lab | Partially implemented | Live CPU architecture, storage, RAM, battery, Android channel settings, opt-in notification tests and build alerts | Android notification grant is limited to the disposable emulator during CI. Browser denial coverage. Physical hardware untested |
+
+Run `./setup.sh --engineering && ./build.sh && ./test.sh && python3 tests/multiproject.py`. CI also runs the regression builds and emulator script. Use the latest [Actions run](https://github.com/black-labs-191/AppMechanic/actions/workflows/android.yml) for combined device results. The uploaded APK is debug-signed. Release credentials, general third-party APK reconstruction, a full IDE, broad language and framework support, isolated remote infrastructure, marketplace, advanced testing, comprehensive localization and remaining items in the master ledger are still outstanding.
+
+
 ## 1.5 engineering milestone
 
 This entry supersedes the 1.4 scope below. The last 1.4 revision is [4a23528](https://github.com/black-labs-191/AppMechanic/commit/4a2352832c473fb6531064c008400f8dc02a932c). The first generalized engine commit is 64f332f. Commit 5c3a77d added visual planning, mobile file exchange and emulator gates. The follow-up adds provider-specific request handling and capture.json generation. A browser fixture verifies second-screen selection, an unknown ID, an unrelated package and invalid coordinates. The emulator gate requires the rendered heading in each Journal and Pulse variant to map to the title resource. See TOOLS.md for the steps and limits.

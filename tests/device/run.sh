@@ -21,7 +21,7 @@ test -c /dev/kvm
 sudo chown "$(id -u)" /dev/kvm
 image='system-images;android-34;google_apis;x86_64'
 sdkmanager --install 'emulator' "$image" >"$evidence/sdk.log" 2>&1
-echo no | avdmanager create avd -n studio -k "$image" -d pixel_5 --path "$ANDROID_AVD_HOME/studio.avd" >"$evidence/avd.log" 2>&1
+echo no | avdmanager create avd -n studio -k "$image" -d pixel_2 --path "$ANDROID_AVD_HOME/studio.avd" >"$evidence/avd.log" 2>&1
 test -s "$ANDROID_AVD_HOME/studio.avd/config.ini"
 if ! test -s "$ANDROID_AVD_HOME/studio.ini"; then
   printf 'avd.ini.encoding=UTF-8\npath=%s/studio.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/studio.ini"
@@ -42,6 +42,8 @@ done
 adb shell getprop sys.boot_completed | grep -q 1
 adb shell input keyevent 82
 adb shell wm dismiss-keyguard
+adb shell wm size 720x1280
+adb shell wm density 300
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
@@ -66,8 +68,15 @@ check_card(){
     adb shell dumpsys activity activities | grep -m1 'mResumedActivity\|topResumedActivity' > "$evidence/$variant-window.log" || true
     if test -f "$xml"; then
       python3 - "$xml" <<'ENDPY'
-import sys,xml.etree.ElementTree as ET
+import sys,re,subprocess,xml.etree.ElementTree as ET
 print("::notice::Visible nodes", [(n.get('package'),n.get('text')) for n in ET.parse(sys.argv[1]).iter('node') if n.get('text')][:6])
+nodes=list(ET.parse(sys.argv[1]).iter('node'))
+if any(n.get('package')=='android' and "Pixel Launcher isn't responding" in n.get('text','') for n in nodes):
+    button=next((n for n in nodes if n.get('package')=='android' and n.get('text')=='Close app'),None)
+    if button is not None:
+        left,top,right,bottom=map(int,re.findall(r'[0-9]+',button.get('bounds')))
+        print('::warning::Closing unresponsive Pixel Launcher on test emulator')
+        subprocess.run(['adb','shell','input','tap',str((left+right)//2),str((top+bottom)//2)],check=True)
 ENDPY
     fi
     sleep 2
@@ -80,8 +89,13 @@ original_ok=0
 if check_card original 'Welcome to Studio'; then original_ok=1; fi
 adb push "$1/original/StudioCard.apk" /sdcard/Download/StudioCard.apk
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/StudioCard.apk
+adb logcat -b crash -c
 timeout 120 adb shell am instrument -w com.blacklabs.studiotest/.Smoke | tee "$evidence/instrument.log"
 echo "::notice::Instrumentation $(tail -c 720 "$evidence/instrument.log" | tr '\n' ' ')"
+adb logcat -b crash -d >"$evidence/crash.log"
+if grep -q 'Process crashed' "$evidence/instrument.log"; then
+  echo "::error::Instrumentation crash $(head -c 2500 "$evidence/crash.log" | tr '\r\n' ' ')"
+fi
 adb install -r "$1/modified/StudioCard.apk"
 check_card modified 'Built with AppMechanic'
 test "$original_ok" = 1

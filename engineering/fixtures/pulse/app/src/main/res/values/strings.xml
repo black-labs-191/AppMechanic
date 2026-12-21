@@ -1,0 +1,5 @@
+<resources>
+    <string name="title">Focus timer</string>
+    <string name="action">Start session</string>
+    <color name="ink">#115566</color>
+</resources>

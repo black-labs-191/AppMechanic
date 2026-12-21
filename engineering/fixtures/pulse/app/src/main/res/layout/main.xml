@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:gravity="center" android:orientation="vertical">
+    <TextView android:id="@+id/heading" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textSize="28sp" android:text="@string/title" android:textColor="@color/ink"/>
+    <Button android:id="@+id/action" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="@string/action" android:backgroundTint="@color/ink"/>
+</LinearLayout>

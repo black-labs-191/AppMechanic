@@ -1,11 +1,12 @@
-"""Strict, read-only DEX header and table inspection, including multidex."""
+"""Read-only DEX header and table inspection."""
 import struct
 import zipfile
 from .archive import ApkError, validate
 
 FIELDS = ("stringIds", "typeIds", "protoIds", "fieldIds", "methodIds", "classDefs")
+
 def parse_header(data, filename):
-    if len(data) < 112 or data[:4] != b"dex\\n" or data[7] != 0:
+    if len(data) < 112 or data[:4] != bytes((100,101,120,10)) or data[7] != 0:
         raise ApkError("Invalid DEX magic: " + filename)
     version = data[4:7].decode("ascii", "replace")
     if not version.isdigit():

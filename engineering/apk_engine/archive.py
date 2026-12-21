@@ -1,12 +1,13 @@
-"""Bounded APK ingestion; never extracts untrusted entries by default."""
+"""Bounded APK ingestion; untrusted entries are never extracted."""
 from pathlib import Path
 import hashlib
 import re
+import stat
 import zipfile
 
 MAX_APK = 512 * 1024 * 1024
 MAX_UNPACKED = 1024 * 1024 * 1024
-DEX = re.compile(r"classes(?:[2-9][0-9]*)?\.dex\Z")
+DEX = re.compile(r"classes(?:[2-9][0-9]*)?[.]dex$")
 
 class ApkError(ValueError):
     pass
@@ -32,13 +33,14 @@ def validate(path):
             dex = []
             for entry in entries:
                 name = entry.filename
-                parts = name.split("/")
-                if (not name or name.startswith("/") or "\\" in name or
-                    any(p in ("", ".", "..") for p in parts if not (entry.is_dir() and p == parts[-1])) or
+                segments = name.rstrip("/").split("/")
+                if (not name or name.startswith("/") or chr(92) in name or
+                    any(p in ("", ".", "..") for p in segments) or
                     any(ord(c) < 32 for c in name) or name in names):
                     raise ApkError("Unsafe or duplicate archive entry")
                 names.add(name)
-                if (entry.external_attr >> 16) & 0o170000 == 0o120000:
+                mode = entry.external_attr >> 16
+                if stat.S_IFMT(mode) == stat.S_IFLNK:
                     raise ApkError("Symbolic link in archive")
                 if entry.flag_bits & 1:
                     raise ApkError("Encrypted archive entry")
@@ -47,10 +49,8 @@ def validate(path):
                     raise ApkError("Uncompressed archive exceeds limits")
                 if DEX.fullmatch(name):
                     dex.append(name)
-            if "AndroidManifest.xml" not in names or not dex:
-                raise ApkError("Missing AndroidManifest.xml or classes.dex")
-            if "classes.dex" not in dex:
-                raise ApkError("Primary DEX missing")
+            if "AndroidManifest.xml" not in names or "classes.dex" not in dex:
+                raise ApkError("Missing AndroidManifest.xml or primary DEX")
             bad = archive.testzip()
             if bad:
                 raise ApkError("Corrupt entry: " + bad)

@@ -667,7 +667,7 @@ public final class Desktop {
     private void reviewAndroidChanges() throws Exception {
         if(apkProjectFolder==null)throw new IOException("Import or open an Android APK project first.");
         AndroidStudioBridge bridge=requireAndroidBridge();
-        JTextArea input=new JTextArea("[\n  {\"type\":\"string\",\"name\":\"app_name\",\"before\":\"Old\",\"after\":\"New\"}\n]",15,75);
+        JTextArea input=new JTextArea("[\\n  {\\\"type\\\":\\\"string\\\",\\\"name\\\":\\\"app_name\\\",\\\"before\\\":\\\"Old\\\",\\\"after\\\":\\\"New\\\"}\\n]",15,75);
         input.setFont(new Font(Font.MONOSPACED,Font.PLAIN,12));
         if(JOptionPane.showConfirmDialog(window,new JScrollPane(input),
             "Propose APK changes (JSON array; review before approval)",
@@ -679,15 +679,17 @@ public final class Desktop {
         pendingApkFingerprint=null;
         background("Review Android modification plan",()->{
             JSONObject proposal=bridge.run("select",folder,null,changes,null,engineEvents());
-            String fingerprint=proposal.getString("fingerprint");
-            JSONObject plan=proposal.getJSONObject("plan");
-            if(!fingerprint.matches("[0-9a-f]{64}"))throw new IOException("Invalid plan fingerprint.");
-            SwingUtilities.invokeLater(()->{
-                if(!folder.equals(apkProjectFolder)||!identity.equals(apkProjectId)||!revision.equals(apkRevisionId)){
-                    status.setText("Project changed during plan review. Approval discarded.");return;
-                }
-                JTextArea report=new JTextArea("Project: "+identity+"\nRevision: "+revision+
-                    "\nPlan fingerprint: "+fingerprint+"\n\n"+plan.toString(2),25,85);
+            return proposal.toString();
+        },raw->{
+            try{
+                JSONObject proposal=new JSONObject(raw);
+                String fingerprint=proposal.getString("fingerprint");
+                JSONObject plan=proposal.getJSONObject("plan");
+                if(!fingerprint.matches("[0-9a-f]{64}"))throw new IOException("Invalid plan fingerprint.");
+                if(!folder.equals(apkProjectFolder)||!identity.equals(apkProjectId)||!revision.equals(apkRevisionId))
+                    throw new IOException("Android project changed during plan review; approval discarded.");
+                JTextArea report=new JTextArea("Project: "+identity+"\\nRevision: "+revision+
+                    "\\nPlan fingerprint: "+fingerprint+"\\n\\n"+plan.toString(2),25,85);
                 report.setEditable(false);report.setCaretPosition(0);
                 int decision=JOptionPane.showConfirmDialog(window,new JScrollPane(report),
                     "Review exact Android plan — approve?",JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE);
@@ -699,8 +701,7 @@ public final class Desktop {
                         throw new IOException("Android engine did not confirm exact plan approval.");
                     return "Approved Android plan "+approved.optString("proposalId")+" for "+identity;
                 });
-            });
-            return "Android plan reviewed; waiting for explicit decision.";
+            }catch(Exception error){showFailure("Review Android plan",error);}
         });
     }
     private void externalOperation(DesktopIntegration.Operation operation) throws Exception {
@@ -859,6 +860,9 @@ public final class Desktop {
     }
     private interface BackgroundOperation {String execute() throws Exception;}
     private void background(String title,BackgroundOperation operation){
+        background(title,operation,null);
+    }
+    private void background(String title,BackgroundOperation operation,java.util.function.Consumer<String> success){
         if(activeTask!=null&&!activeTask.isDone()){
             showFailure(title,new IOException("An operation is already running."));return;
         }
@@ -872,7 +876,12 @@ public final class Desktop {
                 for(Component component:actions.getComponents())component.setEnabled(true);
                 try{
                     if(isCancelled())status.setText(title+" cancelled. Check the output destination before retrying.");
-                    else status.setText(get());
+                    else {
+                        String result=get();
+                        status.setText(result);
+                        if(activeTask==this)activeTask=null;
+                        if(success!=null)success.accept(result);
+                    }
                 }catch(Exception error){
                     Throwable cause=error instanceof java.util.concurrent.ExecutionException&&error.getCause()!=null?error.getCause():error;
                     showFailure(title,new Exception(cause.getMessage(),cause));

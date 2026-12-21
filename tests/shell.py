@@ -1,5 +1,6 @@
 """Exercise the real packaged browser edition, without Android or provider stubs."""
 import os
+import json
 import re
 import shutil
 from functools import partial
@@ -31,6 +32,26 @@ with sync_playwright() as pw:
         fits()
         if width >= 390:
             page.screenshot(path=f'out/screen-{width}.png',full_page=True,animations='disabled')
+    click('a-list')
+    page.locator('#appSearch').fill('absent')
+    expect(page.locator('#appRows')).to_contain_text('No matching')
+    page.locator('#appSearch').fill('blacklabs')
+    click('a-details')
+    page.locator('.appFold summary').nth(2).click()
+    expect(page.locator('.appFold code')).to_have_text(re.compile('[0-9a-f]{64}'))
+    with page.expect_download() as event:
+        click('a-report')
+    report=json.loads(Path(event.value.path()).read_text())
+    assert report['versionCode']=='5' and report['inventory']['dex']==1
+    with page.expect_download() as event:
+        click('a-base')
+    assert Path(event.value.path()).read_bytes()==Path('out/AppMechanic.apk').read_bytes()
+    click('a-project')
+    expect(page.locator('#overlay')).to_contain_text('Save a new copy')
+    click('dismiss')
+    click('w-projects')
+    click('close')
+    click('closeNow')
     expect(page.locator('aside')).to_be_visible()
     first=page.locator('.quick .tile').first
     title=first.inner_text()

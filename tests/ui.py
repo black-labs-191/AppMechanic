@@ -34,6 +34,16 @@ with sync_playwright() as pw:
         let result = true;
         const samplePath = "assets/studio.json";
         switch(op){
+          case "appList": result=[
+            {name:"org.demo",label:"A <Demo>",enabled:true,system:false,splitCount:2},
+            {name:"com.system",label:"System",enabled:true,system:true,splitCount:0}];break;
+          case "appIcons":result={};break;
+          case "appInfo":result={name:"org.demo",label:"A <Demo>",version:"1.0",versionCode:"9",updated:123,
+            min:27,target:33,parts:[{name:"base",size:100},{name:"split",size:10}],certificates:[],
+            permissions:[{name:"CAMERA",granted:false}],components:[{name:"Demo",type:"Activity",exported:true}],
+            inventory:{abis:["arm64-v8a"],resources:3,assets:1,dex:2,nativeCount:0,libraries:[]}};break;
+          case "appSet":window.testSet=JSON.parse(raw);break;
+          case "appOpen":
           case "recent": case "import": case "demo":
             result = {name:"com.blacklabs.appmechanic", sample:op==="demo", recentId:op==="demo"?null:"item-1", version:"1.2.0",
               min:26, target:35, size:100000, permissions:["android.permission.INTERNET"],
@@ -74,6 +84,24 @@ with sync_playwright() as pw:
         fits()
     page.set_viewport_size({'width': 390, 'height': 844})
     page.screenshot(path="out/home.png")
+    click('a-list')
+    page.locator('#appFilter').select_option('System')
+    expect(page.locator('#appRows')).to_contain_text('com.system')
+    page.locator('#appFilter').select_option('Split')
+    page.locator('#appOrder').select_option('Most splits')
+    expect(page.locator('#appRows')).to_contain_text('A <Demo>')
+    assert not page.locator('demo').count()
+    click('a-details')
+    page.locator('.appFold summary').first.click()
+    expect(page.locator('main')).to_contain_text('Not granted')
+    page.screenshot(path='out/app-info.png',full_page=True)
+    fits()
+    click('a-set')
+    assert page.evaluate('window.testSet.versionCode')=='9'
+    click('a-open')
+    click('w-projects')
+    click('close')
+    click('closeNow')
     click('v-start')
     expect(page.locator('.block')).to_have_count(4)
     for width in (320, 390):

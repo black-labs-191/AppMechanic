@@ -180,3 +180,17 @@ section>.between .link{gap:6px;font-size:12px}
 .guide .link{font-size:12px;white-space:nowrap}
 .guide+.shortcuts{margin-top:4px}
 @media(max-width:355px){.guide p{font-size:11px}.line .move{width:30px;flex-shrink:0}}
+.appIcon{display:block;width:46px;height:46px}
+.appFilters select{width:50%;background:var(--surface);color:var(--ink);border-radius:14px;padding:10px;min-height:46px}
+.packageStats{display:grid;grid-template-columns:repeat(3,1fr);margin:20px 0;gap:8px;text-align:center}
+.packageStats>div{background:var(--muted);padding:13px 5px;border-radius:14px}
+.packageStats p{font-size:11px}
+.appFold{margin-top:12px;padding:0 18px}
+.appFold[open]{padding-bottom:18px}
+.appFold summary{font-weight:750;padding:16px 0;cursor:pointer}
+.appFold code{user-select:text;font-size:13px}
+.appFold p{padding-block:5px}
+[data-view=app-info] .line>*{min-width:0}
+[data-view=app-info] .line b{max-width:63%}
+@media(min-width:800px){#appRows .files{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){nav span{width:48px}nav button{font-size:10px}}

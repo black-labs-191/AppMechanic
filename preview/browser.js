@@ -45,11 +45,27 @@ window.StudioPreview=(()=>{
     localStorage.setItem(store,JSON.stringify(rows));
     return true;
   }
+  function packageInfo(){
+    const m=sample.metadata;
+    const count=prefix=>m.files.filter(f=>f[0].startsWith(prefix)).length;
+    const libraries=m.files.map(f=>f[0]).filter(p=>p.startsWith('lib/')&&p.endsWith('.so'));
+    return {label:'AppMechanic AI Pro',name:m.name,version:m.version,versionCode:m.versionCode,
+      min:m.min,target:m.target,enabled:true,splitCount:0,parts:[{name:'Base',size:m.size}],
+      permissions:m.permissions.map(name=>({name})),certificates:[{sha256:sample.certificate}],
+      components:['activities','services','receivers','providers'].flatMap((k,i)=>
+        m[k].map(name=>({type:['Activity','Service','Receiver','Provider'][i],name}))),
+      inventory:{resources:count('res/'),assets:count('assets/'),dex:m.files.filter(f=>/^classes[0-9]*\.dex$/.test(f[0])).length,
+        nativeCount:libraries.length,libraries,abis:[...new Set(libraries.map(p=>p.split('/')[1]))]}};
+  }
   async function request(operation,args){
     if(['projectSave','projectList','projectOpen','projectEdit'].includes(operation))return projects(operation,args);
     const {path,value,term}=args;
     switch(operation){
-      case 'demo':changes.clear();return sample.metadata;
+      case 'appList':return [packageInfo()];
+      case 'appInfo':return packageInfo();
+      case 'appBase':return download('AppMechanic.apk',Uint8Array.from(atob(sample.apk),c=>c.charCodeAt(0)));
+      case 'appReport':return download('AppMechanic.json',JSON.stringify(packageInfo(),null,2));
+      case 'appOpen':case 'demo':changes.clear();return sample.metadata;
       case 'close':changes.clear();return;
       case 'read':return read(path);
       case 'layout':return sample.layouts[path];

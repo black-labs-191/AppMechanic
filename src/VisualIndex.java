@@ -161,6 +161,8 @@ final class VisualIndex {
                     int format = c.get(at+15)&255, value = c.getInt(at+16);
                     String text = "";
                     if (format==3) text = string(pool,value);
+                    else if (format==1 && key.equals("networkSecurityConfig"))
+                        text = String.format(Locale.ROOT,"@0x%08x",value);
                     else if (format==1) text = (key.equals("id") ? ids : labels).get(value);
                     else if (format==16 || format==17) text = String.valueOf(value);
                     else if (format>=28 && format<=31) text = String.format(Locale.ROOT,"#%06x",value & 0xffffff);
@@ -185,7 +187,10 @@ final class VisualIndex {
         parse(a.read("AndroidManifest.xml", 2*Archive.MB,true),(tag,attrs,depth)->{
             String name = attrs.get("name");
             if (depth==0 && tag.equals("manifest")) {
-                result.put("name",attrs.get("package")).put("version",attrs.get("versionName"));
+                result.put("name",attrs.get("package")).put("version",attrs.get("versionName"))
+                        .put("versionCode",attrs.get("versionCode"));
+            } else if (depth==1 && tag.equals("application")) {
+                result.put("networkConfig",attrs.get("networkSecurityConfig"));
             } else if (tag.equals("uses-sdk")) {
                 if (attrs.containsKey("minSdkVersion")) result.put("min",attrs.get("minSdkVersion"));
                 if (attrs.containsKey("targetSdkVersion")) result.put("target",attrs.get("targetSdkVersion"));

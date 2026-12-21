@@ -62,7 +62,6 @@ Requests will carry operation, tool and project IDs, typed inputs, permissions, 
 3. On Home try “show permissions” or “open files”. Local English keyword matching suggests a tool for review. Use the header search for an indexed path, layout, manifest item or setting. **Professional** in Settings adds direct inspection shortcuts and statistics. Both modes use the same open project.
 4. Android copies live in private, no-backup storage. Clearing app data or uninstalling removes them. The browser stores sample edits in local storage subject to browser quotas and origin rules. Keep external exports of important work. No automatic snapshots or cross-device sync are included.
 
-#
 
 ### Distribution and smoke tests
 

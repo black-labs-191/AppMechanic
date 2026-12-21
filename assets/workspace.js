@@ -14,7 +14,7 @@ const workspace=(()=>{
     ['changes','Changes','Review edits and export drafts','edit','','Project'],
     ['overview','Package details','Version, SDKs and file counts','box','teal','Project']
   ].filter(t=>!browser||t[6]!=='android');
-  const tabs=[['home','Home','home'],['w-tools','Tools','grid'],['w-projects','Projects','folder'],['w-settings','Settings','settings']];
+  const tabs=[['home','Home','home'],['a-list',browser?'Package':'Apps','apps'],['w-tools','Tools','grid'],['w-projects','Projects','folder'],['w-settings','Settings','settings']];
   const accents=['Lagoon','Blue','Iris','Rose','Amber'];
   const choices={
     theme:['Light','Dark','AMOLED','Glass','Minimal'],
@@ -63,6 +63,8 @@ const workspace=(()=>{
       system.forEach((color,i)=>document.documentElement.style.setProperty('--system-'+i,color));
     }
     Object.assign(paths,{
+      apps:'M3 4h7v7H3ZM14 4h7v7h-7ZM3 15h7v6H3ZM14 15h7v6h-7Z',
+      refresh:'M19 9a8 8 0 1 0 0 7M19 4v6h-6',
       menu:'M3 6h18M3 12h13M3 18h18',
       bell:'M4 17h16l-2-3V9a6 6 0 0 0-12 0v5ZM10 20q2 3 4 0M12 3V2',
       grid:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',
@@ -93,7 +95,7 @@ const workspace=(()=>{
     $('nav').inert=false;
   }
   function navButton([id,title,symbol]){
-    const active=view===id || (id==='w-projects'&&['overview','changes','files','library'].includes(view));
+    const active=view===id || (id==='a-list'&&['apps','app-info'].includes(view)) || (id==='w-projects'&&['overview','changes','files','library'].includes(view));
     return '<button aria-label="'+title+'" data-op="'+id+'" '+(active?'class="active" aria-current="page"':'')+'><span>'+icon(symbol)+'</span>'+title+'</button>';
   }
   function chrome(title){
@@ -116,7 +118,7 @@ const workspace=(()=>{
       tabs.map(navButton).join('')+
       (project?'<p class="eyebrow">Workspace</p>'+[['overview','Overview','box'],['files','Files','folder'],['changes','Changes ('+count()+')','edit']].map(navButton).join(''):'')+
       '<p class="eyebrow">Studio</p>'+[['w-activity','Activity','bell'],['help','Help & about','help']].map(navButton).join('')+'</div>'+
-      '<p class="asideFoot">'+(browser?'Browser preview · Sample only':'Android · On device')+'<br>AppMechanic 1.3.0</p>';
+      '<p class="asideFoot">'+(browser?'Browser preview · Sample only':'Android · On device')+'<br>AppMechanic 1.4.0</p>';
     document.body.classList.toggle('unread',unread);
   }
   function toolButton(t){
@@ -160,6 +162,7 @@ const workspace=(()=>{
   function stats(){
     const values=window.Mechanic?.resources?.()?.split(',').map(Number);
     const metrics=[catalog.filter(visible).length+' tools',project?project.files.length+' files':'No package open'];
+    if(!browser&&appDesk.count()!=null)metrics.push(appDesk.count()+' visible apps');
     if(values?.length===3&&values.every(Number.isFinite))
       metrics.push(size(values[0])+' free',size(values[1])+' / '+size(values[2])+' Java heap');
     return '<div class="stats">'+metrics.map(text=>'<span>'+text+'</span>').join('')+'</div>';
@@ -287,7 +290,7 @@ const workspace=(()=>{
       (window.Mechanic?.feedback?'<section class="card pad between"><h3>Touch feedback</h3><button role="switch" aria-label="Touch feedback" aria-checked="'+prefs.feedback+'" data-op="w-feedback"><i></i></button></section>':'')+
       '<section class="card pad"><div class="between"><h3>Motion</h3><button role="switch" aria-label="Motion" aria-checked="'+prefs.motion+'" data-op="w-motion"><i></i></button></div>'+
       '<p>Reduced motion preferences on your device take priority.</p></section>'+
-      '<section class="card files">'+listRow('w-pins','Shortcuts','Choose and order tools','grid')+listRow('help','Help & about','AppMechanic AI Pro · 1.3.0','help','blue')+'</section>');
+      '<section class="card files">'+listRow('w-pins','Shortcuts','Choose and order tools','grid')+listRow('help','Help & about','AppMechanic AI Pro · 1.4.0','help','blue')+'</section>');
   }
   function log(label,status,destination){
     events.unshift({label,status,destination,time:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})});
@@ -301,7 +304,7 @@ const workspace=(()=>{
       (e.destination&&e.project===session&&project?btn(e.destination,'Review','link'):'')+'</div>').join(''):'<p>No operations yet.</p>')+
       (events.length?btn('w-clear','Clear activity','secondary wide'):''));
   }
-  const names={projectList:'Read saved projects',projectSave:'Save project copy',projectOpen:'Restore project',projectEdit:'Organize project',import:'Package import',demo:'Sample workspace',recent:'Reopen original',save:'Save asset',replace:'Replace image',export:'Export assets',layoutExport:'Export layout',extract:'Extract file',ai:'AI suggestion',undo:'Restore asset',close:'Close project',layout:'Read layout',search:'Text search',layoutFind:'Layout search'};
+  const names={appList:'List packages',appInfo:'Read package details',appOpen:'Open base APK',appBase:'Export base APK',appSet:'Back up package set',appReport:'Export package report',appLaunch:'Request launch',appSettings:'Open Android settings',projectList:'Read saved projects',projectSave:'Save project copy',projectOpen:'Restore project',projectEdit:'Organize project',import:'Package import',demo:'Sample workspace',recent:'Reopen original',save:'Save asset',replace:'Replace image',export:'Export assets',layoutExport:'Export layout',extract:'Extract file',ai:'AI suggestion',undo:'Restore asset',close:'Close project',layout:'Read layout',search:'Text search',layoutFind:'Layout search'};
   function finish(op,error){
     if(!names[op])return;
     log(names[op],error?(error==='cancel'?'Canceled':'Failed'):'Completed',!error&&['save','replace','undo','export'].includes(op)?'changes':null);

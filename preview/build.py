@@ -1,6 +1,7 @@
 """Generate an interactive, network-independent single HTML file from a local build."""
 import base64
 import hashlib
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -13,6 +14,13 @@ cp = 'out/test:.sdk/json-20250517.jar'
 subprocess.run(['java','-jar','.sdk/ecj-3.39.0.jar','-8','-proc:none','-cp',cp,
                 '-d','out/test','src/Archive.java','src/VisualIndex.java','preview/Sample.java'],check=True)
 sample = subprocess.check_output(['java','-cp',cp,'com.blacklabs.appmechanic.Sample']).decode()
+
+package = json.loads(sample)
+apk = Path("out/AppMechanic.apk")
+certificate = subprocess.check_output([".sdk/android-15/apksigner","verify","--print-certs",str(apk)],text=True)
+package["certificate"] = re.search(r'certificate SHA-256 digest: ([a-f0-9]{64})',certificate).group(1)
+package["apk"] = base64.b64encode(apk.read_bytes()).decode()
+sample = json.dumps(package, separators=(',',':'))
 
 def uri(name, mime):
     data = base64.b64encode((assets/name).read_bytes()).decode()

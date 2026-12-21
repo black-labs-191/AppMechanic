@@ -1,0 +1,4 @@
+<resources>
+    <string name="greeting">Welcome to Studio</string>
+    <color name="accent">#006C63</color>
+</resources>

@@ -21,6 +21,7 @@ import org.json.*;
 public final class Main extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private WebView web;
+    private InstalledApps installed;
     private Archive archive;
     private VisualIndex visuals;
     private File temporary;
@@ -36,6 +37,7 @@ public final class Main extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        installed = new InstalledApps(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         web = new WebView(this);
         FrameLayout container = new FrameLayout(this);
@@ -155,7 +157,7 @@ public final class Main extends Activity {
             try {
                 JSONObject req = new JSONObject(input);
                 String op = req.getString("op");
-                if (op.equals("layoutExport") || op.equals("import") || op.equals("extract") || op.equals("export") || op.equals("replace"))
+                if (exports.contains(op) || op.equals("import") || op.equals("replace"))
                     runOnUiThread(() -> choose(req));
                 else if (op.equals("ai")) runOnUiThread(() -> ask(req));
                 else worker.execute(() -> process(req, null));
@@ -163,13 +165,22 @@ public final class Main extends Activity {
         }
     }
 
+    private static final List<String> exports = Arrays.asList("extract","export","layoutExport",
+            "appBase","appSet","appReport");
+
     private void choose(JSONObject req) {
-        boolean save = Arrays.asList("extract", "export", "layoutExport").contains(req.optString("op"));
+        String op=req.optString("op");
+        boolean save = exports.contains(op);
         Intent intent = new Intent(save ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(req.optString("op").equals("replace") ? "image/*" : "*/*");
         if (save) {
-            if (req.optString("op").equals("layoutExport")) {
+            if (op.startsWith("app")) {
+                boolean report=op.equals("appReport"), set=op.equals("appSet");
+                intent.setType(report?"application/json":set?"application/zip":"application/vnd.android.package-archive");
+                String name=req.optString("name").replaceAll("[^A-Za-z0-9_.]","_");
+                intent.putExtra(Intent.EXTRA_TITLE,name+(report?"-report.json":set?"-apks.zip":"-base.apk"));
+            } else if (op.equals("layoutExport")) {
                 intent.setType("application/xml");
                 intent.putExtra(Intent.EXTRA_TITLE, "studio_preview.xml");
             } else if (req.optString("op").equals("export")) {
@@ -204,11 +215,20 @@ public final class Main extends Activity {
 
     private JSONObject load(Uri uri, JSONObject req) throws Exception {
         String key = "projectOpen".equals(req.optString("op")) ? req.getString("key") : null;
-        File apk = key != null ? vault().source(key) : uri == null ? new File(getApplicationInfo().sourceDir)
+        boolean fromDevice = "appOpen".equals(req.optString("op"));
+        boolean cache = fromDevice || uri!=null;
+        File apk = key != null ? vault().source(key) : !cache ? new File(getApplicationInfo().sourceDir)
                 : File.createTempFile("import-", ".apk", getCacheDir());
         Archive candidate = null;
         try {
-            if (uri != null) {
+            if (fromDevice) {
+                PackageInfo selected=installed.resolve(req,false);
+                stage(req,"Copying installed base APK…");
+                try (OutputStream out=new FileOutputStream(apk)) {
+                    InstalledApps.files(selected).copyBase(out,n -> stage(req,"Copied "+n/Archive.MB+" MiB…"));
+                }
+                installed.resolve(req,false);
+            } else if (uri != null) {
                 try (InputStream in = getContentResolver().openInputStream(uri);
                      OutputStream out = new FileOutputStream(apk)) {
                     stage(req,"Copying to private storage…");
@@ -229,12 +249,14 @@ public final class Main extends Activity {
                 files.put(new JSONArray().put(name).put(e.getSize()).put(Archive.kind(name)).put(Archive.editable(name)));
             }
             JSONObject info = pkg == null ? index.manifest(candidate) : new JSONObject().put("name", pkg.packageName).put("version", pkg.versionName)
-                    .put("min", pkg.applicationInfo.minSdkVersion).put("target", pkg.applicationInfo.targetSdkVersion)
+                    .put("versionCode",InstalledApps.code(pkg)).put("min", pkg.applicationInfo.minSdkVersion).put("target", pkg.applicationInfo.targetSdkVersion)
                     .put("activities", componentNames(pkg.activities)).put("services", componentNames(pkg.services))
                     .put("receivers", componentNames(pkg.receivers)).put("providers", componentNames(pkg.providers))
                     .put("permissions", pkg.requestedPermissions == null ? new JSONArray() :
                             new JSONArray(Arrays.asList(pkg.requestedPermissions)));
-            info.put("sample", uri == null).put("size", apk.length()).put("files", files)
+            if (fromDevice && !req.getString("name").equals(info.optString("name")))
+                throw new IOException("Base package identity changed. Refresh the app list.");
+            info.put("sample", !cache).put("size", apk.length()).put("files", files)
                     .put("layouts", index.list()).put("wrapped",candidate.wrapped);
             if (uri != null) {
                 String id = null;
@@ -251,11 +273,11 @@ public final class Main extends Activity {
             activeSource = apk;
             visuals = index;
             archive = candidate;
-            temporary = uri == null ? null : apk;
+            temporary = cache ? apk : null;
             return info;
         } catch (Exception e) {
             if (candidate != null) candidate.close();
-            if (uri != null) apk.delete();
+            if (cache) apk.delete();
             throw e;
         }
     }
@@ -275,6 +297,36 @@ public final class Main extends Activity {
         try {
             Object result = true;
             switch (op) {
+                case "appList": result=installed.list(); break;
+                case "appIcons": result=installed.icons(req.getJSONArray("names")); break;
+                case "appInfo":
+                    stage(req,"Reading manifest and package files…");
+                    result=installed.details(installed.resolve(req,true));
+                    break;
+                case "appOpen": result=load(null,req); break;
+                case "appLaunch": case "appSettings":
+                    Intent intent=installed.intent(installed.resolve(req,false),op.equals("appSettings"));
+                    runOnUiThread(() -> {
+                        try { startActivity(intent); reply(req,true,null); }
+                        catch (RuntimeException e) { failure(req,new IOException("Android could not open this activity.")); }
+                    });
+                    return;
+                case "appBase": case "appSet": case "appReport":
+                    boolean report=op.equals("appReport");
+                    PackageInfo selected=installed.resolve(req,report);
+                    PackageFiles parts=InstalledApps.files(selected);
+                    try (OutputStream out=getContentResolver().openOutputStream(uri,"wt")) {
+                        if (out==null) throw new IOException("Destination unavailable.");
+                        if (report) {
+                            out.write(installed.details(selected).toString(2).getBytes(StandardCharsets.UTF_8));
+                        } else if (op.equals("appBase")) {
+                            parts.copyBase(out,n -> stage(req,"Copied "+n/Archive.MB+" MiB…"));
+                        } else {
+                            parts.exportSet(out,selected.packageName,InstalledApps.code(selected),
+                                    n -> stage(req,"Packed "+n/Archive.MB+" MiB…"));
+                        }
+                    }
+                    break;
                 case "projectOpen": result = load(null,req); break;
                 case "projectList": result = vault().list(); break;
                 case "projectEdit": result = vault().edit(req); break;
@@ -334,6 +386,8 @@ public final class Main extends Activity {
                 result = sizes;
             }
             reply(req, result, null);
+        } catch (SecurityException e) {
+            failure(req,new IOException("Android denied access. Check the package or file permissions."));
         } catch (Exception e) { failure(req, e); }
     }
 

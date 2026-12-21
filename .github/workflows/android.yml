@@ -57,3 +57,23 @@ jobs:
           archive: false
           path: out/live/index.html
           if-no-files-found: error
+      - name: Build, sign and inspect both Studio Card variants
+        run: |
+          python3 engineering/worker.py --approve | tee out/build-card.log
+          result=$(tail -1 out/build-card.log)
+          test -f "$result"
+          echo "CARD_JOB=$(dirname "$result")" >> "$GITHUB_ENV"
+          bash tests/device/build.sh
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: StudioCard
+          path: ${{ env.CARD_JOB }}
+          if-no-files-found: error
+      - name: Exercise discovery and installation on API 34
+        timeout-minutes: 9
+        run: bash tests/device/run.sh "$CARD_JOB/verified"
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: DeviceEvidence
+          path: out/device/

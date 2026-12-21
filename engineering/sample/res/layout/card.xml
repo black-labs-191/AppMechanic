@@ -1,0 +1,11 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:layout_width="match_parent" android:layout_height="match_parent"
+ android:gravity="center" android:padding="32dp" android:background="#ECF7F5" android:orientation="vertical">
+ <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+  android:text="STUDIO CARD" android:letterSpacing="0.18" android:textColor="@color/accent" android:textStyle="bold" />
+ <TextView android:id="@+id/greeting" android:layout_width="wrap_content" android:layout_height="wrap_content"
+  android:gravity="center" android:layout_marginVertical="24dp" android:textSize="32sp"
+  android:textStyle="bold" android:textColor="#172332" android:text="@string/greeting"/>
+ <Button android:id="@+id/counter" android:layout_width="wrap_content" android:layout_height="wrap_content"
+  android:backgroundTint="@color/accent" android:textColor="#FFFFFF" android:text="Tap me"/>
+</LinearLayout>

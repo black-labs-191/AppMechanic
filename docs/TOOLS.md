@@ -71,3 +71,9 @@ Priority follows the earliest phase where each tool may be needed. Host denotes 
 | [oss-review-toolkit/ort](https://github.com/oss-review-toolkit/ort) | 2026-12-18 | Apache-2.0 |
 | [android/ndk](https://github.com/android/ndk) | 2026-12-01 | Review required |
 | [android/android-test](https://github.com/android/android-test) | 2026-12-18 | Apache-2.0 |
+
+## Version 1.4 execution update
+
+Android uses PackageManager, a MAIN/LAUNCHER visibility query and the document picker. It lists packages visible in the current profile. Apps → App details opens an installed base APK, creates a project copy or exports an original base file, JSON report or complete split ZIP. ZIP entries are generated locally and recorded with size and SHA-256 in package.json. The ZIP is archival. Studio edits only the base. System settings handles OS actions. No package-wide visibility permission, elevated access or private data access is requested.
+
+On Linux after ./setup.sh and ./build.sh, run `python3 engineering/worker.py --check`, then review engineering/change.json. Run `python3 engineering/worker.py --approve` for the controlled Studio Card source build. The worker uses ECJ, AAPT2, D8, zipalign, apksigner and dexdump. It emits a unique result.json and publishes the pair of APKs and inspection files in verified/ only after both validate. SIGINT/SIGTERM cancels work and temporary outputs are discarded. It runs with the local user's rights on trusted sample sources, without a network service or sandbox for arbitrary code. Additional third-party adapters remain pending.

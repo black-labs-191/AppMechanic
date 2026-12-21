@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from .archive import ApkError, sha256, validate
 from .manifest_edit import edit_manifest, validate_change
 from .tools import APKTOOL, TOOLS, execute, verify, align_check
+from .recovery import compare_structure
 
 NAME = re.compile(r"[a-z][a-z0-9_]*\Z")
 COLOR = re.compile(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?\Z")
@@ -105,6 +106,7 @@ def rebuild(apk, request, output, keystore, store_password, key_alias, key_passw
         signature = verify(signed)
         align_check(signed)
         validate(signed)
+        invariants = compare_structure(apk, signed, request["changes"])
         if sha256(apk) != expected["sourceSha256"]:
             raise ApkError("Source APK changed during rebuild")
         output.parent.mkdir(parents=True, exist_ok=True)
@@ -114,4 +116,4 @@ def rebuild(apk, request, output, keystore, store_password, key_alias, key_passw
                 dest.write(block)
     return {"output": str(output), "sha256": sha256(output),
             "sourceSha256": expected["sourceSha256"], "edited": edited,
-            "signature": signature[-3000:]}
+            "signature": signature[-3000:], "invariants": invariants}

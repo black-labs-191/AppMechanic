@@ -41,6 +41,18 @@ public final class ProjectArchiveTest {
         check(report.getBoolean("valid"), "project integrity report");
         check(report.getJSONObject("files").getJSONObject("base.apk").getLong("bytes") == base.length, "package length checked");
         check(report.getJSONObject("files").getJSONObject("base.apk").getString("sha256").length() == 64, "SHA-256 calculated");
+        File invalidDrafts = new File(dir, "drafts.json");
+        byte[] originalDrafts = Files.readAllBytes(invalidDrafts.toPath());
+        Files.delete(invalidDrafts.toPath());
+        Files.createSymbolicLink(invalidDrafts.toPath(), new File(dir, "base.apk").toPath());
+        expect("symlinked drafts rejected by inspection", new Action() { public void run() throws Exception {
+            ProjectArchive.inspect(root, KEY);
+        }});
+        expect("symlinked drafts rejected by duplication", new Action() { public void run() throws Exception {
+            ProjectArchive.duplicate(root, KEY);
+        }});
+        Files.delete(invalidDrafts.toPath());
+        write(invalidDrafts, originalDrafts);
         ByteArrayOutputStream backup = new ByteArrayOutputStream();
         ProjectArchive.export(root, KEY, backup);
         final byte[] bytes = backup.toByteArray();

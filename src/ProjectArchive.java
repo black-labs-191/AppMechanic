@@ -61,8 +61,8 @@ final class ProjectArchive {
         JSONObject original = parse(required(source, "project.json"), MAX_PROJECT_JSON);
         if (!key.equals(original.optString("key"))) throw new IOException("Project identity mismatch.");
         validateLabel(original);
-        File base = required(source, "base.apk");
-        if (base.length() == 0 || base.length() > Archive.MAX) throw new IOException("Invalid package size.");
+        // Reject symlinks and oversized optional files before copying any data.
+        inspect(root, key);
         String newKey = UUID.randomUUID().toString();
         File stage = new File(root, "." + newKey);
         File destination = new File(root, newKey);

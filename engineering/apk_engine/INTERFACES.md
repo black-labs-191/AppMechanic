@@ -1,16 +1,20 @@
-# Android engine integration contracts
+# AppMechanic Android engine integration contracts
 
-## Project management
+## Studio APK project format
 
-`studio.create_project(apk, directory)` creates a content-addressed original under `originals/` and `apk-project.json`. `studio.catalog(directory)` returns Studio-style `project` and `revision` plus APK-specific `projectType`, `manifest`, `resourceTable`, `dex`, `plan`, `approval`, and `exports`. This is a **separate APK project type** from `engineering.project.Project`, which accepts Android source trees only.
+The APK adapter is in `engineering.apk_engine.studio`; it does not replace the source-tree `engineering.project.Project` interface. `create_project(apk, directory)` stores a content-addressed original under `originals/<sha256>.apk` and writes `apk-project.json`. `catalog(directory)` returns Studio-compatible `project` and `revision` with APK-specific manifest, resource-table and DEX analysis.
 
-`studio.select_changes(directory, changes)` creates a SHA-bound plan and invalidates prior approval. `studio.approve_plan(directory, fingerprint)` requires a SHA-256 fingerprint of canonical JSON (sorted keys, compact separators) of the exact plan shown to the operator. `studio.export_project(...)` requires this approval and invokes the existing rebuild/sign/export pipeline. It accepts an optional cancellation token and progress callback.
+`select_changes(directory, changes)` stores the proposed SHA-bound plan and clears prior approval. The caller must display the exact plan and fingerprint before invoking `approve_plan(directory, fingerprint)`. Fingerprint = SHA-256 of canonical JSON of the plan (sorted keys, compact separators). `export_project` rejects missing/stale approvals, requires signing credentials and delegates to the existing verified rebuild workflow.
 
-## Interfaces needed by other teams
+## Process bridge
 
-- **Windows:** project-type dispatcher between Android source and APK project, UI for plan preview and explicit fingerprint approval, keystore credential prompt, output picker, progress/cancel wiring.
-- **AI:** suggestions must output only the constrained `[{type,name,before,after}]` proposal schema; no direct signing or automatic approval. AI changes must go through `select_changes` and human approval.
-- **Visual editor:** map supported resource properties to stable `type/name` edits and show unsupported resources as read-only.
-- **Android app:** Python engine currently runs as a desktop/worker module; mobile runtime needs a native IPC/service boundary rather than direct import.
+Run `python -m engineering.apk_engine.studio_cli create app.apk project-dir` and `python -m engineering.apk_engine.studio_cli catalog project-dir`. For proposals use `select project-dir --changes changes.json`, then `approve project-dir --fingerprint <fingerprint>`, then `export project-dir --output modified.apk --keystore release.jks --alias release`. Credentials are prompted interactively; they are never part of project JSON or CLI arguments. Results and progress are newline-delimited JSON with `event` values `progress`, `result`, `error`. The Python API also supports `Cancellation` tokens.
 
-No Windows, AI, or visual-editor source files were changed.
+## Missing interfaces for other teams
+
+- Windows: project-type dispatcher, plan comparison and explicit approval UI, credential prompt, process stdout JSONL reader, cancellation signal.
+- AI: proposal-only adapter outputting the constrained change schema; never invoke approval or signing from AI.
+- Visual editor: mapping editable default resource properties to `type/name`; unsupported properties remain read-only.
+- Android mobile: service boundary for this Python/SDK-based worker. No native Android integration is implemented.
+
+No Windows, AI or visual-editor files were modified.

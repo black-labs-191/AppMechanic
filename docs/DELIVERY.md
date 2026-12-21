@@ -33,6 +33,8 @@ The revised 10-phase plan is authoritative. See FOUNDATION.md for the screen aud
 
 Run [50707625449](https://github.com/black-labs-191/AppMechanic/actions/runs/50707625449) on API 34 reported 102 visible packages, confirmed an app icon, certificate, component and DEX data, then imported the installed base, read the layout and saved and reopened the project. The native preview rendered the edited headline and updated its counter on a tap. A separate DocumentsUI picker test failed to locate the fixture. Subsequent runs select the Downloads fixture using real touch events and verify the updated APK independently of the picker assertion.
 
+Run [50709239572](https://github.com/black-labs-191/AppMechanic/actions/runs/50709239572) installed and opened both sample builds. The original screen contained “Welcome to Studio” and the signed update displayed “Built with AppMechanic”. Discovery, private base import, save and restore and the interactive Android preview passed again. The run failed its separate file picker check, which targeted the preview thumbnail instead of the filename. The test now selects filename text explicitly. Check the latest run for the current result.
+
 ## Phase 1 evidence and limits
 
 | Feature | Implementation status | Backend status | UI status | Test status | Dependencies | Known limitations |

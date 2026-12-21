@@ -35,8 +35,12 @@ public final class Smoke extends Instrumentation {
     private boolean seek(AccessibilityNodeInfo node,String target) {
         if(node==null)return false;
         String value=String.valueOf(node.getText())+" "+String.valueOf(node.getContentDescription());
-        if(found.length()<220&&!value.equals("null null"))found+=" "+value.replace("null","");
-        if(value.contains(target) && node.isVisibleToUser()){
+        if(found.length()<350&&!value.equals("null null"))found+=" "+value.replace("null","");
+        // The leading thumbnail has an accessibility description of "Preview the file …".
+        // Only tap the filename text to select a document and receive the URI grant.
+        boolean match=target.equals("StudioCard") ?
+            String.valueOf(node.getText()).startsWith("StudioCard") : value.contains(target);
+        if(match && node.isVisibleToUser()){
             android.graphics.Rect bounds=new android.graphics.Rect();
             node.getBoundsInScreen(bounds);
             if(!bounds.isEmpty()){

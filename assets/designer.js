@@ -6,7 +6,7 @@ const widgets = {text:'TextView',button:'Button',switch:'Switch',input:'EditText
 let labelMatches=null, labelQuery='';
 let canvas, selected=0, layoutQuery='', showingOriginal=false;
 let undoStack=[], redoStack=[], layoutFilter='All';
-let deviceMode='phone', previewScale=1;
+let deviceMode='phone';
 const screenHistory=new Map();
 let selectedRows=new Set(), clipboard=[], multiMode=false;
 const devicePresets={phone:340,tablet:600,wide:960};
@@ -101,14 +101,14 @@ async function design(path,custom=false){
     layouts.set(path,{path,name,model,original:copyModel(model),custom});
   }
   canvas=layouts.get(path);
-  const saved=screenHistory.get(path)||{undo:[],redo:[],selected:0};
-  undoStack=saved.undo; redoStack=saved.redo; selected=saved.selected;selectedRows=new Set(saved.selectedRows||[selected]); showingOriginal=false;
+  const saved=screenHistory.get(path)||{undo:[],redo:[],selected:0,selectedRows:[]};
+  undoStack=saved.undo; redoStack=saved.redo; selected=saved.selected;selectedRows=new Set(saved.selectedRows||[]);multiMode=false;showingOriginal=false;
   render('design','<div class="between"><div class="grow"><span class="eyebrow">Static layout</span><h2>'+esc(canvas.name)+'</h2></div>'+
     btn('v-export','XML','primary','save')+'</div>'+
     '<div class="row designTools">'+btn('v-undo','Undo','link','undo')+btn('v-redo','Redo','link','redo')+
     '<span class="grow"></span>'+btn('v-compare','Original','link')+btn('v-advanced','Advanced','link')+'</div>'+
     '<div class="designModes" role="group" aria-label="Preview device">'+
-    ['phone','tablet','wide'].map(k=>btn('v-device',k,k===deviceMode?'active':'soft')).join('')+
+    Object.keys(devicePresets).map(k=>btn('v-device',k+' · '+devicePresets[k]+'px',k===deviceMode?'active':'soft')).join('')+
     btn('v-library','All screens','link')+'</div>'+ 
     '<div class="visualWorkspace"><div><div id="stage"></div><div id="v-hierarchy"></div></div><div id="inspector"></div></div>'+
     btn('v-copy-flow','Copy controls to app builder','soft wide mt','box')+
@@ -161,14 +161,14 @@ function scene(){
       const end=Number(block.dataset.index);
       if(start===null||start===end)return;
       remember();
-      m.rows.splice(end,0,m.rows.splice(start,1)[0]);selected=end;
+      m.rows.splice(end,0,m.rows.splice(start,1)[0]);selected=end;selectedRows=new Set([end]);
       paint();
     };
   });
   const surface=$('#stage .surface');
   if(surface&&!showingOriginal){surface.ondragover=e=>{if(start!==null)e.preventDefault();};
     surface.ondrop=e=>{if(start===null||e.target.closest('.block'))return;e.preventDefault();remember();
-      m.rows.push(m.rows.splice(start,1)[0]);selected=m.rows.length-1;paint();};}
+      m.rows.push(m.rows.splice(start,1)[0]);selected=m.rows.length-1;selectedRows=new Set([selected]);paint();};}
   $('[data-op="v-undo"]').disabled=showingOriginal||!undoStack.length;
   $('[data-op="v-redo"]').disabled=showingOriginal||!redoStack.length;
   $('[data-op="v-export"]').disabled=showingOriginal;
@@ -181,6 +181,7 @@ function paint(){
   scene();
   const m=canvas.model, row=m.rows[selected];
   selectedRows=new Set([...selectedRows].filter(i=>i>=0&&i<m.rows.length));
+  if(m.rows.length&&!selectedRows.size&&selected>=0&&selected<m.rows.length)selectedRows.add(selected);
   persistHistory();
   const tree=$('#v-hierarchy');
   tree.innerHTML='<div class="card inspectorPad"><div class="between"><b>Component hierarchy</b>'+btn('v-all','Select all','link')+'</div>'+
@@ -189,7 +190,7 @@ function paint(){
     '<p class="foot">Tap to select. Use Multi-select to add or remove controls.</p></div>';
   const panel=$('#inspector');
   if(showingOriginal){
-    panel.innerHTML='<p class="pad card">Viewing the original reconstruction. Tap Edited to continue.</p>';
+    tree.innerHTML='';panel.innerHTML='<p class="pad card">Viewing the original reconstruction. Tap Edited to continue.</p>';
     return;
   }
   let quick='';
@@ -269,7 +270,7 @@ async function designerAction(op,el){
   }
   if(op==='v-open') return design(el.dataset.path);
   if(op==='v-library') return layoutLibrary();
-  if(op==='v-device'){deviceMode=el.textContent.trim();document.querySelectorAll('.designModes button').forEach(b=>b.classList.toggle('active',b===el));return scene();}
+  if(op==='v-device'){deviceMode=el.textContent.trim().split(' · ')[0];document.querySelectorAll('.designModes button').forEach(b=>b.classList.toggle('active',b===el));return scene();}
   if(op==='v-clear'){ labelQuery=''; labelMatches=null; return layoutResults(); }
   if(op==='v-find'){
     return sheet('Find by visible text','<p>Enter a phrase from the original screen. Searches readable static XML labels and hints. Dynamic text and unsaved drafts are excluded.</p>'+
@@ -299,12 +300,12 @@ async function designerAction(op,el){
     case 'v-copy-flow':return flowStudio.convert(canvas);
     case 'v-select': {const i=Number(el.dataset.index);if(!Number.isInteger(i)||i<0||i>=rows.length)return;
       if(multiMode){selectedRows.has(i)?selectedRows.delete(i):selectedRows.add(i);}else selectedRows=new Set([i]);
-      selected=i;persistHistory();paint();return;}
-    case 'v-multi':multiMode=!multiMode;notice(multiMode?'Multi-selection enabled':'Multi-selection disabled');return;
+      selected=selectedRows.has(i)?i:([...selectedRows][0]??i);persistHistory();paint();return;}
+    case 'v-multi':multiMode=!multiMode;if(!multiMode)selectedRows=new Set([selected]);paint();notice(multiMode?'Multi-selection enabled':'Multi-selection disabled');return;
     case 'v-all':selectedRows=new Set(rows.map((_,i)=>i));multiMode=true;paint();return;
     case 'v-copy':clipboard=[...selectedRows].sort((a,b)=>a-b).map(i=>copyModel(rows[i])).filter(Boolean);notice(clipboard.length+' controls copied');return;
     case 'v-paste':{if(!clipboard.length)return notice('Copy controls first');if(rows.length+clipboard.length>160)throw Error('Maximum 160 controls');remember();const at=Math.min(selected+1,rows.length);rows.splice(at,0,...copyModel(clipboard));selected=at;selectedRows=new Set(clipboard.map((_,i)=>at+i));break;}
-    case 'v-align-left':case 'v-align-center':case 'v-align-right':{if(!selectedRows.size)return;remember();const align=op.slice(8);for(const i of selectedRows)rows[i].align=align;break;}
+    case 'v-align-left':case 'v-align-center':case 'v-align-right':{if(!selectedRows.size)return;remember();const align=op.slice('v-align-'.length);for(const i of selectedRows)rows[i].align=align;persistHistory();paint();return;}
     case 'v-duplicate-screen':{if(layouts.size>=40)throw Error('Limit of 40 open designs');let n=1;let path;do{path=canvas.name+' copy '+n++;}while(layouts.has(path)||(project.layouts||[]).some(x=>x[0]===path));layouts.set(path,{path,name:path,model:copyModel(m),original:copyModel(m),custom:true});return design(path,true);}
     case 'v-navigation':return sheet('Screen navigation map','<p>Choose a control target in its property inspector. Links are editor metadata, not executable APK navigation.</p><div class="visualTree">'+rows.map((r,i)=>'<p>'+esc(r.label||widgets[r.kind])+' → '+esc(r.target||'none')+'</p>').join('')+'</div>');
     case 'v-undo': return historyStep(undoStack,redoStack);

@@ -13,3 +13,12 @@ Undo/redo history is kept separately for each open screen during the current edi
 - Project backup behavior and native APK rebuild/signing are separate systems. No APK is modified simply by editing a visual preview.
 - This branch intentionally does not alter Android core, Windows desktop or AI backend code.
 - Tests, builds and CI were not run by request. Review and device validation remain necessary.
+
+## Extended editing workflow
+
+- The hierarchy lists every component in the current flat screen model, including its optional logical group name. Groups label related controls; they are **not** nested Android ViewGroups.
+- Multi-select toggles individual controls; Select all selects the screen's components. Copy and Paste transfer sanitized component data between open screens within the current session. Alignment applies to the selection.
+- Duplicate screen creates a separate editable mockup with its own undo history; it does not duplicate a compiled Activity.
+- Navigation targets reference existing screen paths as editor metadata only. They do not change Android runtime navigation, and are not emitted into exported layout XML.
+- Responsive presets change preview width, not Android density, resource qualifiers or runtime measurements.
+- The undo stack is capped at 25 snapshots per screen, held in memory. Clipboard and history are reset with the designer session.

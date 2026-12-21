@@ -8,6 +8,8 @@ import signal
 from .studio import create_project, catalog, select_changes, approve_plan, export_project
 from .recovery import failure
 from .operations import StageError, Cancelled, Cancellation
+from .errors import error_response
+from .identity import proposal_id
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="AppMechanic Studio APK bridge")
@@ -37,7 +39,7 @@ def main(argv=None):
         elif args.action == "select":
             changes = json.loads(open(args.changes, encoding="utf-8").read())
             result = select_changes(args.folder, changes)
-            result = {"plan": result, "fingerprint": hashlib.sha256(
+            result = {"plan": result, "proposalId": proposal_id(result), "fingerprint": hashlib.sha256(
                 json.dumps(result, sort_keys=True, separators=(",", ":")).encode()).hexdigest()}
         elif args.action == "approve":
             result = approve_plan(args.folder, args.fingerprint)
@@ -56,8 +58,8 @@ def main(argv=None):
         print(json.dumps({"event": "result", "data": result}), flush=True)
         return 0
     except Exception as error:
-        report = failure(error.stage if isinstance(error, StageError) else args.action, error)
-        print(json.dumps({"event": "error", **report}), file=sys.stderr, flush=True)
+        report = error_response(args.action, error)
+        print(json.dumps({"event": "error", **report}), flush=True)
         return 1
 
 if __name__ == "__main__":

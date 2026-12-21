@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "transport": "trusted-local-IPC",
   "actions": {
     "catalog": {
@@ -96,6 +96,12 @@
         "action",
         "run_id"
       ]
+    },
+    "recovery_status": {
+      "request": [
+        "action"
+      ],
+      "result": "read-only recovery inventory"
     }
   },
   "response": {
@@ -117,6 +123,7 @@
     "Only trusted local callers; bridge does not authenticate requests.",
     "Review diff and use returned fingerprint for explicit proposal_apply.",
     "No automatic build, signing, source overwrite or rollback.",
-    "Provider file disclosure must be user-authorized; secret detection is heuristic."
+    "Provider file disclosure must be user-authorized; secret detection is heuristic.",
+    "Proposal application fingerprint is verified under the proposal transaction lock."
   ]
 }

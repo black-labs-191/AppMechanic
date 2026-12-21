@@ -3,7 +3,7 @@
 Only existing resource IDs are editable. The language model never receives write
 authority: output is compiled into the existing validated resources.build plan.
 """
-import re
+import json
 from dataclasses import asdict
 
 from engineering.ai_provider import request_ai
@@ -37,7 +37,8 @@ def targets(root):
                  for f, k, n in project.values if k in ("string", "color")]
     if len(resources) > MAX_RESOURCES:
         raise ValueError("Visual catalog exceeds bounded resource selection")
-    if redact(__import__("json").dumps({"targets": found, "resources": resources})) != __import__("json").dumps({"targets": found, "resources": resources}):
+    serialized = json.dumps({"targets": found, "resources": resources})
+    if redact(serialized) != serialized:
         raise ValueError("Visual catalog contains sensitive metadata")
     return {"project": project.package, "revision": project.revision,
             "targets": found, "resources": resources}

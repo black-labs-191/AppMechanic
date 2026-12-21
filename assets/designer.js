@@ -134,9 +134,12 @@ function historyStep(from,to){
   selected=entry.selected;selectedRows=new Set(entry.selectedRows||[selected]);
   normalizeSelection();persistHistory();paint();
 }
+function knownScreens(){return [...new Set([...(project.layouts||[]).map(x=>x[0]),...[...layouts.values()].filter(x=>x.custom).map(x=>x.path)])];}
+function navigationRows(){return [...layouts.values()].flatMap(d=>d.model.rows.map((r,i)=>({source:d.name,sourcePath:d.path,index:i,label:r.label||widgets[r.kind],target:r.target})).filter(x=>x.target));}
+function navigationSummary(){const paths=new Set(knownScreens()),links=navigationRows();return '<p>'+links.length+' mapped control links across '+layouts.size+' loaded screens. Links are editor metadata, not executable navigation.</p>'+ (links.length?'<div class="visualTree">'+links.map(x=>'<div class="navEdge"><b>'+esc(x.source)+'</b> / '+esc(x.label)+'<span>→ '+esc(x.target)+'</span>'+(paths.has(x.target)?'':'<em>Missing target</em>')+'</div>').join('')+'</div>':'<p>No navigation links have been configured.</p>');}
 function screenOptions(current){
   const all=[...(project.layouts||[]),...[...layouts.values()].filter(x=>x.custom).map(x=>[x.path,x.name])];
-  return all.filter(([path])=>path!==canvas.path).map(([path,name])=>'<option value="'+esc(path)+'"'+(current===path?' selected':'')+'>'+esc(name)+'</option>').join('');
+  return all.filter(([path])=>path!==canvas.path).map(([path,name])=>'<option value="'+esc(path)+'"'+(current===path?' selected':'')+'>'+esc(name)+'</option>').join('')+(current&&!all.some(([path])=>path===current)?'<option value="'+esc(current)+'" selected>Missing: '+esc(current)+'</option>':'');
 }
 function colorFor(row,model){
   return row.color || (row.kind==='button'?'#ffffff':'#222541');
@@ -202,7 +205,7 @@ function paint(){
       '<label>Padding <input id="vPadding" type="number" min="0" max="48"></label>'+ 
       '<label>Spacing <input id="vMargin" type="number" min="0" max="32"></label>'+ 
       '<label><input id="vEnabled" type="checkbox"> Enabled</label></div>'+
-      '<div class="between rowActions">'+btn('v-multi','Multi-select','soft')+btn('v-copy','Copy','soft')+btn('v-paste','Paste','soft')+'</div>'+ 
+      '<div class="between rowActions">'+btn('v-multi',multiMode?'Finish selecting':'Multi-select',multiMode?'active':'soft')+btn('v-copy','Copy','soft')+btn('v-paste','Paste','soft')+'</div>'+ 
       '<div class="between rowActions">'+btn('v-align-left','Left','soft')+btn('v-align-center','Center','soft')+btn('v-align-right','Right','soft')+'</div>'+ 
       '<div class="between rowActions">'+btn('v-up','↑','soft')+btn('v-down','↓','soft')+btn('v-clone','Duplicate','soft grow')+btn('v-remove','Remove','danger')+'</div>';
   }
@@ -230,6 +233,9 @@ function paint(){
       if(e.target.dataset.clean!=='0') remember();
       e.target.dataset.clean='0'; row.label=e.target.value; scene();
     };
+    $('[data-op="v-paste"]').disabled=!clipboard.length||m.rows.length+clipboard.length>160;
+    $('[data-op="v-copy"]').disabled=!selectedRows.size;
+    $('[data-op="v-remove"]').disabled=!selectedRows.size;
     $('[data-op="v-up"]').disabled=selected===0;
     $('[data-op="v-down"]').disabled=selected===m.rows.length-1;
   }
@@ -308,7 +314,7 @@ async function designerAction(op,el){
     case 'v-paste':{if(!clipboard.length)return notice('Copy controls first');if(rows.length+clipboard.length>160)throw Error('Maximum 160 controls');const at=rows.length?selected+1:0;return editRows(items=>{items.splice(at,0,...copyModel(clipboard));selectRows(clipboard.map((_,i)=>at+i));});}
     case 'v-align-left':case 'v-align-center':case 'v-align-right':{if(!selectedRows.size)return;const indices=[...selectedRows],align=op.slice('v-align-'.length);return editRows(items=>{for(const i of indices)items[i].align=align;selectedRows=new Set(indices);});}
     case 'v-duplicate-screen':{if(layouts.size>=40)throw Error('Limit of 40 open designs');let n=1;let path;do{path=canvas.name+' copy '+n++;}while(layouts.has(path)||(project.layouts||[]).some(x=>x[0]===path));layouts.set(path,{path,name:path,model:copyModel(m),original:copyModel(m),custom:true});return design(path,true);}
-    case 'v-navigation':return sheet('Screen navigation map','<p>Choose a control target in its property inspector. Links are editor metadata, not executable APK navigation.</p><div class="visualTree">'+rows.map((r,i)=>'<p>'+esc(r.label||widgets[r.kind])+' → '+esc(r.target||'none')+'</p>').join('')+'</div>');
+    case 'v-navigation':return sheet('Screen navigation map',navigationSummary());
     case 'v-undo': return historyStep(undoStack,redoStack);
     case 'v-redo': return historyStep(redoStack,undoStack);
     case 'v-color': remember(); m.accent=el.dataset.color; break;

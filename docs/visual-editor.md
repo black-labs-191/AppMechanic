@@ -26,3 +26,7 @@ Undo/redo history is kept separately for each open screen during the current edi
 ## Editing safeguards
 
 Multi-selection operations preserve selected indices where appropriate. Bulk removal deletes selected rows in descending order. Undo and redo retain up to 25 snapshots each per open screen. Advanced JSON now rejects invalid group and target metadata instead of silently dropping it.
+
+## Navigation overview
+
+The Navigation panel lists mapped links from all currently loaded editor screens, including missing targets. The inspector preserves an unavailable target as a visible missing option so it can be corrected rather than silently erased. Navigation remains editor-only metadata and is excluded from generated Android XML.

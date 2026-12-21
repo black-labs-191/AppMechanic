@@ -251,3 +251,6 @@ section>.between .link{gap:6px;font-size:12px}
 @media(max-width:420px){.designProperties{grid-template-columns:1fr 1fr}}
 
 .visualWorkspace{display:grid;gap:14px;align-items:start}.visualTree{max-height:300px;overflow:auto;display:grid;gap:4px;margin-top:10px}.visualTree button{width:100%;text-align:left;min-height:36px;padding:8px;border-radius:8px;color:var(--ink);background:var(--muted);overflow-wrap:anywhere}.visualTree button.picked{outline:2px solid var(--accentText);background:var(--chip)}.visualTree small{color:var(--sub)}@media(min-width:900px){.visualWorkspace{grid-template-columns:minmax(0,1.2fr) minmax(270px,1fr)}}
+
+/* Screen navigation overview and multi-selection action states */
+.navEdge{border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;overflow-wrap:anywhere}.navEdge span{color:var(--accentText)}.navEdge em{font-style:normal;color:var(--danger);font-size:12px;font-weight:700}.rowActions .active{background:var(--chip);color:var(--accentText);outline:1px solid var(--accentText)}.rowActions button:disabled{opacity:.45;cursor:not-allowed}

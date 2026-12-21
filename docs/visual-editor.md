@@ -22,3 +22,7 @@ Undo/redo history is kept separately for each open screen during the current edi
 - Navigation targets reference existing screen paths as editor metadata only. They do not change Android runtime navigation, and are not emitted into exported layout XML.
 - Responsive presets change preview width, not Android density, resource qualifiers or runtime measurements.
 - The undo stack is capped at 25 snapshots per screen, held in memory. Clipboard and history are reset with the designer session.
+
+## Editing safeguards
+
+Multi-selection operations preserve selected indices where appropriate. Bulk removal deletes selected rows in descending order. Undo and redo retain up to 25 snapshots each per open screen. Advanced JSON now rejects invalid group and target metadata instead of silently dropping it.

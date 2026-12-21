@@ -8,6 +8,10 @@ let canvas, selected=0, layoutQuery='', showingOriginal=false;
 let undoStack=[], redoStack=[], layoutFilter='All';
 let deviceMode='phone';
 const screenHistory=new Map();
+function normalizeSelection(){const n=canvas.model.rows.length;selectedRows=new Set([...selectedRows].filter(i=>Number.isInteger(i)&&i>=0&&i<n));selected=n?Math.min(Math.max(selected,0),n-1):0;if(n&&!selectedRows.size&&!multiMode)selectedRows.add(selected);if(selectedRows.size&&!selectedRows.has(selected))selected=[...selectedRows][0];}
+function selectRows(indices){selectedRows=new Set(indices);selected=indices[0]??0;normalizeSelection();}
+function editRows(fn){remember();fn(canvas.model.rows);normalizeSelection();paint();reveal();}
+
 let selectedRows=new Set(), clipboard=[], multiMode=false;
 const devicePresets={phone:340,tablet:600,wide:960};
 const dialogName=name=>/popup|dialog|bottom_sheet|alert|popover/i.test(name);
@@ -75,8 +79,8 @@ function normalized(model){
       padding:r.padding===undefined?12:(Number.isInteger(r.padding)&&r.padding>=0&&r.padding<=48?r.padding:(()=>{throw Error('Padding must be 0–48.');})()),
       margin:r.margin===undefined?4:(Number.isInteger(r.margin)&&r.margin>=0&&r.margin<=32?r.margin:(()=>{throw Error('Spacing must be 0–32.');})()),
       enabled:r.enabled!==false,
-      group:typeof r.group==='string'&&/^[a-zA-Z0-9_-]{1,32}$/.test(r.group)?r.group:'',
-      target:typeof r.target==='string'&&r.target.length<=240?r.target:''};
+      group:r.group===undefined?'':(typeof r.group==='string'&&(!r.group||/^[a-zA-Z0-9_-]{1,32}$/.test(r.group))?r.group:(()=>{throw Error('Invalid group.');})()),
+      target:r.target===undefined?'':(typeof r.target==='string'&&r.target.length<=240?r.target:(()=>{throw Error('Invalid target.');})())};
   });
   return {popup:model.popup,hidden:model.hidden,accent:model.accent,rows};
 }
@@ -124,11 +128,11 @@ function remember(){
 }
 function historyStep(from,to){
   if(!from.length) return;
-  to.push({model:copyModel(canvas.model),selected,selectedRows:[...selectedRows]});
+  to.push({model:copyModel(canvas.model),selected,selectedRows:[...selectedRows]});if(to.length>25)to.shift();
   const entry=from.pop();
   canvas.model=entry.model;
   selected=entry.selected;selectedRows=new Set(entry.selectedRows||[selected]);
-  persistHistory();paint();
+  normalizeSelection();persistHistory();paint();
 }
 function screenOptions(current){
   const all=[...(project.layouts||[]),...[...layouts.values()].filter(x=>x.custom).map(x=>[x.path,x.name])];
@@ -177,11 +181,8 @@ function scene(){
   $('[data-op="v-compare"]').textContent=showingOriginal?'Edited':'Original';
 }
 function paint(){
-  dismiss();
-  scene();
+  dismiss();normalizeSelection();scene();
   const m=canvas.model, row=m.rows[selected];
-  selectedRows=new Set([...selectedRows].filter(i=>i>=0&&i<m.rows.length));
-  if(m.rows.length&&!selectedRows.size&&selected>=0&&selected<m.rows.length)selectedRows.add(selected);
   persistHistory();
   const tree=$('#v-hierarchy');
   tree.innerHTML='<div class="card inspectorPad"><div class="between"><b>Component hierarchy</b>'+btn('v-all','Select all','link')+'</div>'+
@@ -304,8 +305,8 @@ async function designerAction(op,el){
     case 'v-multi':multiMode=!multiMode;if(!multiMode)selectedRows=new Set([selected]);paint();notice(multiMode?'Multi-selection enabled':'Multi-selection disabled');return;
     case 'v-all':selectedRows=new Set(rows.map((_,i)=>i));multiMode=true;paint();return;
     case 'v-copy':clipboard=[...selectedRows].sort((a,b)=>a-b).map(i=>copyModel(rows[i])).filter(Boolean);notice(clipboard.length+' controls copied');return;
-    case 'v-paste':{if(!clipboard.length)return notice('Copy controls first');if(rows.length+clipboard.length>160)throw Error('Maximum 160 controls');remember();const at=Math.min(selected+1,rows.length);rows.splice(at,0,...copyModel(clipboard));selected=at;selectedRows=new Set(clipboard.map((_,i)=>at+i));break;}
-    case 'v-align-left':case 'v-align-center':case 'v-align-right':{if(!selectedRows.size)return;remember();const align=op.slice('v-align-'.length);for(const i of selectedRows)rows[i].align=align;persistHistory();paint();return;}
+    case 'v-paste':{if(!clipboard.length)return notice('Copy controls first');if(rows.length+clipboard.length>160)throw Error('Maximum 160 controls');const at=rows.length?selected+1:0;return editRows(items=>{items.splice(at,0,...copyModel(clipboard));selectRows(clipboard.map((_,i)=>at+i));});}
+    case 'v-align-left':case 'v-align-center':case 'v-align-right':{if(!selectedRows.size)return;const indices=[...selectedRows],align=op.slice('v-align-'.length);return editRows(items=>{for(const i of indices)items[i].align=align;selectedRows=new Set(indices);});}
     case 'v-duplicate-screen':{if(layouts.size>=40)throw Error('Limit of 40 open designs');let n=1;let path;do{path=canvas.name+' copy '+n++;}while(layouts.has(path)||(project.layouts||[]).some(x=>x[0]===path));layouts.set(path,{path,name:path,model:copyModel(m),original:copyModel(m),custom:true});return design(path,true);}
     case 'v-navigation':return sheet('Screen navigation map','<p>Choose a control target in its property inspector. Links are editor metadata, not executable APK navigation.</p><div class="visualTree">'+rows.map((r,i)=>'<p>'+esc(r.label||widgets[r.kind])+' → '+esc(r.target||'none')+'</p>').join('')+'</div>');
     case 'v-undo': return historyStep(undoStack,redoStack);
@@ -313,7 +314,7 @@ async function designerAction(op,el){
     case 'v-color': remember(); m.accent=el.dataset.color; break;
     case 'v-hide': remember(); m.hidden=!m.hidden; break;
     case 'v-popup': remember(); m.popup=!m.popup; break;
-    case 'v-reset': remember(); canvas.model=copyModel(canvas.original); selected=0; break;
+    case 'v-reset': remember(); canvas.model=copyModel(canvas.original);selectRows(canvas.model.rows.length?[0]:[]);break;
     case 'v-up': case 'v-down': {
       const to=selected+(op==='v-up'?-1:1);
       if(to<0||to>=rows.length) return;
@@ -321,14 +322,14 @@ async function designerAction(op,el){
       rows.splice(to,0,rows.splice(selected,1)[0]); selected=to;
       break;
     }
-    case 'v-remove': remember(); rows.splice(selected,1); selected=Math.max(0,selected-1); break;
+    case 'v-remove': {const indices=[...selectedRows].sort((a,b)=>b-a);return editRows(items=>{for(const i of indices)items.splice(i,1);selectRows(items.length?[Math.min(indices[indices.length-1],items.length-1)]:[]);});}
     case 'v-add': return sheet('Add control',['text','button','switch','input','image'].map(k=>
       '<button class="secondary wide" data-op="v-insert" data-kind="'+k+'">'+(k==='image'?'Image placeholder':widgets[k])+'</button>').join(''));
     case 'v-insert': case 'v-clone':
       if(rows.length>=160) throw Error('The preview supports 160 controls.');
       remember();
       selected=rows.length?selected+1:0;
-      rows.splice(selected,0,op==='v-clone'?{...row}:newRow(el.dataset.kind,'New '+el.dataset.kind,selected));
+      rows.splice(selected,0,op==='v-clone'?copyModel(row):newRow(el.dataset.kind,'New '+el.dataset.kind,selected));selectRows([selected]);
       break;
     case 'v-advanced': {
       const choices=(title,id,values,active)=>'<label>'+title+'<select id="'+id+'">'+values.map(k=>'<option '+(active===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label>';
@@ -367,7 +368,7 @@ async function designerAction(op,el){
       return;
     case 'v-apply': {
       const next=normalized(JSON.parse($('#model').value));
-      remember(); canvas.model=next; selected=Math.min(selected,Math.max(0,next.rows.length-1)); break;
+      remember(); canvas.model=next;selectRows(next.rows.length?[Math.min(selected,next.rows.length-1)]:[]);break;
     }
     case 'v-xml':
       sheet('Generated XML','<pre id="generated"></pre>'+btn('v-export','Export XML'));
@@ -393,6 +394,6 @@ async function designerAction(op,el){
     case 'v-use': remember(); row.label=$('#after').textContent; break;
     default: return;
   }
-  selectedRows=new Set([selected]);paint();
+  normalizeSelection();paint();
   reveal();
 }

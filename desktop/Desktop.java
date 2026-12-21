@@ -514,6 +514,19 @@ public final class Desktop {
         checkpointEditor();editor.setText(Blueprint.read(data).toString(2));dirty=true;
         status.setText("Revision loaded; save to keep the restoration.");
     }
+    private void compareRevision() throws Exception {
+        if(workspaceName==null)throw new IOException("Open a saved workspace project first");
+        java.util.List<String> history=workspace.revisions(workspaceName);
+        if(history.isEmpty())throw new IOException("No saved revisions to compare");
+        Object selected=JOptionPane.showInputDialog(window,"Compare current editor with saved revision",
+            "Revision comparison",JOptionPane.PLAIN_MESSAGE,null,history.toArray(),history.get(0));
+        if(selected==null)return;
+        String comparison=StudioDiff.compare(workspace.revision(workspaceName,selected.toString()),editor.getText());
+        JTextArea output=new JTextArea(comparison,28,90);
+        output.setEditable(false);output.setFont(new Font(Font.MONOSPACED,Font.PLAIN,12));
+        output.setCaretPosition(0);
+        JOptionPane.showMessageDialog(window,new JScrollPane(output),"Revision comparison",JOptionPane.PLAIN_MESSAGE);
+    }
     private void workspaceImport() throws Exception {
         if(!discard())return;
         Path source=pick("Import portable project ZIP",false);
@@ -605,6 +618,7 @@ public final class Desktop {
         action("Workspace open",this::workspaceOpen);
         action("Workspace save",this::workspaceSave);
         action("History",this::workspaceHistory);
+        action("Compare revision",this::compareRevision);
         action("Import ZIP",this::workspaceImport);
         action("Export ZIP",this::workspaceExport);
         action("Undo project edit",this::undoProject);

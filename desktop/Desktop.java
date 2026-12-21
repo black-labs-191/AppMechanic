@@ -589,6 +589,7 @@ public final class Desktop {
             catch(Exception invalid){/* Keep the last valid visual document while JSON is being typed. */}
         });
     }
+    private final java.util.prefs.Preferences preferences=java.util.prefs.Preferences.userNodeForPackage(Desktop.class).node("workspace");
     private final JFrame window=new JFrame("AppMechanic   /   Visual projects");
     private final JTextArea editor=new JTextArea();
     private final JTextArea status=new JTextArea("Open a visual project JSON exported from AppMechanic.",3,70);
@@ -596,10 +597,16 @@ public final class Desktop {
     private final JPanel actions=new JPanel(new FlowLayout(FlowLayout.LEADING,8,10));
     private boolean dirty;
     private Path pick(String title,boolean save){
+        String last=preferences.get("lastDirectory",System.getProperty("user.home"));
+        if(Files.isDirectory(Path.of(last)))files.setCurrentDirectory(new File(last));
         files.setDialogTitle(title);
         files.setSelectedFile(new File(""));
         int result=save?files.showSaveDialog(window):files.showOpenDialog(window);
-        return result==JFileChooser.APPROVE_OPTION?files.getSelectedFile().toPath():null;
+        if(result!=JFileChooser.APPROVE_OPTION)return null;
+        Path chosen=files.getSelectedFile().toPath();
+        Path parent=chosen.toAbsolutePath().getParent();
+        if(parent!=null)preferences.put("lastDirectory",parent.toString());
+        return chosen;
     }
     private boolean discard(){
         return !dirty||JOptionPane.showConfirmDialog(window,"Discard unsaved edits?","Project",
@@ -609,7 +616,7 @@ public final class Desktop {
     private void action(String title,Action work){
         JButton button=new JButton(title);
         button.addActionListener(e->{
-            try{work.run();}catch(Exception error){status.setText("Error · "+error.getMessage());}
+            try{work.run();}catch(Exception error){showFailure(title,error);}
         });
         actions.add(button);
     }
@@ -633,6 +640,20 @@ public final class Desktop {
                 for(Component c:actions.getComponents())c.setEnabled(true);
             }
         }.execute();
+    }
+    private void bindShortcut(int key,int modifiers,String id,Action work){
+        JRootPane root=window.getRootPane();
+        root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(key,modifiers),id);
+        root.getActionMap().put(id,new AbstractAction(){
+            public void actionPerformed(java.awt.event.ActionEvent event){
+                try{work.run();}
+                catch(Exception error){showFailure(id,error);}
+            }
+        });
+    }
+    private void showFailure(String operation,Exception error){
+        status.setText(operation+" failed · "+error.getMessage());
+        JOptionPane.showMessageDialog(window,error.getMessage(),operation+" failed",JOptionPane.ERROR_MESSAGE);
     }
     private void open(){
         editor.setFont(new Font(Font.MONOSPACED,Font.PLAIN,15));
@@ -689,9 +710,22 @@ public final class Desktop {
         refreshDesigner();
         window.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         window.addWindowListener(new java.awt.event.WindowAdapter(){
-            public void windowClosing(java.awt.event.WindowEvent e){if(discard())window.dispose();}
+            public void windowClosing(java.awt.event.WindowEvent e){if(discard()){
+                preferences.putInt("windowWidth",window.getWidth());
+                preferences.putInt("windowHeight",window.getHeight());
+                window.dispose();
+            }}
         });
-        window.setSize(1320,820);window.setLocationRelativeTo(null);window.setVisible(true);
+        int menu=java.awt.event.InputEvent.CTRL_DOWN_MASK;
+        bindShortcut(java.awt.event.KeyEvent.VK_N,menu,"New project",this::newProject);
+        bindShortcut(java.awt.event.KeyEvent.VK_O,menu,"Open workspace",this::workspaceOpen);
+        bindShortcut(java.awt.event.KeyEvent.VK_S,menu,"Save workspace",this::workspaceSave);
+        bindShortcut(java.awt.event.KeyEvent.VK_Z,menu,"Undo project",this::undoProject);
+        bindShortcut(java.awt.event.KeyEvent.VK_F,menu,"Project explorer",this::browseWorkspace);
+        bindShortcut(java.awt.event.KeyEvent.VK_P,menu|java.awt.event.InputEvent.SHIFT_DOWN_MASK,"Preview",this::previewProject);
+        int width=Math.max(880,preferences.getInt("windowWidth",1320));
+        int height=Math.max(620,preferences.getInt("windowHeight",820));
+        window.setSize(width,height);window.setLocationRelativeTo(null);window.setVisible(true);
     }
     public static void main(String[] args) throws Exception {
         if(args.length==0){SwingUtilities.invokeLater(()->new Desktop().open());return;}

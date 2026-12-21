@@ -1,0 +1,24 @@
+{
+  "action": "workflow_create",
+  "source": "engineering/sample",
+  "steps": [
+    {
+      "id": "review_labels",
+      "files": [
+        "res/values/card.xml"
+      ],
+      "instruction": "Review string labels and suggest safe changes.",
+      "depends_on": []
+    },
+    {
+      "id": "review_palette",
+      "files": [
+        "res/values/card.xml"
+      ],
+      "instruction": "Review accessible colors in the approved copy.",
+      "depends_on": [
+        "review_labels"
+      ]
+    }
+  ]
+}

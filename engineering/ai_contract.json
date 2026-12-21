@@ -1,50 +1,104 @@
 {
-  "version": 1,
-  "description": "Transport-neutral Android/Windows AI bridge request and response contract",
-  "requests": {
+  "version": 2,
+  "transport": "trusted-local-IPC",
+  "actions": {
     "catalog": {
-      "action": "catalog",
-      "source": "/path/to/project"
+      "request": [
+        "action",
+        "source"
+      ]
     },
     "visual_suggest": {
-      "action": "visual_suggest",
-      "source": "/path/to/project",
-      "instruction": "Change greeting to Welcome"
+      "request": [
+        "action",
+        "source",
+        "instruction"
+      ],
+      "result": "validated resources.build plan"
     },
-    "workflow_create": {
-      "action": "workflow_create",
-      "source": "/path/to/project",
-      "steps": []
+    "visual_propose": {
+      "request": [
+        "action",
+        "source",
+        "instruction"
+      ],
+      "result": "pending durable proposal"
     },
-    "workflow_resume": {
-      "action": "workflow_resume",
-      "run_id": "32 lowercase hex characters"
+    "source_propose": {
+      "request": [
+        "action",
+        "source",
+        "files",
+        "instruction"
+      ],
+      "result": "pending durable proposal"
     },
-    "workflow_status": {
-      "action": "workflow_status",
-      "run_id": "32 lowercase hex characters"
-    },
-    "workflow_cancel": {
-      "action": "workflow_cancel",
-      "run_id": "32 lowercase hex characters"
+    "proposal_from_plan": {
+      "request": [
+        "action",
+        "source",
+        "plan"
+      ],
+      "result": "pending durable proposal"
     },
     "proposal_review": {
-      "action": "proposal_review",
-      "proposal_id": "32 lowercase hex characters"
+      "request": [
+        "action",
+        "proposal_id"
+      ],
+      "result": "proposal, diffs, review_fingerprint"
     },
     "proposal_apply": {
-      "action": "proposal_apply",
-      "proposal_id": "32 lowercase hex characters",
-      "destination": "/new/copy",
-      "approved": true
+      "request": [
+        "action",
+        "proposal_id",
+        "destination",
+        "approved",
+        "review_fingerprint"
+      ],
+      "result": "separate derived project copy"
     },
     "proposal_rollback": {
-      "action": "proposal_rollback",
-      "proposal_id": "32 lowercase hex characters",
-      "approved": true
+      "request": [
+        "action",
+        "proposal_id",
+        "approved"
+      ],
+      "result": "remove unchanged derived copy"
+    },
+    "proposal_cancel": {
+      "request": [
+        "action",
+        "proposal_id"
+      ]
+    },
+    "workflow_create": {
+      "request": [
+        "action",
+        "source",
+        "steps"
+      ]
+    },
+    "workflow_resume": {
+      "request": [
+        "action",
+        "run_id"
+      ]
+    },
+    "workflow_status": {
+      "request": [
+        "action",
+        "run_id"
+      ]
+    },
+    "workflow_cancel": {
+      "request": [
+        "action",
+        "run_id"
+      ]
     }
   },
-  "responses": {
+  "response": {
     "success": {
       "ok": true,
       "data": {}
@@ -58,10 +112,11 @@
       }
     }
   },
-  "notes": [
-    "The bridge is transport-neutral; no UI code is changed.",
-    "Apply and rollback require explicit approval on every call.",
-    "Visual suggestions return plans, not applied files.",
-    "Never pass credentials in request JSON."
+  "security": [
+    "Never transmit API keys via bridge JSON.",
+    "Only trusted local callers; bridge does not authenticate requests.",
+    "Review diff and use returned fingerprint for explicit proposal_apply.",
+    "No automatic build, signing, source overwrite or rollback.",
+    "Provider file disclosure must be user-authorized; secret detection is heuristic."
   ]
 }

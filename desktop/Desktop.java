@@ -123,6 +123,43 @@ public final class Desktop {
         return report.append("\nMatching files: ").append(matched).toString();
     }
 
+    /** Extract one explicitly selected archive entry; never overwrite an existing file. */
+    static long extractApkEntry(Path source,String entryName,Path destination) throws Exception {
+        if(entryName==null||entryName.isEmpty()||entryName.startsWith("/")||
+            entryName.contains("\\")||entryName.contains("../")||entryName.equals(".."))
+            throw new IOException("Unsafe APK entry name.");
+        inspectApk(source);
+        if(Files.exists(destination,LinkOption.NOFOLLOW_LINKS))
+            throw new IOException("Destination already exists. Choose a new file.");
+        Path parent=destination.toAbsolutePath().getParent();
+        if(parent==null||!Files.isDirectory(parent,LinkOption.NOFOLLOW_LINKS))
+            throw new IOException("Choose an existing output folder.");
+        try(java.util.zip.ZipFile zip=new java.util.zip.ZipFile(source.toFile())){
+            java.util.zip.ZipEntry entry=zip.getEntry(entryName);
+            if(entry==null||entry.isDirectory())throw new IOException("APK file not found.");
+            long limit=128L*1024*1024;
+            if(entry.getSize()<0||entry.getSize()>limit)throw new IOException("Entry exceeds 128 MiB.");
+            long total=0;
+            try(InputStream input=zip.getInputStream(entry);
+                OutputStream output=Files.newOutputStream(destination,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)){
+                byte[] buffer=new byte[32768];int n;
+                while((n=input.read(buffer))!=-1){
+                    total+=n;
+                    if(total>limit)throw new IOException("Entry exceeds 128 MiB.");
+                    output.write(buffer,0,n);
+                }
+            }catch(Exception failure){
+                Files.deleteIfExists(destination);
+                throw failure;
+            }
+            if(total!=entry.getSize()){
+                Files.deleteIfExists(destination);
+                throw new IOException("Extracted size differs from archive metadata.");
+            }
+            return total;
+        }
+    }
+
     private void showApkContents() throws Exception {
         Path source=pick("Browse APK contents (read-only)",false);
         if(source==null)return;
@@ -132,10 +169,23 @@ public final class Desktop {
         listing.setEditable(false);
         listing.setFont(new Font(Font.MONOSPACED,Font.PLAIN,12));
         listing.setCaretPosition(0);
+        JButton extract=new JButton("Extract one file");
+        extract.addActionListener(e->{
+            String entry=JOptionPane.showInputDialog(window,"Exact entry name from the list:","Extract APK file",JOptionPane.QUESTION_MESSAGE);
+            if(entry==null)return;
+            Path destination=pick("Save extracted file (new file only)",true);
+            if(destination==null)return;
+            try{
+                long bytes=extractApkEntry(source,entry,destination);
+                status.setText("Extracted "+bytes+" bytes to "+destination);
+            }catch(Exception error){status.setText("Extraction failed · "+error.getMessage());}
+        });
         JButton copy=new JButton("Copy inventory");
         JPanel panel=new JPanel(new BorderLayout(6,6));
         panel.add(new JScrollPane(listing),BorderLayout.CENTER);
-        panel.add(copy,BorderLayout.SOUTH);
+        JPanel tools=new JPanel(new FlowLayout(FlowLayout.LEADING));
+        tools.add(copy);tools.add(extract);
+        panel.add(tools,BorderLayout.SOUTH);
         copy.addActionListener(e->{
             java.awt.datatransfer.StringSelection selection=new java.awt.datatransfer.StringSelection(listing.getText());
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection,null);

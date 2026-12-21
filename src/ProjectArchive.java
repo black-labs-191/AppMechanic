@@ -106,8 +106,8 @@ final class ProjectArchive {
         File assets = new File(dir, "assets.bin");
         if (projectFile.length() > MAX_PROJECT_JSON) throw new IOException("Project metadata is too large.");
         if (base.length() == 0 || base.length() > Archive.MAX) throw new IOException("Package copy is outside the size limit.");
-        if (drafts.isFile() && drafts.length() > MAX_DRAFTS) throw new IOException("Draft data exceeds 2 MiB.");
-        if (assets.isFile() && assets.length() > MAX_ASSETS) throw new IOException("Asset data exceeds the backup limit.");
+        if (Files.isRegularFile(drafts.toPath(), LinkOption.NOFOLLOW_LINKS) && drafts.length() > MAX_DRAFTS) throw new IOException("Draft data exceeds 2 MiB.");
+        if (Files.isRegularFile(assets.toPath(), LinkOption.NOFOLLOW_LINKS) && assets.length() > MAX_ASSETS) throw new IOException("Asset data exceeds the backup limit.");
         JSONObject project = parse(projectFile, MAX_PROJECT_JSON);
         if (!key.equals(project.optString("key")) || !UUID_PATTERN.matcher(key).matches()) throw new IOException("Project metadata does not match its directory.");
         validateLabel(project);
@@ -196,12 +196,12 @@ final class ProjectArchive {
         if (root == null) throw new IOException("Private workspace unavailable.");
         if (key == null || !UUID_PATTERN.matcher(key).matches()) throw new IOException("Invalid project identifier.");
         File dir = new File(root, key);
-        if (!dir.isDirectory()) throw new IOException("Project unavailable.");
+        if (!Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS)) throw new IOException("Project unavailable.");
         return dir;
     }
     private static File required(File dir, String name) throws IOException {
         File file = new File(dir, name);
-        if (!file.isFile()) throw new IOException("Project is missing " + name + ".");
+        if (!Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)) throw new IOException("Project is missing or has unsafe " + name + ".");
         return file;
     }
     private static long limit(String name) {
@@ -218,7 +218,8 @@ final class ProjectArchive {
         zip.putNextEntry(new ZipEntry(name)); zip.write(data); zip.closeEntry();
     }
     private static void putFile(ZipOutputStream zip, File file, String name, boolean stored, long limit) throws IOException {
-        if (!file.isFile()) return;
+        if (!Files.exists(file.toPath(), LinkOption.NOFOLLOW_LINKS)) return;
+        if (!Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)) throw new IOException("Unsafe backup entry: " + name);
         if (file.length() > limit) throw new IOException("Entry exceeds its size limit: " + name);
         ZipEntry entry = new ZipEntry(name);
         if (stored) {

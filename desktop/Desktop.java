@@ -580,6 +580,40 @@ public final class Desktop {
         editHistory.clear();editor.setText(Blueprint.read(json).toString(2));
         workspaceName=name;dirty=false;status.setText("Opened workspace project: "+name);
     }
+    /** Inspect a saved AI review envelope; never treat a file as backend authorization. */
+    private void inspectAiReview() throws Exception {
+        Path file=pick("Open AI proposal_review JSON (read-only)",false);
+        if(file==null)return;
+        if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)||Files.size(file)>1024*1024)
+            throw new IOException("Select a regular AI review JSON file smaller than 1 MiB.");
+        JSONObject envelope=new JSONObject(Files.readString(file));
+        JSONObject proposal=envelope.optBoolean("ok")?envelope.getJSONObject("data"):envelope;
+        String id=proposal.optString("id"),project=proposal.optString("project"),
+            revision=proposal.optString("revision"),fingerprint=proposal.optString("review_fingerprint");
+        if(!id.matches("[0-9a-f]{32}")||project.isBlank()||revision.isBlank()||
+            !fingerprint.matches("[0-9a-f]{64}")||!proposal.optString("status").equals("pending"))
+            throw new IOException("Not a valid pending AI proposal_review response.");
+        org.json.JSONArray diffs=proposal.getJSONArray("diffs");
+        if(diffs.length()==0||diffs.length()>100)
+            throw new IOException("AI proposal must include 1–100 review diffs.");
+        StringBuilder text=new StringBuilder("AI PROPOSAL — REVIEW ONLY\\n");
+        text.append("Source project package: ").append(project).append("\\nRevision: ").append(revision)
+            .append("\\nProposal: ").append(id).append("\\nReview fingerprint: ").append(fingerprint)
+            .append("\\n\\n");
+        for(int i=0;i<diffs.length();i++){
+            JSONObject diff=diffs.getJSONObject(i);
+            text.append("FILE: ").append(diff.getString("path")).append("\\n")
+                .append(diff.optString("reason")).append("\\n")
+                .append(diff.getString("diff")).append("\\n\\n");
+        }
+        JTextArea view=new JTextArea(text.toString(),27,90);
+        view.setFont(new Font(Font.MONOSPACED,Font.PLAIN,12));
+        view.setEditable(false);view.setCaretPosition(0);
+        JOptionPane.showMessageDialog(window,new JScrollPane(view),
+            "AI review (no backend authorization)",JOptionPane.PLAIN_MESSAGE);
+        status.setText("AI review inspected. Applying requires a trusted authenticated AI transport, "+
+            "fresh backend review and explicit user approval. No changes were applied.");
+    }
     private void importReviewedProposal() throws Exception {
         Path source=pick("Open proposed Studio JSON for review",false);
         if(source==null)return;
@@ -963,6 +997,7 @@ public final class Desktop {
         action("History",this::openRevisionComparison);
         action("Plan modifications",this::planModification);
         action("Review proposal file",this::importReviewedProposal);
+        action("Inspect AI review",this::inspectAiReview);
         action("Configure Android engine",this::configureAndroidEngine);
         action("Import APK project",this::createAndroidProject);
         action("Open Android project",this::openAndroidProject);

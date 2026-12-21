@@ -164,10 +164,17 @@ public final class Desktop {
         }
     }
 
+    private void selectApk(Path source) throws Exception {
+        String inventory=inspectApk(source);
+        apkBrowser.load(source);
+        selectedApk=source;
+        if(workspaceTabs!=null)workspaceTabs.setSelectedComponent(apkBrowser);
+        status.setText(inventory+"\nStudio project remains separate; APK contents are read-only.");
+    }
     private void showApkContents() throws Exception {
         Path source=pick("Browse APK contents (read-only)",false);
         if(source==null)return;
-        selectedApk=source;
+        selectApk(source);
         String filter=JOptionPane.showInputDialog(window,"Filter entry names (optional):","APK file browser",JOptionPane.QUESTION_MESSAGE);
         if(filter==null)return;
         JTextArea listing=new JTextArea(listApkEntries(source,filter),24,85);
@@ -640,6 +647,7 @@ public final class Desktop {
         if(output!=null){workspace.exportProject(workspaceName,output);status.setText("Exported "+output);}
     }
     private Path selectedApk;
+    private JTabbedPane workspaceTabs;
     private final JProgressBar taskProgress=new JProgressBar();
     private final JButton taskCancel=new JButton("Cancel operation");
     private SwingWorker<String,Void> activeTask;
@@ -731,8 +739,7 @@ public final class Desktop {
     private void inspectSelectedApk() throws Exception {
         Path source=pick("Select APK to inspect (read-only)",false);
         if(source==null)return;
-        selectedApk=source;
-        background("Inspect APK",()->inspectApk(source));
+        selectApk(source);
     }
     private void bindShortcut(int key,int modifiers,String id,Action work){
         JRootPane root=window.getRootPane();
@@ -759,11 +766,9 @@ public final class Desktop {
         status.setEditable(false);status.setLineWrap(true);status.setWrapStyleWord(true);
         status.setBackground(new Color(227,246,241));status.setMargin(new Insets(10,15,10,15));
         action("New project",this::newProject);
-        action("Workspace open",this::workspaceOpen);
         action("Project explorer",this::browseWorkspace);
         action("Workspace save",this::workspaceSave);
         action("History",this::openRevisionComparison);
-        action("Compare revision",this::compareRevision);
         action("Plan modifications",this::planModification);
         action("Import ZIP",this::workspaceImport);
         action("Export ZIP",this::workspaceExport);
@@ -796,21 +801,13 @@ public final class Desktop {
                 case "Build signed APK":sign();break;
             }
         });
-        action("Visual editor",this::editProject);
-        action("Control properties",this::editSelectedControl);
-        action("Browse APK files",()->{
-            if(selectedApk==null){showApkContents();return;}
-            Object[] choices={"Current APK","Choose another APK","Cancel"};
-            int choice=JOptionPane.showOptionDialog(window,"Selected APK: "+selectedApk.getFileName(),
-                "APK explorer",JOptionPane.DEFAULT_OPTION,JOptionPane.QUESTION_MESSAGE,null,choices,choices[0]);
-            if(choice==1)showApkContents();
-            if(choice==0){
-                String filter=JOptionPane.showInputDialog(window,"Filter APK entry names (optional)","");
-                if(filter!=null){Path source=selectedApk;background("Browse APK entries",()->listApkEntries(source,filter));}
-            }
+        action("APK explorer",()->{
+            if(selectedApk==null){inspectSelectedApk();return;}
+            workspaceTabs.setSelectedComponent(apkBrowser);
+            status.setText("Inspecting "+selectedApk.getFileName()+" in the read-only APK resources tab.");
         });
         action("Inspect APK",this::inspectSelectedApk);
-        action("Format",()->editor.setText(Blueprint.read(editor.getText()).toString(2)));
+        action("Format",()->{String formatted=Blueprint.read(editor.getText()).toString(2);if(!formatted.equals(editor.getText())){checkpointEditor();editor.setText(formatted);}});
         action("Save a copy",()->{
             String raw=editor.getText();
             Blueprint.read(raw);
@@ -819,6 +816,7 @@ public final class Desktop {
         });
         action("Sign and build APK",this::sign);
         JTabbedPane tabs=new JTabbedPane();
+        workspaceTabs=tabs;
         tabs.addTab("Visual designer",designer);
         tabs.addTab("Studio JSON",new JScrollPane(editor));
         tabs.addTab("APK resources",apkBrowser);

@@ -667,7 +667,11 @@ public final class Desktop {
     private void reviewAndroidChanges() throws Exception {
         if(apkProjectFolder==null)throw new IOException("Import or open an Android APK project first.");
         AndroidStudioBridge bridge=requireAndroidBridge();
-        JTextArea input=new JTextArea("[\\n  {\\\"type\\\":\\\"string\\\",\\\"name\\\":\\\"app_name\\\",\\\"before\\\":\\\"Old\\\",\\\"after\\\":\\\"New\\\"}\\n]",15,75);
+        JTextArea input=new JTextArea("""
+            [
+              {"type":"string","name":"app_name","before":"Old","after":"New"}
+            ]
+            """,15,75);
         input.setFont(new Font(Font.MONOSPACED,Font.PLAIN,12));
         if(JOptionPane.showConfirmDialog(window,new JScrollPane(input),
             "Propose APK changes (JSON array; review before approval)",

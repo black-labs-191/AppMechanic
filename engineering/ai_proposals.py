@@ -8,7 +8,7 @@ import shutil
 import tempfile
 import uuid
 
-from engineering.ai_security import canonical, read_source, sha
+from engineering.ai_security import canonical, read_source, sha, redact
 from engineering.ai_transactions import locked, transition, write_json, timestamp
 from engineering.project import Project, tree_id
 
@@ -45,6 +45,8 @@ def validate_response(root, response, selected):
             raise ValueError("Change reason required")
         if before != __import__("engineering.ai_security", fromlist=["redact"]).redact(before):
             raise ValueError("Refusing AI replacement of a file containing redacted secrets")
+        if redact(before) != before or redact(edit["after"]) != edit["after"]:
+            raise ValueError("Sensitive source or generated secret detected")
         if before == edit["after"]:
             raise ValueError("Unchanged file in proposal")
     return response

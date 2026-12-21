@@ -5,15 +5,31 @@ export ANDROID_SERIAL=emulator-5554
 export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 evidence=out/device
 mkdir -p "$evidence"
-trap 'echo "::error::Device smoke failed at line $LINENO"; tail -10 out/device/*.log || true' ERR
+failed(){
+  echo "::error::Device smoke failed at line $1"
+  for file in out/device/*.log; do
+    echo "::warning::$(basename "$file") $(tail -c 800 "$file" | tr '\r\n' ' ')"
+  done
+}
+trap 'failed "$LINENO"' ERR
 test -c /dev/kvm
 sudo chown "$(id -u)" /dev/kvm
 image='system-images;android-34;google_apis;x86_64'
 sdkmanager --install 'emulator' "$image" >"$evidence/sdk.log" 2>&1
 echo no | avdmanager create avd -n studio -k "$image" -d pixel_5
-emulator @studio -port 5554 -no-window -noaudio -no-snapshot -no-boot-anim -gpu swiftshader_indirect >"$evidence/emulator.log" 2>&1 &
-trap 'adb emu kill || true' EXIT
-timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done'
+adb start-server
+emulator -avd studio -port 5554 -no-window -noaudio -no-snapshot -no-boot-anim -no-metrics -accel on -gpu swiftshader -camera-back none -cores 2 -memory 2048 >"$evidence/emulator.log" 2>&1 &
+emulator_pid=$!
+trap 'timeout 10 adb emu kill || true' EXIT
+for i in $(seq 1 80); do
+  kill -0 "$emulator_pid"
+  if timeout 8 adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+  if (( i % 12 == 0 )); then
+    echo "::notice::Boot poll $i $(adb devices | tail -2 | tr '\n' ' ') $(tail -c 250 out/device/emulator.log | tr '\n' ' ')"
+  fi
+  sleep 3
+done
+adb shell getprop sys.boot_completed | grep -q 1
 adb shell input keyevent 82
 adb install out/AppMechanic.apk
 adb install -t out/Smoke.apk
@@ -27,7 +43,10 @@ check_card(){
 }
 adb install "$1/original/StudioCard.apk"
 check_card original 'Welcome to Studio'
+adb push "$1/original/StudioCard.apk" /sdcard/Download/StudioCard.apk
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/StudioCard.apk
 timeout 120 adb shell am instrument -w com.blacklabs.studiotest/.Smoke | tee "$evidence/instrument.log"
+grep -q 'picker=.*PASS' "$evidence/instrument.log"
 grep -q 'proof=.*PASS' "$evidence/instrument.log"
 adb install -r "$1/modified/StudioCard.apk"
 check_card modified 'Built with AppMechanic'

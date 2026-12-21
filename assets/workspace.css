@@ -194,3 +194,10 @@ section>.between .link{gap:6px;font-size:12px}
 [data-view=app-info] .line b{max-width:63%}
 @media(min-width:800px){#appRows .files{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:360px){nav span{width:48px}nav button{font-size:10px}}
+#cardStage{--preview:#006c63;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:245px;background:#ecf7f5;color:#172332;padding:28px 16px;border-radius:20px;margin:15px 0;text-align:center}
+#cardStage b{color:var(--preview);letter-spacing:.17em;font-size:12px}
+#cardStage h2{font-size:28px;margin:20px 0}
+#cardStage span{padding:10px 20px;color:white;border-radius:6px;background:var(--preview)}
+[data-view=card-lab] label{display:block;margin-top:12px}
+[data-view=card-lab] select,[data-view=dex] select{padding:12px;border-radius:14px;color:var(--ink);font:inherit}
+[data-view=card-lab] pre{white-space:pre-wrap}

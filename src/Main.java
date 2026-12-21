@@ -166,7 +166,7 @@ public final class Main extends Activity {
     }
 
     private static final List<String> exports = Arrays.asList("extract","export","layoutExport",
-            "appBase","appSet","appReport");
+            "appBase","appSet","appReport","cardPlan");
 
     private void choose(JSONObject req) {
         String op=req.optString("op");
@@ -175,7 +175,10 @@ public final class Main extends Activity {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(req.optString("op").equals("replace") ? "image/*" : "*/*");
         if (save) {
-            if (op.startsWith("app")) {
+            if (op.equals("cardPlan")) {
+                intent.setType("application/json");
+                intent.putExtra(Intent.EXTRA_TITLE,"studio-card.json");
+            } else if (op.startsWith("app")) {
                 boolean report=op.equals("appReport"), set=op.equals("appSet");
                 intent.setType(report?"application/json":set?"application/zip":"application/vnd.android.package-archive");
                 String name=req.optString("name").replaceAll("[^A-Za-z0-9_.]","_");
@@ -297,6 +300,21 @@ public final class Main extends Activity {
         try {
             Object result = true;
             switch (op) {
+                case "cardPreview":
+                    String greeting=req.getString("greeting"), accent=req.getString("accent");
+                    if(greeting.trim().isEmpty() || greeting.length()>128 || !accent.matches("#[0-9a-fA-F]{6}"))
+                        throw new IOException("Invalid Studio Card values.");
+                    Intent preview=new Intent(this,CardPreview.class).putExtra("greeting",greeting)
+                            .putExtra("accent",android.graphics.Color.parseColor(accent));
+                    runOnUiThread(() -> {
+                        try { startActivity(preview); reply(req,true,null); }
+                        catch (RuntimeException e) { failure(req,new IOException("Unable to launch preview.")); }
+                    });
+                    return;
+                case "dexRead":
+                    if (!path.matches("classes[0-9]*[.]dex")) throw new IOException("Select a DEX file.");
+                    result=Base64.encodeToString(archive.read(path,6*Archive.MB,true), Base64.NO_WRAP);
+                    break;
                 case "appList": result=installed.list(); break;
                 case "appIcons": result=installed.icons(req.getJSONArray("names")); break;
                 case "appInfo":
@@ -340,7 +358,7 @@ public final class Main extends Activity {
                 case "close": clearProject(); break;
                 case "layoutFind": result = visuals.find(archive, req.getString("term")); break;
                 case "layout": result = visuals.screen(archive,path); break;
-                case "layoutExport":
+                case "cardPlan": case "layoutExport":
                     byte[] data = req.getString("value").getBytes(StandardCharsets.UTF_8);
                     if (data.length > Archive.MB) throw new IOException("Layout is too large.");
                     try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
@@ -400,13 +418,16 @@ public final class Main extends Activity {
         token.setHint("OpenAI API key");
         token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         token.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        model.setText("gpt-5-mini");
+        boolean deep="card".equals(req.optString("task")) && "DeepSeek".equals(req.optString("provider"));
+        String provider=deep?"DeepSeek":"OpenAI";
+        token.setHint(provider+" API key");
+        model.setText(deep?"deepseek-chat":"gpt-5-mini");
         model.setHint("Model ID");
         model.setSingleLine();
         fields.addView(token);
         fields.addView(model);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Send to OpenAI?")
-                .setMessage("This sends your instruction and the current editor text to api.openai.com. Remove private data first. API charges may apply. Your key is used once.")
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Send to "+provider+"?")
+                .setMessage("This sends the instruction and current editor values to "+(deep?"api.deepseek.com":"api.openai.com")+". Remove private data first. API charges may apply. Your key is used once.")
                 .setView(fields)
                 .setOnCancelListener(d -> reply(req, null, "cancel"))
                 .setNegativeButton("Cancel", (d, i) -> reply(req, null, "cancel"))

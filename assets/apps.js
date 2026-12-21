@@ -22,7 +22,7 @@ const appDesk=(()=>{
         rows.length+' visible to Android in this profile. Some packages may be hidden.')+
       '</p><input id="appSearch" aria-label="Find apps" class="mt" type="search" placeholder="Search by app or package">'+
       '<div class="row mt appFilters">'+select('appFilter','Filter apps',browser?['All']:['All','User','System','Split','Disabled'],filter)+
-      select('appOrder','Sort apps',['Name','Package','Most splits'],order)+'</div><div id="appRows"></div>');
+      select('appOrder','Sort apps',browser?['Name','Package']:['Name','Package','Recently installed','Recently updated','Most splits'],order)+'</div><div id="appRows"></div>');
     $('#appSearch').value=term;
     $('#appSearch').oninput=e=>{term=e.target.value;page=0;show();};
     $('#appFilter').onchange=e=>{filter=e.target.value;page=0;show();};
@@ -34,6 +34,7 @@ const appDesk=(()=>{
       (filter==='Split'&&r.splitCount)||(filter==='Disabled'&&!r.enabled))&&
       (r.label+' '+r.name).toLowerCase().includes(term.trim().toLowerCase()));
     matches.sort((a,b)=>(order==='Most splits'&&b.splitCount-a.splitCount)||
+      (order==='Recently installed'&&b.installed-a.installed)||(order==='Recently updated'&&b.updated-a.updated)||
       (order==='Package'?a.name.localeCompare(b.name):a.label.localeCompare(b.label)));
     const group=matches.slice(page*16,page*16+16);
     $('#appRows').innerHTML='<div class="between mt"><p>'+matches.length+' results</p><div class="row">'+
@@ -42,7 +43,7 @@ const appDesk=(()=>{
         '<button class="item" data-op="a-details" data-name="'+esc(a.name)+'"><span class="appArt">'+picture(a.name)+
         '</span><div class="grow"><h3>'+esc(a.label)+'</h3><p>'+esc(a.name)+'</p><p>'+
         (browser?'Signed sample':a.system?'System':'User')+(a.splitCount?' · '+a.splitCount+' splits':'')+
-        (a.enabled?'':' · Disabled')+'</p></div>'+icon('arrow')+'</button>').join('')||
+        (a.version?' · '+esc(a.version):'')+(a.enabled?'':' · Disabled')+'</p></div>'+icon('arrow')+'</button>').join('')||
         '<p class="pad">No matching apps. Try another filter.</p>')+'</section>';
     clearTimeout(timer);
     const names=group.map(r=>r.name).filter(n=>!(n in icons));

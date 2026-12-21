@@ -8,6 +8,7 @@
     </intent>
   </queries>
   <application android:label="AppMechanic AI Pro" android:icon="@drawable/icon" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false">
+    <activity android:name=".CardPreview" android:exported="false"/>
     <activity android:name=".Main" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>

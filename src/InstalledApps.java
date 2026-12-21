@@ -47,13 +47,15 @@ final class InstalledApps {
     }
 
     JSONArray list() throws Exception {
-        List<ApplicationInfo> apps = pm.getInstalledApplications(0);
+        List<PackageInfo> apps = pm.getInstalledPackages(0);
         JSONArray result = new JSONArray();
         visible.clear();
-        for (ApplicationInfo a : apps) {
-            if (a.publicSourceDir==null || (a.flags & ApplicationInfo.FLAG_INSTALLED)==0) continue;
+        for (PackageInfo info : apps) {
+            ApplicationInfo a=info.applicationInfo;
+            if (a==null || a.publicSourceDir==null || (a.flags & ApplicationInfo.FLAG_INSTALLED)==0) continue;
             visible.put(a.packageName,a);
-            result.put(summary(a));
+            result.put(summary(a).put("version",info.versionName).put("updated",info.lastUpdateTime)
+                    .put("installed",info.firstInstallTime));
         }
         return result;
     }

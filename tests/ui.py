@@ -58,7 +58,13 @@ with sync_playwright() as pw:
             result=[{kind:"text",label:"Welcome to Studio"},{kind:"text",label:"Keep your projects and recent edits in one place."},
               {kind:"switch",label:"Show tips on startup"},{kind:"button",label:"Get started"}]; break;
           case "layoutExport": window.xml=value; break;
-          case "ai": result = !value.startsWith("{")?"Hello there":JSON.stringify({...JSON.parse(value),title:"Welcome 🐳"}); break;
+          case "ai":
+            if(JSON.parse(raw).task==="card"){
+              window.provider=JSON.parse(raw).provider;
+              result=JSON.stringify({...JSON.parse(value),greeting:"Calm blue",accent:"#263C99"});
+              break;
+            }
+            result = !value.startsWith("{")?"Hello there":JSON.stringify({...JSON.parse(value),title:"Welcome 🐳"}); break;
           case "read": result = path.endsWith(".png")?"mark.png":saved; break;
           case "search": result = [samplePath]; break;
           case "save": saved = value; result = {[path]:value.length}; break;
@@ -84,6 +90,16 @@ with sync_playwright() as pw:
         fits()
     page.set_viewport_size({'width': 390, 'height': 844})
     page.screenshot(path="out/home.png")
+    click('w-tools')
+    click('c-open')
+    page.locator('#cardProvider').select_option('DeepSeek')
+    page.locator('#cardPrompt').fill('Use calm blue')
+    click('c-ai')
+    expect(page.locator('#overlay')).to_contain_text('Calm blue')
+    expect(page.locator('#cardTitle')).to_have_text('Welcome to Studio')
+    click('c-apply')
+    expect(page.locator('#cardTitle')).to_have_text('Calm blue')
+    assert page.evaluate('window.provider')=='DeepSeek'
     click('a-list')
     page.locator('#appFilter').select_option('System')
     expect(page.locator('#appRows')).to_contain_text('com.system')

@@ -12,6 +12,7 @@ const workspace=(()=>{
     ['components','Components','Activities, services and providers','box','blue','Inspect'],
     ['play','Popup playground','Edit the sample welcome dialog','sliders','orange','Design','sample'],
     ['changes','Changes','Review edits and export drafts','edit','','Project'],
+    ['c-open','Sample build','Preview a Studio Card change and export a build plan','edit','teal','Project'],
     ['overview','Package details','Version, SDKs and file counts','box','teal','Project']
   ].filter(t=>!browser||t[6]!=='android');
   const tabs=[['home','Home','home'],['a-list',browser?'Package':'Apps','apps'],['w-tools','Tools','grid'],['w-projects','Projects','folder'],['w-settings','Settings','settings']];
@@ -304,7 +305,7 @@ const workspace=(()=>{
       (e.destination&&e.project===session&&project?btn(e.destination,'Review','link'):'')+'</div>').join(''):'<p>No operations yet.</p>')+
       (events.length?btn('w-clear','Clear activity','secondary wide'):''));
   }
-  const names={appList:'List packages',appInfo:'Read package details',appOpen:'Open base APK',appBase:'Export base APK',appSet:'Back up package set',appReport:'Export package report',appLaunch:'Request launch',appSettings:'Open Android settings',projectList:'Read saved projects',projectSave:'Save project copy',projectOpen:'Restore project',projectEdit:'Organize project',import:'Package import',demo:'Sample workspace',recent:'Reopen original',save:'Save asset',replace:'Replace image',export:'Export assets',layoutExport:'Export layout',extract:'Extract file',ai:'AI suggestion',undo:'Restore asset',close:'Close project',layout:'Read layout',search:'Text search',layoutFind:'Layout search'};
+  const names={cardPlan:'Export Studio Card plan',dexRead:'Read DEX',appList:'List packages',appInfo:'Read package details',appOpen:'Open base APK',appBase:'Export base APK',appSet:'Back up package set',appReport:'Export package report',appLaunch:'Request launch',appSettings:'Open Android settings',projectList:'Read saved projects',projectSave:'Save project copy',projectOpen:'Restore project',projectEdit:'Organize project',import:'Package import',demo:'Sample workspace',recent:'Reopen original',save:'Save asset',replace:'Replace image',export:'Export assets',layoutExport:'Export layout',extract:'Extract file',ai:'AI suggestion',undo:'Restore asset',close:'Close project',layout:'Read layout',search:'Text search',layoutFind:'Layout search'};
   function finish(op,error){
     if(!names[op])return;
     log(names[op],error?(error==='cancel'?'Canceled':'Failed'):'Completed',!error&&['save','replace','undo','export'].includes(op)?'changes':null);

@@ -59,7 +59,7 @@ jobs:
           if-no-files-found: error
       - name: Build, sign and inspect both Studio Card variants
         run: |
-          python3 engineering/worker.py --approve | tee out/build-card.log
+          python3 engineering/worker.py --plan out/studio-card.json --approve | tee out/build-card.log
           result=$(tail -1 out/build-card.log)
           test -f "$result"
           echo "CARD_JOB=$(dirname "$result")" >> "$GITHUB_ENV"

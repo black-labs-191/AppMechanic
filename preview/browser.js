@@ -61,6 +61,8 @@ window.StudioPreview=(()=>{
     if(['projectSave','projectList','projectOpen','projectEdit'].includes(operation))return projects(operation,args);
     const {path,value,term}=args;
     switch(operation){
+      case 'cardPlan':return download('studio-card.json',value);
+      case 'dexRead':return sample.contents[path];
       case 'appList':return [packageInfo()];
       case 'appInfo':return packageInfo();
       case 'appBase':return download('AppMechanic.apk',Uint8Array.from(atob(sample.apk),c=>c.charCodeAt(0)));

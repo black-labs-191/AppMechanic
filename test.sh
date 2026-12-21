@@ -12,3 +12,4 @@ cp out/studio_preview.xml out/xml-test/layout/
 .sdk/android-15/aapt2 link -I .sdk/android-35/android.jar --manifest AndroidManifest.xml -o out/preview.apk out/preview-res.zip out/app-res.zip
 python3 preview/build.py
 python3 tests/shell.py
+python3 -B tests/worker.py

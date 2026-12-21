@@ -68,6 +68,7 @@ function sheet(title,content){
   $('#overlay section').scrollTop=0;
 }
 function render(name,content,title){
+  if(view==='dex'&&name!=='dex')dexDesk.clear();
   view=name;
   dismiss();
   $('main').innerHTML='<header></header><div class="page">'+content+'</div>';
@@ -114,6 +115,8 @@ function overview(){
     '<div class="mt">'+(project.title?line('Saved copy',project.title):'')+line('Version',project.version||'Unknown')+line('Package size',size(project.size))+line('Min / target SDK',project.min+' / '+project.target)+line('Total files',project.files.length)+line('Text and image assets',n)+'</div></div>'+
     '<section><h2>Workspace</h2>'+btn('v-start','Live designer · '+(project.layouts||[]).length+' layouts','wide primary','screen')+
     btn('files','Browse files','wide secondary mt','folder')+
+    (project.name==='com.blacklabs.studiocard'?btn('c-open','Studio Card source build','soft wide mt','edit'):'')+
+    (dexDesk.pathsFor(project).length?btn('d-open','Browse DEX','secondary wide mt','file'):'')+
     btn('components','Manifest components','secondary wide mt','box')+
     btn('permissions','Permissions ('+project.permissions.length+')','secondary wide mt','shield')+
     (project.sample?btn('play','Popup playground','soft wide mt','sliders'):'')+
@@ -228,6 +231,7 @@ function goBack(){
   if(pending) return true;
   if(!$('#overlay').hidden){ dismiss(); return true; }
   if(document.body.classList.contains('drawerOpen')){workspace.hideDrawer();return true;}
+  if(view==='card-lab'){if(project)overview();else workspace.dispatch('w-tools');return true;}
   if(view==='app-info'){appDesk.list();return true;}
   if(view==='apps'||view.startsWith('w-')){home();return true;}
   if(view==='design'){ layoutLibrary(); return true; }
@@ -242,6 +246,8 @@ function goBack(){
   return true;
 }
 async function action(op,el){
+  if(op.startsWith('c-'))return cardStudio.dispatch(op);
+  if(op.startsWith('d-'))return dexDesk.dispatch(op,el);
   if(op.startsWith('a-')) return appDesk.dispatch(op,el);
   if(op.startsWith('p-')) return projectDesk.dispatch(op,el);
   if(op.startsWith('w-')) return workspace.dispatch(op,el);

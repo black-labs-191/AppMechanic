@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.*;
 import android.webkit.WebView;
+import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.concurrent.*;
 
 /** Separate test APK, signed only with the matching CI debug key. Runs on a clean emulator. */
@@ -28,6 +29,32 @@ public final class Smoke extends Instrumentation {
         ArrayBlockingQueue<String> result=new ArrayBlockingQueue<>(1);
         runOnMainSync(() -> web.evaluateJavascript(expr,answer -> result.offer(String.valueOf(answer))));
         return result.poll(8,TimeUnit.SECONDS);
+    }
+
+    private boolean click(AccessibilityNodeInfo root,String text) {
+        if(root==null)return false;
+        for(AccessibilityNodeInfo n:root.findAccessibilityNodeInfosByText(text)) {
+            for(AccessibilityNodeInfo p=n;p!=null;p=p.getParent())
+                if(p.isClickable() && p.performAction(AccessibilityNodeInfo.ACTION_CLICK))return true;
+        }
+        return false;
+    }
+
+    private void testPicker() throws Exception {
+        UiAutomation ui=getUiAutomation();
+        eval("window.pickerResult='waiting'; openProject('import').then(()=>{window.pickerResult=project.name},e=>{window.pickerResult='error '+e.message});void 0");
+        for(int n=0;n<28;n++) {
+            Thread.sleep(700);
+            String result=eval("window.pickerResult");
+            if("\"com.blacklabs.studiocard\"".equals(result))return;
+            if(result!=null && result.contains("error "))throw new Exception("Picker "+result);
+            AccessibilityNodeInfo root=ui.getRootInActiveWindow();
+            if(root==null || !String.valueOf(root.getPackageName()).contains("documentsui")) continue;
+            if(click(root,"StudioCard.apk")) continue;
+            if(n==5 || n==15)click(root,"Show roots");
+            if(n>5)click(root,"Downloads");
+        }
+        throw new Exception("DocumentsUI could not open StudioCard.apk");
     }
 
     @Override public void onStart() {
@@ -59,6 +86,27 @@ public final class Smoke extends Instrumentation {
                 String proof=eval("window.proof");
                 if(proof!=null && proof.startsWith("\"PASS")) {
                     status.putString("proof",proof);
+                    ActivityMonitor monitor=addMonitor("com.blacklabs.appmechanic.CardPreview",null,false);
+                    eval("request('cardPreview',{greeting:'Edited card',accent:'#5046AB'});void 0");
+                    Activity preview=waitForMonitorWithTimeout(monitor,10000);
+                    removeMonitor(monitor);
+                    if(preview==null)throw new Exception("No native preview");
+                    waitForIdleSync();
+                    boolean[] rendered={false};
+                    runOnMainSync(() -> {
+                        ViewGroup content=preview.findViewById(android.R.id.content);
+                        ViewGroup card=(ViewGroup)content.getChildAt(0);
+                        android.widget.Button b=(android.widget.Button)card.getChildAt(2);
+                        b.performClick();
+                        rendered[0]=b.getText().toString().equals("Taps 1") &&
+                            ((android.widget.TextView)card.getChildAt(1)).getText().toString().equals("Edited card");
+                        preview.finish();
+                    });
+                    if(!rendered[0])throw new Exception("Native preview value mismatch");
+                    status.putString("native","PASS source layout, edited text and button");
+                    waitForIdleSync();
+                    testPicker();
+                    status.putString("picker","PASS Android document picker and base import");
                     finish(Activity.RESULT_OK,status);
                     return;
                 }

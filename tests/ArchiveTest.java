@@ -144,6 +144,8 @@ public class ArchiveTest {
         }
         mustFail(() -> Archive.text(new byte[]{(byte)0xff}));
         JSONObject response = new JSONObject("{status:completed,output:[{type:reasoning},{type:message,content:[{type:output_text,text:'Hello'}]}]}");
+        check(Assistant.parseChat(new JSONObject("{choices:[{finish_reason:stop,message:{content:'Done'}}]}")).equals("Done"));
+        mustFail(() -> Assistant.parseChat(new JSONObject("{choices:[{finish_reason:length}]}")));
         check(Assistant.parse(response).equals("Hello"));
         mustFail(() -> Assistant.parse(response.put("status","incomplete")));
         mustFail(() -> Assistant.parse(new JSONObject("{status:completed,output:[{type:message,content:[{type:refusal}]}]}")));

@@ -22,7 +22,7 @@ def validate_steps(steps):
         name, deps = step["id"], step["depends_on"]
         if not isinstance(name, str) or not name.isidentifier() or len(name) > 48 or name in names:
             raise ValueError("Duplicate or invalid step ID")
-        if not isinstance(deps, list) or len(set(deps)) != len(deps) or any(dep not in names for dep in deps):
+        if not isinstance(deps, list) or len(deps) > 1 or len(set(deps)) != len(deps) or any(dep not in names for dep in deps):
             raise ValueError("Dependencies must reference earlier steps without duplicates")
         if not isinstance(step["instruction"], str) or not 1 <= len(step["instruction"]) <= 4000:
             raise ValueError("Invalid instruction")
@@ -85,17 +85,20 @@ def resume(store, identifier):
             if any(not dep or dep.get("status") != "applied" for dep in dependencies):
                 continue
             try:
-                # A dependent review must never silently analyze the original revision
-                # as though previously approved derived copies were its input.
+                # Each dependent step reads the approved derived project copy.
+                # A single parent avoids ambiguous merging of independent copies.
+                step_root = project.root
                 if step["depends_on"]:
-                    run["events"].append({"at": timestamp(), "step": name, "event": "dependency_copy_selection_required"})
-                    run["status"] = "blocked_on_dependency_copy"
-                    write_json(directory / "run.json", run)
-                    return run
-                selected = project_context(project.root, step["files"])
+                    parent = run["results"][step["depends_on"][0]]
+                    _, approved = load(store, parent["proposal"])
+                    step_root = Path(approved["destination"])
+                    derived = Project(step_root)
+                    if derived.revision != approved["appliedRevision"] or derived.package != run["project"]:
+                        raise ValueError("Approved dependency copy is stale or modified")
+                selected = project_context(step_root, step["files"])
                 response = request_ai(selected, step["instruction"], run["model"], run["endpoint"],
                                       cancelled=lambda: (directory / "cancel").exists())
-                proposal = save_proposal(project.root, response, step["files"], store)
+                proposal = save_proposal(step_root, response, step["files"], store)
                 run["results"][name] = {"proposal": proposal["id"], "status": "pending"}
                 run["events"].append({"at": timestamp(), "step": name, "event": "proposal_created"})
             except ProviderError as error:

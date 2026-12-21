@@ -2,6 +2,11 @@
 # Disposable CI emulator only. No physical device is targeted.
 set -euo pipefail
 export ANDROID_SERIAL=emulator-5554
+# Newer command-line tools and emulator releases can default to different AVD roots.
+export ANDROID_USER_HOME="$HOME/.android"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 evidence=out/device
 mkdir -p "$evidence"
@@ -16,7 +21,12 @@ test -c /dev/kvm
 sudo chown "$(id -u)" /dev/kvm
 image='system-images;android-34;google_apis;x86_64'
 sdkmanager --install 'emulator' "$image" >"$evidence/sdk.log" 2>&1
-echo no | avdmanager create avd -n studio -k "$image" -d pixel_5
+echo no | avdmanager create avd -n studio -k "$image" -d pixel_5 --path "$ANDROID_AVD_HOME/studio.avd" >"$evidence/avd.log" 2>&1
+test -s "$ANDROID_AVD_HOME/studio.avd/config.ini"
+if ! test -s "$ANDROID_AVD_HOME/studio.ini"; then
+  printf 'avd.ini.encoding=UTF-8\npath=%s/studio.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/studio.ini"
+fi
+emulator -list-avds | tee -a "$evidence/avd.log" | grep -x studio
 adb start-server
 emulator -avd studio -port 5554 -no-window -noaudio -no-snapshot -no-boot-anim -no-metrics -accel on -gpu swiftshader -camera-back none -cores 2 -memory 2048 >"$evidence/emulator.log" 2>&1 &
 emulator_pid=$!

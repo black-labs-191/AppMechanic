@@ -453,6 +453,7 @@ public final class Desktop {
         while(editHistory.size()>30)editHistory.removeLast();
     }
     private void newProject() throws Exception {
+        if(activeTask!=null&&!activeTask.isDone())throw new IOException("Wait for the current operation to finish.");
         if(!discard())return;
         String name=JOptionPane.showInputDialog(window,"Application name","New Studio project",
             JOptionPane.QUESTION_MESSAGE);
@@ -503,7 +504,9 @@ public final class Desktop {
         if(names.isEmpty())throw new IOException("No saved workspace projects");
         Object selected=JOptionPane.showInputDialog(window,"Choose a project","Workspace",JOptionPane.PLAIN_MESSAGE,
             null,names.toArray(),names.get(0));
-        if(selected==null||!discard())return;
+        if(selected==null)return;
+        if(activeTask!=null&&!activeTask.isDone())throw new IOException("Wait for the current operation to finish.");
+        if(!discard())return;
         String name=selected.toString();
         String data=workspace.load(name);
         editHistory.clear();
@@ -633,9 +636,16 @@ public final class Desktop {
         if(selectedApk==null)throw new IOException("Inspect an APK before importing into Android Studio.");
         AndroidStudioBridge bridge=requireAndroidBridge();
         Path source=selectedApk;
-        String sha=inspectApk(source);
-        String digest=sha.substring(sha.lastIndexOf("SHA-256: ")+8).split("\\s")[0].trim();
-        if(!digest.matches("[0-9a-f]{64}"))throw new IOException("Unable to identify APK source hash.");
+        inspectApk(source);
+        MessageDigest digestAlgorithm=MessageDigest.getInstance("SHA-256");
+        try(InputStream stream=Files.newInputStream(source)){
+            byte[] buffer=new byte[32768];int read;
+            while((read=stream.read(buffer))!=-1)digestAlgorithm.update(buffer,0,read);
+        }
+        StringBuilder digestBuilder=new StringBuilder();
+        for(byte value:digestAlgorithm.digest())
+            digestBuilder.append(String.format(java.util.Locale.ROOT,"%02x",value&255));
+        String digest=digestBuilder.toString();
         Path folder=Path.of(System.getProperty("user.home"),".appmechanic","apk-projects",digest);
         if(Files.exists(folder.resolve("apk-project.json"),LinkOption.NOFOLLOW_LINKS))
             throw new IOException("An Android project already exists for this APK. Use Open Android project.");
@@ -1002,12 +1012,7 @@ public final class Desktop {
             if(file!=null){Files.writeString(file,raw,StandardOpenOption.CREATE_NEW);dirty=false;status.setText("Saved "+file);}
         });
         action("Sign and build APK",this::sign);
-        action("Android adapter",()->{
-            DesktopIntegration.Operation[] choices=DesktopIntegration.Operation.values();
-            Object chosen=JOptionPane.showInputDialog(window,"External Android operations require an installed adapter.",
-                "Android integration",JOptionPane.PLAIN_MESSAGE,null,choices,choices[0]);
-            if(chosen!=null)externalOperation((DesktopIntegration.Operation)chosen);
-        });
+
         JTabbedPane tabs=new JTabbedPane();
         workspaceTabs=tabs;
         tabs.addTab("Visual designer",designer);

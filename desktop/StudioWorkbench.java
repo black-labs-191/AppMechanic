@@ -230,8 +230,7 @@ final class StudioWorkbench extends JPanel {
         final int page=selectedPage;
         change(d->{
             JSONObject item=new JSONObject().put("type",type);
-            if(!type.equals("divider")&&!type.equals("space")&&!type.equals("slider")&&!type.equals("progress"))
-                item.put("text",label);
+            item.put("text",label);
             if(type.equals("button"))item.put("action","count");
             if(type.equals("slider")||type.equals("progress"))item.put("value",50);
             if(type.equals("space"))item.put("padding",16);

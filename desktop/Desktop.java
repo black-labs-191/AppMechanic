@@ -543,6 +543,38 @@ public final class Desktop {
         editHistory.clear();editor.setText(Blueprint.read(json).toString(2));
         workspaceName=name;dirty=false;status.setText("Opened workspace project: "+name);
     }
+    private void planModification() throws Exception {
+        String current=editor.getText();
+        Blueprint.read(current);
+        JTextArea proposed=new JTextArea(current,26,90);
+        proposed.setFont(new Font(Font.MONOSPACED,Font.PLAIN,12));
+        JTabbedPane review=new JTabbedPane();
+        review.addTab("Proposed Studio JSON",new JScrollPane(proposed));
+        JTextArea diff=new JTextArea(20,85);diff.setEditable(false);
+        review.addTab("Modification plan",new JScrollPane(diff));
+        JButton calculate=new JButton("Review changes");
+        JPanel panel=new JPanel(new BorderLayout(6,6));
+        panel.add(review,BorderLayout.CENTER);panel.add(calculate,BorderLayout.SOUTH);
+        panel.setPreferredSize(new Dimension(1000,650));
+        calculate.addActionListener(e->{
+            try{
+                diff.setText(ModificationPlan.summarize(current,proposed.getText()));
+                diff.setCaretPosition(0);review.setSelectedIndex(1);
+            }catch(Exception ex){showFailure("Review modification",ex);}
+        });
+        int response=JOptionPane.showConfirmDialog(window,panel,
+            "Plan and approve Studio modifications",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE);
+        if(response!=JOptionPane.OK_OPTION)return;
+        String next=proposed.getText();
+        String explanation=ModificationPlan.summarize(current,next);
+        if(next.equals(current)){status.setText("No modifications to apply.");return;}
+        JTextArea summary=new JTextArea(explanation,22,75);summary.setEditable(false);
+        int approved=JOptionPane.showConfirmDialog(window,new JScrollPane(summary),
+            "Apply reviewed modifications?",JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE);
+        if(approved!=JOptionPane.YES_OPTION)return;
+        checkpointEditor();editor.setText(Blueprint.read(next).toString(2));
+        dirty=true;status.setText("Approved Studio modifications applied; save to persist.");
+    }
     private void compareRevision() throws Exception {
         if(workspaceName==null)throw new IOException("Open a saved workspace project first");
         java.util.List<String> history=workspace.revisions(workspaceName);
@@ -671,6 +703,7 @@ public final class Desktop {
         action("Workspace save",this::workspaceSave);
         action("History",this::workspaceHistory);
         action("Compare revision",this::compareRevision);
+        action("Plan modifications",this::planModification);
         action("Import ZIP",this::workspaceImport);
         action("Export ZIP",this::workspaceExport);
         action("Undo project edit",this::undoProject);

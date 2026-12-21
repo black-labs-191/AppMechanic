@@ -530,6 +530,22 @@ public final class Desktop {
         Path output=pick("Export portable project ZIP",true);
         if(output!=null){workspace.exportProject(workspaceName,output);status.setText("Exported "+output);}
     }
+    private final StudioWorkbench designer=new StudioWorkbench(json->{
+        checkpointEditor();
+        editor.setText(json);
+        dirty=true;
+        refreshDesigner();
+    });
+    private boolean refreshPending;
+    private void refreshDesigner(){
+        if(refreshPending)return;
+        refreshPending=true;
+        SwingUtilities.invokeLater(()->{
+            refreshPending=false;
+            try{designer.load(editor.getText());}
+            catch(Exception invalid){/* Keep the last valid visual document while JSON is being typed. */}
+        });
+    }
     private final JFrame window=new JFrame("AppMechanic   /   Visual projects");
     private final JTextArea editor=new JTextArea();
     private final JTextArea status=new JTextArea("Open a visual project JSON exported from AppMechanic.",3,70);
@@ -579,9 +595,9 @@ public final class Desktop {
         editor.setFont(new Font(Font.MONOSPACED,Font.PLAIN,15));
         editor.setMargin(new Insets(16,16,16,16));
         editor.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){
-            public void insertUpdate(javax.swing.event.DocumentEvent e){dirty=true;}
-            public void removeUpdate(javax.swing.event.DocumentEvent e){dirty=true;}
-            public void changedUpdate(javax.swing.event.DocumentEvent e){dirty=true;}
+            public void insertUpdate(javax.swing.event.DocumentEvent e){dirty=true;refreshDesigner();}
+            public void removeUpdate(javax.swing.event.DocumentEvent e){dirty=true;refreshDesigner();}
+            public void changedUpdate(javax.swing.event.DocumentEvent e){dirty=true;refreshDesigner();}
         });
         status.setEditable(false);status.setLineWrap(true);status.setWrapStyleWord(true);
         status.setBackground(new Color(227,246,241));status.setMargin(new Insets(10,15,10,15));
@@ -618,12 +634,18 @@ public final class Desktop {
             if(file!=null){Files.writeString(file,raw,StandardOpenOption.CREATE_NEW);dirty=false;status.setText("Saved "+file);}
         });
         action("Sign and build APK",this::sign);
-        window.add(actions,BorderLayout.NORTH);window.add(new JScrollPane(editor));window.add(status,BorderLayout.SOUTH);
+        JTabbedPane tabs=new JTabbedPane();
+        tabs.addTab("Visual designer",designer);
+        tabs.addTab("Studio JSON",new JScrollPane(editor));
+        window.add(new JScrollPane(actions,JScrollPane.VERTICAL_SCROLLBAR_NEVER,JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED),BorderLayout.NORTH);
+        window.add(tabs,BorderLayout.CENTER);
+        window.add(new JScrollPane(status),BorderLayout.SOUTH);
+        refreshDesigner();
         window.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         window.addWindowListener(new java.awt.event.WindowAdapter(){
             public void windowClosing(java.awt.event.WindowEvent e){if(discard())window.dispose();}
         });
-        window.setSize(880,680);window.setLocationRelativeTo(null);window.setVisible(true);
+        window.setSize(1320,820);window.setLocationRelativeTo(null);window.setVisible(true);
     }
     public static void main(String[] args) throws Exception {
         if(args.length==0){SwingUtilities.invokeLater(()->new Desktop().open());return;}

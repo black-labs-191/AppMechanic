@@ -61,6 +61,50 @@ public final class Desktop {
         }finally{Arrays.fill(password,'\0');}
     }
 
+    /** Offline, read-only APK inventory. No APK code is executed. */
+    static String inspectApk(Path source) throws Exception {
+        if(!Files.isRegularFile(source,LinkOption.NOFOLLOW_LINKS))throw new IOException("Choose a regular APK file.");
+        long bytes=Files.size(source);
+        if(bytes==0||bytes>512L*1024*1024)throw new IOException("APK must be between 1 byte and 512 MiB.");
+        int entries=0,dex=0,resources=0,nativeLibraries=0;
+        long expanded=0;
+        boolean manifest=false;
+        java.util.HashSet<String> names=new java.util.HashSet<>();
+        try(java.util.zip.ZipFile zip=new java.util.zip.ZipFile(source.toFile())){
+            Enumeration<? extends java.util.zip.ZipEntry> all=zip.entries();
+            while(all.hasMoreElements()){
+                java.util.zip.ZipEntry entry=all.nextElement();
+                String name=entry.getName();
+                if(name==null||name.startsWith("/")||name.contains("\\")||name.contains("../")
+                    ||name.equals("..")||!names.add(name))
+                    throw new IOException("Unsafe or duplicate APK entry.");
+                if(++entries>25000)throw new IOException("Too many APK entries.");
+                long size=entry.getSize();
+                if(size<0||size>512L*1024*1024)throw new IOException("Unknown or excessive entry size.");
+                expanded+=size;
+                if(expanded>1024L*1024*1024)throw new IOException("APK uncompressed data exceeds 1 GiB.");
+                if(entry.isDirectory())continue;
+                if(name.equals("AndroidManifest.xml"))manifest=true;
+                if(name.matches("classes([0-9]+)?\\.dex"))dex++;
+                if(name.startsWith("res/")||name.equals("resources.arsc"))resources++;
+                if(name.startsWith("lib/")&&name.endsWith(".so"))nativeLibraries++;
+            }
+        }
+        if(!manifest)throw new IOException("Missing AndroidManifest.xml.");
+        MessageDigest digest=MessageDigest.getInstance("SHA-256");
+        try(InputStream in=Files.newInputStream(source)){
+            byte[] buffer=new byte[32768];int n;
+            while((n=in.read(buffer))!=-1)digest.update(buffer,0,n);
+        }
+        StringBuilder hash=new StringBuilder();
+        for(byte value:digest.digest())hash.append(String.format(java.util.Locale.ROOT,"%02x",value&255));
+        return "APK inventory (read-only)\\nFile: "+source.getFileName()+
+            "\\nSize: "+bytes+" bytes\\nEntries: "+entries+
+            "\\nDEX files: "+dex+"\\nResource entries: "+resources+
+            "\\nNative libraries: "+nativeLibraries+
+            "\\nSHA-256: "+hash+"\\nNo APK code was executed.";
+    }
+
     private final JFrame window=new JFrame("AppMechanic   /   Visual projects");
     private final JTextArea editor=new JTextArea();
     private final JTextArea status=new JTextArea("Open a visual project JSON exported from AppMechanic.",3,70);
@@ -125,6 +169,10 @@ public final class Desktop {
             dirty=false;status.setText(summary(raw));
         });
         action("Validate",()->status.setText(summary(editor.getText())));
+        action("Inspect APK",()->{
+            Path source=pick("Select APK to inspect (read-only)",false);
+            if(source!=null)status.setText(inspectApk(source));
+        });
         action("Format",()->editor.setText(Blueprint.read(editor.getText()).toString(2)));
         action("Save a copy",()->{
             String raw=editor.getText();
@@ -143,11 +191,12 @@ public final class Desktop {
     public static void main(String[] args) throws Exception {
         if(args.length==0){SwingUtilities.invokeLater(()->new Desktop().open());return;}
         if(args.length==2 && "--check".equals(args[0])){System.out.println(summary(read(Path.of(args[1]))));return;}
+        if(args.length==2 && "--inspect-apk".equals(args[0])){System.out.println(inspectApk(Path.of(args[1])));return;}
         if(args.length==4 && "--build".equals(args[0])){
             if(System.console()==null)throw new IOException("Interactive terminal required for the keystore password");
             System.out.println(build(read(Path.of(args[1])),Path.of(args[2]),System.console().readPassword("Key password: "),Path.of(args[3])));
             return;
         }
-        throw new IOException("Use --check project.json or --build project.json key.p12 output.apk");
+        throw new IOException("Use --check project.json, --inspect-apk file.apk, or --build project.json key.p12 output.apk");
     }
 }

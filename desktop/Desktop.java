@@ -168,6 +168,7 @@ public final class Desktop {
         String inventory=inspectApk(source);
         apkBrowser.load(source);
         selectedApk=source;
+        apkProjectFolder=null;apkProjectId=null;apkRevisionId=null;pendingApkFingerprint=null;
         if(workspaceTabs!=null)workspaceTabs.setSelectedComponent(apkBrowser);
         status.setText(inventory+"\nStudio project remains separate; APK contents are read-only.");
     }
@@ -592,6 +593,116 @@ public final class Desktop {
         dirty=true;
         status.setText("Reviewed proposal applied to editor. Save to create a persistent revision.");
     }
+    private AndroidStudioBridge requireAndroidBridge() throws IOException {
+        if(androidBridge!=null)return androidBridge;
+        String root=preferences.get("androidEngineRoot","");
+        if(root.isBlank())throw new IOException("Configure the Android engine checkout first.");
+        androidBridge=new AndroidStudioBridge(Path.of(root),preferences.get("pythonExecutable","python"));
+        return androidBridge;
+    }
+    private AndroidStudioBridge.Events engineEvents(){
+        return new AndroidStudioBridge.Events(){
+            public void progress(String stage){SwingUtilities.invokeLater(()->status.setText("Android engine · "+stage));}
+            public boolean cancelled(){return Thread.currentThread().isInterrupted();}
+        };
+    }
+    private void configureAndroidEngine() throws Exception {
+        JFileChooser chooser=new JFileChooser();
+        chooser.setDialogTitle("Select the checkout containing engineering/apk_engine/studio_cli.py");
+        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if(chooser.showOpenDialog(window)!=JFileChooser.APPROVE_OPTION)return;
+        String python=JOptionPane.showInputDialog(window,"Python executable (absolute path recommended)",
+            preferences.get("pythonExecutable","python"));
+        if(python==null||python.isBlank())return;
+        AndroidStudioBridge next=new AndroidStudioBridge(chooser.getSelectedFile().toPath(),python);
+        androidBridge=next;
+        preferences.put("androidEngineRoot",chooser.getSelectedFile().getAbsolutePath());
+        preferences.put("pythonExecutable",python);
+        status.setText("Android Studio engine configured. No APK has been modified.");
+    }
+    private void acceptApkCatalog(JSONObject catalog,Path folder) throws IOException {
+        String projectId=catalog.optString("projectId");
+        String revisionId=catalog.optString("revisionId");
+        if(!projectId.matches("apk:[0-9a-f]{64}")||!revisionId.matches("sha256:[0-9a-f]{64}")||
+            !projectId.substring(4).equals(revisionId.substring(7)))
+            throw new IOException("Android engine returned inconsistent project identity.");
+        apkProjectFolder=folder;apkProjectId=projectId;apkRevisionId=revisionId;
+        pendingApkFingerprint=null;
+    }
+    private void createAndroidProject() throws Exception {
+        if(selectedApk==null)throw new IOException("Inspect an APK before importing into Android Studio.");
+        AndroidStudioBridge bridge=requireAndroidBridge();
+        Path source=selectedApk;
+        String sha=inspectApk(source);
+        String digest=sha.substring(sha.lastIndexOf("SHA-256: ")+8).split("\\s")[0].trim();
+        if(!digest.matches("[0-9a-f]{64}"))throw new IOException("Unable to identify APK source hash.");
+        Path folder=Path.of(System.getProperty("user.home"),".appmechanic","apk-projects",digest);
+        if(Files.exists(folder.resolve("apk-project.json"),LinkOption.NOFOLLOW_LINKS))
+            throw new IOException("An Android project already exists for this APK. Use Open Android project.");
+        background("Import APK into Android project",()->{
+            JSONObject result=bridge.run("create",folder,source,null,null,engineEvents());
+            SwingUtilities.invokeLater(()->{
+                try{acceptApkCatalog(result,folder);status.setText("Android project imported: "+apkProjectId);}
+                catch(Exception error){showFailure("Android import",error);}
+            });
+            return "Imported immutable Android project "+result.optString("projectId");
+        });
+    }
+    private void openAndroidProject() throws Exception {
+        AndroidStudioBridge bridge=requireAndroidBridge();
+        JFileChooser chooser=new JFileChooser();
+        chooser.setDialogTitle("Open an Android APK project folder");
+        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if(chooser.showOpenDialog(window)!=JFileChooser.APPROVE_OPTION)return;
+        Path folder=chooser.getSelectedFile().toPath();
+        background("Open Android project",()->{
+            JSONObject result=bridge.run("catalog",folder,null,null,null,engineEvents());
+            SwingUtilities.invokeLater(()->{
+                try{acceptApkCatalog(result,folder);status.setText("Android project: "+apkProjectId);}
+                catch(Exception error){showFailure("Open Android project",error);}
+            });
+            return "Opened Android project "+result.optString("projectId");
+        });
+    }
+    private void reviewAndroidChanges() throws Exception {
+        if(apkProjectFolder==null)throw new IOException("Import or open an Android APK project first.");
+        AndroidStudioBridge bridge=requireAndroidBridge();
+        JTextArea input=new JTextArea("[\n  {\"type\":\"string\",\"name\":\"app_name\",\"before\":\"Old\",\"after\":\"New\"}\n]",15,75);
+        input.setFont(new Font(Font.MONOSPACED,Font.PLAIN,12));
+        if(JOptionPane.showConfirmDialog(window,new JScrollPane(input),
+            "Propose APK changes (JSON array; review before approval)",
+            JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)!=JOptionPane.OK_OPTION)return;
+        org.json.JSONArray changes=new org.json.JSONArray(input.getText());
+        if(changes.length()==0||changes.length()>100)throw new IOException("Provide 1–100 proposed changes.");
+        Path folder=apkProjectFolder;
+        String identity=apkProjectId,revision=apkRevisionId;
+        pendingApkFingerprint=null;
+        background("Review Android modification plan",()->{
+            JSONObject proposal=bridge.run("select",folder,null,changes,null,engineEvents());
+            String fingerprint=proposal.getString("fingerprint");
+            JSONObject plan=proposal.getJSONObject("plan");
+            if(!fingerprint.matches("[0-9a-f]{64}"))throw new IOException("Invalid plan fingerprint.");
+            SwingUtilities.invokeLater(()->{
+                if(!folder.equals(apkProjectFolder)||!identity.equals(apkProjectId)||!revision.equals(apkRevisionId)){
+                    status.setText("Project changed during plan review. Approval discarded.");return;
+                }
+                JTextArea report=new JTextArea("Project: "+identity+"\nRevision: "+revision+
+                    "\nPlan fingerprint: "+fingerprint+"\n\n"+plan.toString(2),25,85);
+                report.setEditable(false);report.setCaretPosition(0);
+                int decision=JOptionPane.showConfirmDialog(window,new JScrollPane(report),
+                    "Review exact Android plan — approve?",JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE);
+                if(decision!=JOptionPane.YES_OPTION){status.setText("Android proposal remains unapproved.");return;}
+                pendingApkFingerprint=fingerprint;
+                background("Approve reviewed Android plan",()->{
+                    JSONObject approved=bridge.run("approve",folder,null,null,fingerprint,engineEvents());
+                    if(!approved.optBoolean("approved")||!fingerprint.equals(approved.optString("planSha256")))
+                        throw new IOException("Android engine did not confirm exact plan approval.");
+                    return "Approved Android plan "+approved.optString("proposalId")+" for "+identity;
+                });
+            });
+            return "Android plan reviewed; waiting for explicit decision.";
+        });
+    }
     private void externalOperation(DesktopIntegration.Operation operation) throws Exception {
         if(externalAdapter==null||!externalAdapter.supports(operation))
             throw new IOException("No installed Android adapter supports "+operation+
@@ -690,6 +801,11 @@ public final class Desktop {
     private Path selectedApk;
     private JTabbedPane workspaceTabs;
     private DesktopIntegration externalAdapter;
+    private AndroidStudioBridge androidBridge;
+    private Path apkProjectFolder;
+    private String apkProjectId;
+    private String apkRevisionId;
+    private String pendingApkFingerprint;
     private final JProgressBar taskProgress=new JProgressBar();
     private final JButton taskCancel=new JButton("Cancel operation");
     private SwingWorker<String,Void> activeTask;
@@ -824,6 +940,10 @@ public final class Desktop {
         action("History",this::openRevisionComparison);
         action("Plan modifications",this::planModification);
         action("Review proposal file",this::importReviewedProposal);
+        action("Configure Android engine",this::configureAndroidEngine);
+        action("Import APK project",this::createAndroidProject);
+        action("Open Android project",this::openAndroidProject);
+        action("Review Android changes",this::reviewAndroidChanges);
         action("Import ZIP",this::workspaceImport);
         action("Export ZIP",this::workspaceExport);
         action("Undo project edit",this::undoProject);

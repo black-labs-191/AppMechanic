@@ -15,6 +15,7 @@ from engineering.ai_security import project_context
 from engineering.ai_provider import request_ai
 from engineering.ai_proposals import save_proposal
 from engineering.ai_transactions import recover
+from engineering.project import Project
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,13 @@ class AIBridge:
             return BridgeError("invalid_request", "Action required").payload()
         action = request["action"]
         try:
+            if action in ("catalog", "source_propose", "visual_suggest", "visual_propose",
+                          "proposal_from_plan", "workflow_create"):
+                project = Project(Path(request["source"]))
+                if request.get("project") is not None and request["project"] != project.package:
+                    raise ValueError("Project identity mismatch")
+                if request.get("revision") is not None and request["revision"] != project.revision:
+                    raise ValueError("Project revision mismatch")
             if action == "catalog":
                 result = targets(request["source"])
             elif action == "source_propose":
@@ -73,12 +81,21 @@ class AIBridge:
                 result = cancel_run(self.store, request["run_id"])
             elif action == "proposal_review":
                 result = review(self.store, request["proposal_id"], include_diff=True)
+                if request.get("project") is not None and request["project"] != result["project"]:
+                    raise ValueError("Project identity mismatch")
+                if request.get("revision") is not None and request["revision"] != result["revision"]:
+                    raise ValueError("Project revision mismatch")
                 result = {**result, "review_fingerprint": fingerprint(result)}
             elif action == "proposal_cancel":
                 result = cancel(self.store, request["proposal_id"])
             elif action == "proposal_apply":
                 if request.get("approved") is not True:
                     raise PermissionError("Explicit user approval required")
+                current = review(self.store, request["proposal_id"], include_diff=True)
+                if request.get("project") is not None and request["project"] != current["project"]:
+                    raise ValueError("Project identity mismatch")
+                if request.get("revision") is not None and request["revision"] != current["revision"]:
+                    raise ValueError("Project revision mismatch")
                 result = approve(self.store, request["proposal_id"], request["destination"],
                                  request.get("review_fingerprint"))
             elif action == "proposal_rollback":

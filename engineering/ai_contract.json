@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "transport": "trusted-local-IPC",
   "actions": {
     "catalog": {
@@ -29,7 +29,8 @@
         "action",
         "source",
         "files",
-        "instruction"
+        "instruction",
+        "disclosure_approved"
       ],
       "result": "pending durable proposal"
     },
@@ -76,7 +77,8 @@
       "request": [
         "action",
         "source",
-        "steps"
+        "steps",
+        "disclosure_approved"
       ]
     },
     "workflow_resume": {
@@ -124,6 +126,7 @@
     "Review diff and use returned fingerprint for explicit proposal_apply.",
     "No automatic build, signing, source overwrite or rollback.",
     "Provider file disclosure must be user-authorized; secret detection is heuristic.",
-    "Proposal application fingerprint is verified under the proposal transaction lock."
+    "Proposal application fingerprint is verified under the proposal transaction lock.",
+    "Host source disclosure requests require disclosure_approved=true, independent of edit approval."
   ]
 }

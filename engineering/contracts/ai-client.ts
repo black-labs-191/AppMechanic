@@ -13,14 +13,15 @@ export type Proposal = {
 export type ResourceChange = { file: string; kind: "string" | "color"; name: string; before: string; after: string };
 export type ResourcePlan = { tool: "resources.build"; project: string; revision: Revision; changes: ResourceChange[] };
 export type WorkflowStep = { id: string; files: string[]; instruction: string; depends_on: string[] };
+export type ProjectPrecondition = { project?: string; revision?: Revision };
 export type AIRequest =
-  | { action: "catalog"; source: string }
-  | { action: "visual_suggest" | "visual_propose"; source: string; instruction: string }
-  | { action: "source_propose"; source: string; files: string[]; instruction: string }
-  | { action: "proposal_from_plan"; source: string; plan: ResourcePlan }
-  | { action: "proposal_review" | "proposal_cancel" | "proposal_rollback"; proposal_id: ProposalId; approved?: boolean }
-  | { action: "proposal_apply"; proposal_id: ProposalId; destination: string; approved: true; review_fingerprint: string }
-  | { action: "workflow_create"; source: string; steps: WorkflowStep[] }
+  | ({ action: "catalog"; source: string } & ProjectPrecondition)
+  | ({ action: "visual_suggest" | "visual_propose"; source: string; instruction: string } & ProjectPrecondition)
+  | ({ action: "source_propose"; source: string; files: string[]; instruction: string; disclosure_approved: true } & ProjectPrecondition)
+  | ({ action: "proposal_from_plan"; source: string; plan: ResourcePlan } & ProjectPrecondition)
+  | ({ action: "proposal_review" | "proposal_cancel" | "proposal_rollback"; proposal_id: ProposalId; approved?: boolean } & ProjectPrecondition)
+  | ({ action: "proposal_apply"; proposal_id: ProposalId; destination: string; approved: true; review_fingerprint: string } & ProjectPrecondition)
+  | ({ action: "workflow_create"; source: string; steps: WorkflowStep[]; disclosure_approved: true } & ProjectPrecondition)
   | { action: "workflow_resume" | "workflow_status" | "workflow_cancel"; run_id: RunId }
   | { action: "recovery_status" };
 export type AIResult<T = unknown> =
@@ -42,5 +43,6 @@ export async function reviewThenApply(
   if (!(await confirm(proposal)))
     return { ok: false, error: { code: "not_approved", message: "User declined proposal", retryable: false } };
   return transport.dispatch({ action: "proposal_apply", proposal_id: id, destination,
-    approved: true, review_fingerprint: proposal.review_fingerprint });
+    approved: true, review_fingerprint: proposal.review_fingerprint,
+    project: proposal.project, revision: proposal.revision });
 }

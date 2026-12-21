@@ -9,6 +9,8 @@ from .archive import ApkError, sha256, validate
 from .manifest_edit import edit_manifest, validate_change
 from .tools import APKTOOL, TOOLS, execute, verify, align_check
 from .recovery import compare_structure
+from .operations import run, StageError
+from .importer import check_standalone
 
 NAME = re.compile(r"[a-z][a-z0-9_]*\Z")
 COLOR = re.compile(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?\Z")
@@ -62,13 +64,14 @@ def edit_decoded(root, changes):
         raise ApkError("Default resource not found: " + str(sorted(set(requested) - set(found))))
     return found
 
-def rebuild(apk, request, output, keystore, store_password, key_alias, key_password, approve=False):
+def rebuild(apk, request, output, keystore, store_password, key_alias, key_password, approve=False, cancellation=None):
     if not approve: raise PermissionError("Explicit approval required")
     apk, output, keystore = (Path(x).resolve() for x in (apk, output, keystore))
     if not keystore.is_file() or not key_alias or not store_password or not key_password:
         raise ApkError("Signing credentials or keystore missing")
     if not isinstance(request, dict) or "changes" not in request:
         raise ApkError("Invalid plan")
+    check_standalone(apk)
     expected = plan(apk, request["changes"])
     if request != expected: raise ApkError("Plan changed or APK revision mismatch")
     if output == apk or output.exists(): raise ApkError("Output must be a new path")
@@ -79,7 +82,7 @@ def rebuild(apk, request, output, keystore, store_password, key_alias, key_passw
     with tempfile.TemporaryDirectory(prefix="appmechanic-") as work:
         root = Path(work)
         decoded = root / "decoded"
-        execute([*APKTOOL, "d", "-f", "-o", decoded, apk], timeout=300)
+        run([*APKTOOL, "d", "-f", "-o", decoded, apk], stage="decode", cancellation=cancellation)
         # Apktool output is untrusted: prohibit symlinks throughout the decoded tree.
         for entry in decoded.rglob("*"):
             if entry.is_symlink(): raise ApkError("Decoded symlink unsupported")
@@ -87,33 +90,36 @@ def rebuild(apk, request, output, keystore, store_password, key_alias, key_passw
         if resource_changes: edited.update(edit_decoded(decoded, resource_changes))
         if manifest_changes: edited["manifest"] = edit_manifest(decoded, manifest_changes)
         unsigned, aligned, signed = (root / name for name in ("unsigned.apk", "aligned.apk", "signed.apk"))
-        execute([*APKTOOL, "b", decoded, "-o", unsigned], timeout=300)
-        execute([TOOLS / "zipalign", "-f", "-p", "4", unsigned, aligned])
+        if cancellation: cancellation.check()
+        run([*APKTOOL, "b", decoded, "-o", unsigned], stage="build", cancellation=cancellation)
+        run([TOOLS / "zipalign", "-f", "-p", "4", unsigned, aligned], stage="align", cancellation=cancellation)
         align_check(aligned)
         env = os.environ.copy()
         env["APPMECHANIC_STORE_PASS"] = store_password
         env["APPMECHANIC_KEY_PASS"] = key_password
-        try:
-            result = subprocess.run(
-                [str(TOOLS / "apksigner"), "sign", "--ks", str(keystore),
-                 "--ks-key-alias", key_alias, "--ks-pass", "env:APPMECHANIC_STORE_PASS",
-                 "--key-pass", "env:APPMECHANIC_KEY_PASS", "--out", str(signed), str(aligned)],
-                env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT, timeout=180, check=False)
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            raise ApkError("Signing failed to launch or timed out") from exc
-        if result.returncode: raise ApkError("Signing failed: " + result.stdout.decode("utf-8", "replace")[-1000:])
+        run([TOOLS / "apksigner", "sign", "--ks", keystore,
+             "--ks-key-alias", key_alias, "--ks-pass", "env:APPMECHANIC_STORE_PASS",
+             "--key-pass", "env:APPMECHANIC_KEY_PASS", "--out", signed, aligned],
+            stage="sign", cancellation=cancellation, timeout=180, env=env)
         signature = verify(signed)
         align_check(signed)
         validate(signed)
         invariants = compare_structure(apk, signed, request["changes"])
         if sha256(apk) != expected["sourceSha256"]:
             raise ApkError("Source APK changed during rebuild")
+        if cancellation: cancellation.check()
         output.parent.mkdir(parents=True, exist_ok=True)
         # Exclusive creation ensures concurrent jobs cannot overwrite an existing artifact.
-        with signed.open("rb") as src, output.open("xb") as dest:
-            while block := src.read(1024 * 1024):
-                dest.write(block)
+        try:
+            with signed.open("rb") as src, output.open("xb") as dest:
+                while block := src.read(1024 * 1024):
+                    if cancellation: cancellation.check()
+                    dest.write(block)
+                dest.flush()
+                os.fsync(dest.fileno())
+        except BaseException:
+            output.unlink(missing_ok=True)
+            raise
     return {"output": str(output), "sha256": sha256(output),
             "sourceSha256": expected["sourceSha256"], "edited": edited,
             "signature": signature[-3000:], "invariants": invariants}

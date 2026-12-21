@@ -622,6 +622,17 @@ public final class Desktop {
         editHistory.clear();editor.setText(Blueprint.read(data).toString(2));
         workspaceName=name;dirty=false;status.setText("Imported workspace project: "+name);
     }
+    private void openRevisionComparison() throws Exception {
+        if(workspaceName==null)throw new IOException("Save or open a workspace project first.");
+        java.util.List<String> versions=workspace.revisions(workspaceName);
+        if(versions.isEmpty())throw new IOException("No previous revisions. Save changes to create history.");
+        String[] choices={"Compare with revision","Restore revision"};
+        Object selection=JOptionPane.showInputDialog(window,"Review a previous project version",
+            "Revision manager",JOptionPane.PLAIN_MESSAGE,null,choices,choices[0]);
+        if(selection==null)return;
+        if(selection.equals(choices[0]))compareRevision();
+        else workspaceHistory();
+    }
     private void workspaceExport() throws Exception {
         if(workspaceName==null)throw new IOException("Save the project to workspace first");
         if(dirty)throw new IOException("Save workspace changes before export");
@@ -751,7 +762,7 @@ public final class Desktop {
         action("Workspace open",this::workspaceOpen);
         action("Project explorer",this::browseWorkspace);
         action("Workspace save",this::workspaceSave);
-        action("History",this::workspaceHistory);
+        action("History",this::openRevisionComparison);
         action("Compare revision",this::compareRevision);
         action("Plan modifications",this::planModification);
         action("Import ZIP",this::workspaceImport);
@@ -768,9 +779,36 @@ public final class Desktop {
         });
         action("Validate",()->status.setText(summary(editor.getText())));
         action("Visual preview",this::previewProject);
+        action("Workspace workflow",()->{
+            String[] steps={"New project","Open project","Inspect APK","Visual designer","Preview","Review modifications","Revision history","Export ZIP","Build signed APK"};
+            Object selected=JOptionPane.showInputDialog(window,"Choose a workspace step",
+                "AppMechanic desktop workflow",JOptionPane.PLAIN_MESSAGE,null,steps,steps[0]);
+            if(selected==null)return;
+            switch(selected.toString()){
+                case "New project":newProject();break;
+                case "Open project":workspaceOpen();break;
+                case "Inspect APK":inspectSelectedApk();break;
+                case "Visual designer":status.setText("Use the Visual designer tab to edit screens and properties.");break;
+                case "Preview":previewProject();break;
+                case "Review modifications":planModification();break;
+                case "Revision history":openRevisionComparison();break;
+                case "Export ZIP":workspaceExport();break;
+                case "Build signed APK":sign();break;
+            }
+        });
         action("Visual editor",this::editProject);
         action("Control properties",this::editSelectedControl);
-        action("Browse APK files",this::showApkContents);
+        action("Browse APK files",()->{
+            if(selectedApk==null){showApkContents();return;}
+            Object[] choices={"Current APK","Choose another APK","Cancel"};
+            int choice=JOptionPane.showOptionDialog(window,"Selected APK: "+selectedApk.getFileName(),
+                "APK explorer",JOptionPane.DEFAULT_OPTION,JOptionPane.QUESTION_MESSAGE,null,choices,choices[0]);
+            if(choice==1)showApkContents();
+            if(choice==0){
+                String filter=JOptionPane.showInputDialog(window,"Filter APK entry names (optional)","");
+                if(filter!=null){Path source=selectedApk;background("Browse APK entries",()->listApkEntries(source,filter));}
+            }
+        });
         action("Inspect APK",this::inspectSelectedApk);
         action("Format",()->editor.setText(Blueprint.read(editor.getText()).toString(2)));
         action("Save a copy",()->{

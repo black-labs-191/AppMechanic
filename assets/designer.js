@@ -66,8 +66,9 @@ function applyVisualProposal(proposal){
  visualRevision++;
  return staged.size;
 }
-function reviewVisualProposal(proposal){const staged=validateVisualProposal(proposal);return {proposal:copyModel(proposal),revision:visualRevision,fingerprints:[...staged.keys()].map(path=>[path,JSON.stringify(layouts.get(path).model)]),screens:[...staged.keys()]};}
-function applyReviewedVisualProposal(review){if(!review||review.revision!==visualRevision||review.fingerprints.some(([path,value])=>JSON.stringify(layouts.get(path)?.model)!==value))throw Error('Proposal review is stale');return applyVisualProposal(review.proposal);}
+const reviewedVisualProposals=new WeakSet();
+function reviewVisualProposal(proposal){const staged=validateVisualProposal(proposal);const review={proposal:copyModel(proposal),revision:visualRevision,fingerprints:[...staged.keys()].map(path=>[path,JSON.stringify(layouts.get(path).model)]),screens:[...staged.keys()]};reviewedVisualProposals.add(review);return review;}
+function applyReviewedVisualProposal(review){if(!review||!reviewedVisualProposals.has(review)||review.revision!==visualRevision||review.fingerprints.some(([path,value])=>JSON.stringify(layouts.get(path)?.model)!==value))throw Error('Proposal review is stale');reviewedVisualProposals.delete(review);return applyVisualProposal(review.proposal);}
 const VisualEditorBridge=Object.freeze({
   version:1,
   exportProject:()=>copyModel(visualDocument()),
@@ -80,7 +81,7 @@ const VisualEditorBridge=Object.freeze({
   listScreens:()=>[...layouts.values()].map(d=>({id:screenId(d.path),path:d.path,name:d.name,popup:d.model.popup,hidden:d.model.hidden})),
   getScreen:path=>{const d=layouts.get(path);return d?copyModel({id:screenId(path),path,name:d.name,model:canonicalModel(d.model,path)}):null;}
 });
-function importVisualDocument(doc){const incoming=validateVisualDocument(doc);if(layouts.size+incoming.filter(d=>!layouts.has(d.path)).length>40)throw Error('Maximum 40 screens');for(const d of incoming)if(layouts.has(d.path)&&modified(layouts.get(d.path)))throw Error('Edited screen conflict: '+d.path);incoming.forEach(d=>layouts.set(d.path,d));visualRevision++;if(canvas&&layouts.has(canvas.path)){canvas=layouts.get(canvas.path);undoStack=[];redoStack=[];screenHistory.delete(canvas.path);selectRows(canvas.model.rows.length?[0]:[]);paint();}return incoming.length;}
+function importVisualDocument(doc){const incoming=validateVisualDocument(doc);if(layouts.size+incoming.filter(d=>!layouts.has(d.path)).length>40)throw Error('Maximum 40 screens');for(const d of incoming)if(layouts.has(d.path)&&modified(layouts.get(d.path)))throw Error('Edited screen conflict: '+d.path);incoming.forEach(d=>{layouts.set(d.path,d);screenHistory.delete(d.path);});visualRevision++;if(canvas&&layouts.has(canvas.path)){canvas=layouts.get(canvas.path);undoStack=[];redoStack=[];selectRows(canvas.model.rows.length?[0]:[]);paint();}return incoming.length;}
 
 function moveSelectedRows(destination){const rows=canvas.model.rows,indices=[...selectedRows].sort((a,b)=>a-b);if(!indices.length||destination<0||destination>rows.length)return;const group=indices.map(i=>rows[i]);const insertion=destination-indices.filter(i=>i<destination).length;if(indices.every((v,i)=>v===indices[0]+i)&&insertion===indices[0])return;editRows(items=>{const rest=items.filter((_,i)=>!selectedRows.has(i));items.splice(0,items.length,...rest.slice(0,insertion),...group,...rest.slice(insertion));selectRows(group.map((_,i)=>insertion+i));});}
 

@@ -58,3 +58,7 @@ A screen ID is derived deterministically from its immutable layout path and is i
 ## Round 6 integration approval contract
 
 `reviewProposal(proposal)` validates and returns an in-memory review snapshot; `applyReviewedProposal(review)` rechecks the revision and fingerprints before applying. The host MUST show the review to a human and call apply only after explicit confirmation. This is not cryptographic authorization: never accept serialized reviews from an untrusted AI client. Proposals address screens by either layout path or stable `screen_...` ID. Canonical paths remain storage keys. Generated IDs for inserted controls are session-unique. Native navigation, popup execution, Android rebuilding and Windows file transport remain separate host responsibilities.
+
+## Round 6 legacy drafts and replay protection
+
+Saved project drafts continue to accept records without `id`, while rejecting duplicate paths and incorrect supplied screen IDs. Importing a replacement screen clears that screen's old undo/redo history, including when it was not currently open. Review objects are registered in a private WeakSet and consumed once when applied; fabricated JSON review objects and repeated application are rejected. This only protects the in-process adapter; the Windows/Android coordinator must still implement the visible approval decision and any persistent transaction log. Preview presets and popup rendering remain unchanged.

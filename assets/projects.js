@@ -108,8 +108,9 @@ const projectDesk=(()=>{
   }
   function drafts(list=[]){
     if(!Array.isArray(list)||list.length>40)throw Error('Invalid saved layout list.');
-    return list.map(({path,name,model,original,custom})=>{
-      if(typeof path!=='string'||typeof name!=='string')throw Error('Invalid saved layout.');
+    const seen=new Set();return list.map(({path,name,model,original,custom,id})=>{
+      if(typeof path!=='string'||!path||path.length>240||typeof name!=='string'||name.length>240||seen.has(path))throw Error('Invalid saved layout.');
+       if(id!==undefined&&id!==screenId(path))throw Error('Invalid saved screen ID.');seen.add(path);
       return {path,name,model:canonicalModel(model,path),original:canonicalModel(original,path),custom:!!custom};
     });
   }

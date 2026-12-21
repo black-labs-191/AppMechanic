@@ -10,6 +10,7 @@ from .dex import inspect_dex
 from .modify import plan, rebuild
 from .recovery import failure
 from .operations import Cancellation, StageError
+from .identity import project_id, revision_id, proposal_id, approval_record, require_approval
 
 FORMAT = "appmechanic.apk-project.v1"
 
@@ -37,6 +38,8 @@ def open_project(folder):
     apk = root / "originals" / (digest + ".apk")
     if not apk.is_file() or sha256(apk) != digest:
         raise ApkError("Immutable original snapshot missing or changed")
+    record.setdefault("projectId", project_id(digest))
+    record.setdefault("revisionId", revision_id(digest))
     return root, record, apk
 
 def create_project(source, folder):
@@ -49,7 +52,9 @@ def create_project(source, folder):
     package = next((a["value"] for a in manifest["attributes"]
                     if a["element"] == "manifest" and a["name"] == "package"), None)
     record = {"format": FORMAT, "projectType": "apk", "sourceSha256": imported["sha256"],
-              "package": package, "revision": imported["sha256"], "plan": None,
+              "package": package, "revision": imported["sha256"],
+              "projectId": project_id(imported["sha256"]),
+              "revisionId": revision_id(imported["sha256"]), "plan": None,
               "approval": None, "exports": []}
     atomic_json(root / "apk-project.json", record)
     return catalog(root)
@@ -57,7 +62,9 @@ def create_project(source, folder):
 def catalog(folder):
     root, record, apk = open_project(folder)
     binary = inspect_binary(apk)
-    return {"project": record["package"], "projectType": "apk", "format": FORMAT,
+    return {"project": record["package"], "projectId": record["projectId"],
+            "revisionId": record["revisionId"], "proposalId": proposal_id(record["plan"]) if record["plan"] else None,
+            "projectType": "apk", "format": FORMAT,
             "revision": record["revision"], "source": str(apk),
             "manifest": binary["manifest"], "resourceTable": binary["resourcesArsc"],
             "dex": inspect_dex(apk), "plan": record["plan"],
@@ -81,9 +88,10 @@ def approve_plan(folder, expected_sha256):
     fingerprint = hashlib.sha256(canonical).hexdigest()
     if expected_sha256 != fingerprint:
         raise PermissionError("Plan fingerprint does not match displayed proposal")
-    record["approval"] = fingerprint
+    record["approval"] = approval_record(proposal, record["projectId"], record["revisionId"])
     atomic_json(root / "apk-project.json", record)
-    return {"approved": True, "planSha256": fingerprint}
+    return {"approved": True, "planSha256": fingerprint,
+            "proposalId": proposal_id(proposal), "approval": record["approval"]}
 
 def export_project(folder, output, keystore, store_password, alias, key_password, *, cancellation=None, progress=None):
     root, record, apk = open_project(folder)
@@ -92,8 +100,7 @@ def export_project(folder, output, keystore, store_password, alias, key_password
         raise ApkError("No selected modification plan")
     import hashlib
     fingerprint = hashlib.sha256(json.dumps(proposal, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    if record.get("approval") != fingerprint:
-        raise PermissionError("Explicit approval of current plan required")
+    require_approval(record, proposal)
     if progress: progress({"stage": "preflight", "status": "running"})
     if proposal != plan(apk, proposal["changes"]):
         raise ApkError("Source or modification plan changed")
@@ -108,7 +115,8 @@ def export_project(folder, output, keystore, store_password, alias, key_password
         raise
     if progress: progress({"stage": "verify", "status": "complete"})
     record["exports"].append({"path": result["output"], "sha256": result["sha256"],
-                              "planSha256": fingerprint})
+                              "planSha256": fingerprint, "proposalId": proposal_id(proposal),
+                              "revisionId": record["revisionId"]})
     atomic_json(root / "apk-project.json", record)
     if progress: progress({"stage": "export", "status": "complete", "output": result["output"]})
     return result

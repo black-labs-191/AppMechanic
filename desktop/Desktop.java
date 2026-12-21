@@ -574,6 +574,45 @@ public final class Desktop {
         editHistory.clear();editor.setText(Blueprint.read(json).toString(2));
         workspaceName=name;dirty=false;status.setText("Opened workspace project: "+name);
     }
+    private void importReviewedProposal() throws Exception {
+        Path source=pick("Open proposed Studio JSON for review",false);
+        if(source==null)return;
+        String proposed=read(source);
+        String original=editor.getText();
+        String report=ModificationPlan.summarize(original,proposed);
+        JTextArea details=new JTextArea(report,24,82);
+        details.setEditable(false);details.setCaretPosition(0);
+        int choice=JOptionPane.showConfirmDialog(window,new JScrollPane(details),
+            "External proposal — review before applying",JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE);
+        if(choice!=JOptionPane.YES_OPTION)return;
+        if(original.equals(proposed)){status.setText("Proposal matches the current project.");return;}
+        checkpointEditor();editor.setText(Blueprint.read(proposed).toString(2));
+        dirty=true;
+        status.setText("Reviewed proposal applied to editor. Save to create a persistent revision.");
+    }
+    private void externalOperation(DesktopIntegration.Operation operation) throws Exception {
+        if(externalAdapter==null||!externalAdapter.supports(operation))
+            throw new IOException("No installed Android adapter supports "+operation+
+                ". Studio build/sign and ZIP export are separate built-in operations. See ROUND5_ADAPTERS.md.");
+        if(selectedApk==null)throw new IOException("Inspect and select an APK before requesting "+operation+".");
+        if(workspaceName==null)throw new IOException("Save the Studio project before requesting "+operation+".");
+        if(dirty)throw new IOException("Save pending Studio changes before invoking an external adapter.");
+        Path output=pick("Choose a NEW output destination for "+operation,true);
+        if(output==null)return;
+        if(Files.exists(output,LinkOption.NOFOLLOW_LINKS))throw new IOException("Destination already exists.");
+        DesktopIntegration adapter=externalAdapter;
+        DesktopIntegration.Request request=new DesktopIntegration.Request(operation,selectedApk,
+            Path.of(System.getProperty("user.home"),".appmechanic","projects",workspaceName),output,null);
+        background(operation.toString(),()->{
+            DesktopIntegration.Result result=adapter.execute(request,new DesktopIntegration.Progress(){
+                public void report(String stage,int percent){
+                    SwingUtilities.invokeLater(()->status.setText(stage+" ("+percent+"%)"));
+                }
+                public boolean cancelled(){return Thread.currentThread().isInterrupted();}
+            });
+            return result.description+(result.artifact==null?"":" · "+result.artifact);
+        });
+    }
     private void planModification() throws Exception {
         String current=editor.getText();
         Blueprint.read(current);
@@ -648,6 +687,7 @@ public final class Desktop {
     }
     private Path selectedApk;
     private JTabbedPane workspaceTabs;
+    private DesktopIntegration externalAdapter;
     private final JProgressBar taskProgress=new JProgressBar();
     private final JButton taskCancel=new JButton("Cancel operation");
     private SwingWorker<String,Void> activeTask;
@@ -770,6 +810,7 @@ public final class Desktop {
         action("Workspace save",this::workspaceSave);
         action("History",this::openRevisionComparison);
         action("Plan modifications",this::planModification);
+        action("Review proposal file",this::importReviewedProposal);
         action("Import ZIP",this::workspaceImport);
         action("Export ZIP",this::workspaceExport);
         action("Undo project edit",this::undoProject);
@@ -815,6 +856,12 @@ public final class Desktop {
             if(file!=null){Files.writeString(file,raw,StandardOpenOption.CREATE_NEW);dirty=false;status.setText("Saved "+file);}
         });
         action("Sign and build APK",this::sign);
+        action("Android adapter",()->{
+            DesktopIntegration.Operation[] choices=DesktopIntegration.Operation.values();
+            Object chosen=JOptionPane.showInputDialog(window,"External Android operations require an installed adapter.",
+                "Android integration",JOptionPane.PLAIN_MESSAGE,null,choices,choices[0]);
+            if(chosen!=null)externalOperation((DesktopIntegration.Operation)chosen);
+        });
         JTabbedPane tabs=new JTabbedPane();
         workspaceTabs=tabs;
         tabs.addTab("Visual designer",designer);

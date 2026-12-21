@@ -514,6 +514,35 @@ public final class Desktop {
         checkpointEditor();editor.setText(Blueprint.read(data).toString(2));dirty=true;
         status.setText("Revision loaded; save to keep the restoration.");
     }
+    private void browseWorkspace() throws Exception {
+        java.util.List<String> names=workspace.list();
+        if(names.isEmpty())throw new IOException("Workspace is empty");
+        JList<String> projects=new JList<>(names.toArray(new String[0]));
+        projects.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        projects.setSelectedIndex(0);
+        JTextArea info=new JTextArea(8,60);info.setEditable(false);
+        projects.addListSelectionListener(e->{
+            if(e.getValueIsAdjusting()||projects.getSelectedValue()==null)return;
+            try{
+                String name=projects.getSelectedValue();
+                JSONObject data=Blueprint.read(workspace.load(name));
+                info.setText("Project: "+name+"\nApplication: "+data.getString("name")+
+                    "\nPackage suffix: "+data.getString("id")+
+                    "\nScreens: "+data.getJSONArray("pages").length()+
+                    "\nSaved revisions: "+workspace.revisions(name).size());
+            }catch(Exception ex){info.setText(ex.getMessage());}
+        });
+        projects.setSelectedIndex(0);
+        JSplitPane panel=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,new JScrollPane(projects),new JScrollPane(info));
+        panel.setResizeWeight(.4);panel.setPreferredSize(new Dimension(740,340));
+        int answer=JOptionPane.showConfirmDialog(window,panel,"Workspace project explorer",
+            JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE);
+        if(answer!=JOptionPane.OK_OPTION||projects.getSelectedValue()==null||!discard())return;
+        String name=projects.getSelectedValue();
+        String json=workspace.load(name);
+        editHistory.clear();editor.setText(Blueprint.read(json).toString(2));
+        workspaceName=name;dirty=false;status.setText("Opened workspace project: "+name);
+    }
     private void compareRevision() throws Exception {
         if(workspaceName==null)throw new IOException("Open a saved workspace project first");
         java.util.List<String> history=workspace.revisions(workspaceName);
@@ -617,6 +646,7 @@ public final class Desktop {
         status.setBackground(new Color(227,246,241));status.setMargin(new Insets(10,15,10,15));
         action("New project",this::newProject);
         action("Workspace open",this::workspaceOpen);
+        action("Project explorer",this::browseWorkspace);
         action("Workspace save",this::workspaceSave);
         action("History",this::workspaceHistory);
         action("Compare revision",this::compareRevision);

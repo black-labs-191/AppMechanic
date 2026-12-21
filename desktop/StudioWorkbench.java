@@ -19,11 +19,15 @@ final class StudioWorkbench extends JPanel {
     private JSONObject document;
     private int selectedPage=0,selectedItem=-1;
     private boolean updating;
+    private final JButton addControl=new JButton("Add control");
     StudioWorkbench(ChangeSink sink) {
         super(new BorderLayout(8,8));this.sink=sink;
         setBorder(BorderFactory.createEmptyBorder(10,10,10,10));
         JPanel toolbar=new JPanel(new BorderLayout());
-        toolbar.add(heading,BorderLayout.CENTER);toolbar.add(device,BorderLayout.EAST);
+        toolbar.add(heading,BorderLayout.CENTER);
+        JPanel controls=new JPanel(new FlowLayout(FlowLayout.RIGHT,5,0));
+        controls.add(addControl);controls.add(device);toolbar.add(controls,BorderLayout.EAST);
+        addControl.addActionListener(e->addControl());
         add(toolbar,BorderLayout.NORTH);
         surface.setLayout(new BoxLayout(surface,BoxLayout.Y_AXIS));
         JPanel stage=new JPanel(new FlowLayout(FlowLayout.CENTER,16,16));
@@ -55,7 +59,7 @@ final class StudioWorkbench extends JPanel {
         JSONObject validated=Blueprint.read(json);
         document=validated;
         selectedPage=Math.min(selectedPage,validated.getJSONArray("pages").length()-1);
-        selectedItem=-1;
+        if(selectedItem>=validated.getJSONArray("pages").getJSONObject(selectedPage).getJSONArray("items").length())selectedItem=-1;
         rebuildTree();render();
     }
     private static final class Selection {
@@ -209,6 +213,30 @@ final class StudioWorkbench extends JPanel {
             c.weightx=1;properties.add(buttons,c);
         }
         properties.revalidate();properties.repaint();
+    }
+    private void addControl(){
+        if(document==null)return;
+        String[] types={"text","heading","button","field","switch","check","slider","progress","divider","space"};
+        Object choice=JOptionPane.showInputDialog(this,"Component type","Add component",
+            JOptionPane.PLAIN_MESSAGE,null,types,types[0]);
+        if(choice==null)return;
+        String type=choice.toString();
+        String value="";
+        if(!type.equals("divider")&&!type.equals("space")&&!type.equals("slider")&&!type.equals("progress")){
+            value=JOptionPane.showInputDialog(this,"Visible text","New "+type);
+            if(value==null)return;
+        }
+        final String label=value;
+        final int page=selectedPage;
+        change(d->{
+            JSONObject item=new JSONObject().put("type",type);
+            if(!type.equals("divider")&&!type.equals("space")&&!type.equals("slider")&&!type.equals("progress"))
+                item.put("text",label);
+            if(type.equals("button"))item.put("action","count");
+            if(type.equals("slider")||type.equals("progress"))item.put("value",50);
+            if(type.equals("space"))item.put("padding",16);
+            d.getJSONArray("pages").getJSONObject(page).getJSONArray("items").put(item);
+        });
     }
     private void move(int delta){
         int p=selectedPage,i=selectedItem;

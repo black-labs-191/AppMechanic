@@ -1,27 +1,23 @@
-"""Approval-bound manifest attribute edits on Apktool-decoded XML."""
-import re
+"""Approval-bound, narrowly scoped manifest edits on decoded XML."""
 import xml.etree.ElementTree as ET
 from .archive import ApkError
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 BOOLS = {"debuggable", "allowBackup", "usesCleartextTraffic"}
 ATTRIBUTES = {"versionName", "label", *BOOLS}
-PACKAGE = re.compile(r"[A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*)+\Z")
 
 def validate_change(item):
     if not isinstance(item, dict) or set(item) != {"type", "name", "before", "after"}:
-        raise ApkError("Manifest edit must have type, name, before, after")
-    if item["type"] != "manifest" or item["name"] not in ATTRIBUTES | {"package"}:
+        raise ApkError("Manifest edit must contain type, name, before, after")
+    if item["type"] != "manifest" or item["name"] not in ATTRIBUTES:
         raise ApkError("Unsupported manifest attribute")
     if not all(isinstance(item[k], str) for k in ("before", "after")):
         raise ApkError("Manifest values must be strings")
     if item["before"] == item["after"]:
         raise ApkError("Manifest edit unchanged")
     if item["name"] in BOOLS and item["after"] not in ("true", "false"):
-        raise ApkError("Expected true/false")
-    if item["name"] == "package" and not PACKAGE.fullmatch(item["after"]):
-        raise ApkError("Invalid package")
-    if len(item["after"]) > 256 or any(ord(c) < 32 for c in item["after"]):
+        raise ApkError("Expected true or false")
+    if not 0 < len(item["after"]) <= 256 or any(ord(c) < 32 for c in item["after"]):
         raise ApkError("Invalid manifest value")
 
 def edit_manifest(root, changes):
@@ -39,7 +35,7 @@ def edit_manifest(root, changes):
         name = change["name"]
         target = application if name in BOOLS | {"label"} else manifest
         if target is None: raise ApkError("Application element missing")
-        attribute = "package" if name == "package" else ANDROID + name
+        attribute = ANDROID + name
         if target.get(attribute) != change["before"]:
             raise ApkError("Stale manifest attribute: " + name)
         target.set(attribute, change["after"])

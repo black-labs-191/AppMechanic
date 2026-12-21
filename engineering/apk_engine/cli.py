@@ -1,54 +1,61 @@
-"""Android APK engine CLI. No device installation or code execution from APKs."""
+"""Android APK engine CLI; inspection is read-only, modifications require approval."""
 import argparse
+import getpass
 import json
 from pathlib import Path
 import sys
 from .archive import ApkError, validate
+from .binary import inspect_binary
 from .dex import inspect_dex
 from .modify import plan, rebuild
 from .tools import manifest, resources, verify, align_check
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="AppMechanic authorized APK engine")
-    command = parser.add_subparsers(dest="command", required=True)
+    commands = parser.add_subparsers(dest="command", required=True)
     for name in ("inspect", "plan", "rebuild"):
-        p = command.add_parser(name)
-        p.add_argument("apk", type=Path)
+        command = commands.add_parser(name)
+        command.add_argument("apk", type=Path)
         if name in ("plan", "rebuild"):
-            p.add_argument("--changes", type=Path, required=True, help="JSON array of resource edits")
+            command.add_argument("--changes", type=Path, required=True)
         if name == "rebuild":
-            p.add_argument("--plan", type=Path, required=True)
-            p.add_argument("--output", type=Path, required=True)
-            p.add_argument("--keystore", type=Path, required=True)
-            p.add_argument("--alias", required=True)
-            p.add_argument("--approve", action="store_true")
+            command.add_argument("--plan", type=Path, required=True)
+            command.add_argument("--output", type=Path, required=True)
+            command.add_argument("--keystore", type=Path, required=True)
+            command.add_argument("--alias", required=True)
+            command.add_argument("--approve", action="store_true")
     args = parser.parse_args(argv)
     try:
         if args.command == "inspect":
             result = {"archive": validate(args.apk), "dex": inspect_dex(args.apk),
-                      "manifest": manifest(args.apk), "resources": resources(args.apk),
+                      "binary": inspect_binary(args.apk),
+                      "manifestDump": manifest(args.apk),
+                      "resourceDump": resources(args.apk),
                       "signature": verify(args.apk)}
             try:
                 align_check(args.apk)
                 result["aligned"] = True
-            except ApkError:
+            except ApkError as error:
                 result["aligned"] = False
+                result["alignmentError"] = str(error)
         else:
             changes = json.loads(args.changes.read_text(encoding="utf-8"))
             if args.command == "plan":
                 result = plan(args.apk, changes)
             else:
-                import getpass
+                if not args.approve:
+                    raise PermissionError("Rebuild requires --approve")
                 request = json.loads(args.plan.read_text(encoding="utf-8"))
-                if request["changes"] != changes:
+                if request.get("changes") != changes:
                     raise ApkError("Changes differ from approved plan")
                 result = rebuild(args.apk, request, args.output, args.keystore,
                                  getpass.getpass("Keystore password: "), args.alias,
-                                 getpass.getpass("Key password: "), args.approve)
+                                 getpass.getpass("Key password: "), True)
         print(json.dumps(result, indent=2))
         return 0
-    except (ApkError, OSError, ValueError, KeyError, PermissionError) as exc:
-        print(json.dumps({"status": "failed", "error": str(exc)}), file=sys.stderr)
+    except (ApkError, OSError, ValueError, KeyError, PermissionError, TypeError) as error:
+        print(json.dumps({"status": "failed", "operation": args.command,
+                          "errorType": type(error).__name__, "error": str(error)}), file=sys.stderr)
         return 1
 
 if __name__ == "__main__":

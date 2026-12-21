@@ -140,15 +140,6 @@ def rebuild(apk, request, output, keystore, store_password, key_alias, key_passw
             if created: output.unlink(missing_ok=True)
             raise
         emit("publish", "complete")
-        #
-                while block := src.read(1024 * 1024):
-                    if cancellation: cancellation.check()
-                    dest.write(block)
-                dest.flush()
-                os.fsync(dest.fileno())
-        except BaseException:
-            output.unlink(missing_ok=True)
-            raise
     return {"output": str(output), "sha256": sha256(output),
             "sourceSha256": expected["sourceSha256"], "edited": edited,
             "signature": signature[-3000:], "invariants": invariants}

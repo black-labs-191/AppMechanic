@@ -201,3 +201,11 @@ section>.between .link{gap:6px;font-size:12px}
 [data-view=card-lab] label{display:block;margin-top:12px}
 [data-view=card-lab] select,[data-view=dex] select{padding:12px;border-radius:14px;color:var(--ink);font:inherit}
 [data-view=card-lab] pre{white-space:pre-wrap}
+.buildPanel,#sourceTree,#sourcePath,section[role=dialog]{overflow-wrap:anywhere}
+#boundScreen{border:1px solid var(--line);background:#f6f8fb;color:#182735;border-radius:20px;padding:30px 10px;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;min-height:200px;margin:14px auto;max-width:420px}
+#boundScreen>*{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.boundNode{padding:10px;color:inherit;border-radius:12px;background:none}
+.boundNode.filled{background:#006c63;color:white;padding:12px 22px}
+.boundNode.picked{outline:2px dashed #4286b9;outline-offset:3px}
+#sourceTree button{white-space:normal;overflow-wrap:anywhere}
+#examples,#sourceProvider,#screenPick,#valuePick{display:block;min-height:46px;font:inherit;border-radius:12px;border:1px solid var(--line);padding:8px 12px;background:var(--surface);color:var(--ink);margin:6px 0 12px}

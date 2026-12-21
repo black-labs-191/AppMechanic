@@ -16,6 +16,12 @@ subprocess.run(['java','-jar','.sdk/ecj-3.39.0.jar','-8','-proc:none','-cp',cp,
 sample = subprocess.check_output(['java','-cp',cp,'com.blacklabs.appmechanic.Sample']).decode()
 
 package = json.loads(sample)
+import sys
+sys.path.insert(0,str(Path.cwd()))
+from engineering.project import Project
+from engineering.manager import probe
+package['catalogs'] = [Project(Path('engineering')/name).catalog() for name in ('fixtures/journal','fixtures/pulse','sample')]
+package['tools'] = probe()
 apk = Path("out/AppMechanic.apk")
 certificate = subprocess.check_output([".sdk/android-15/apksigner","verify","--print-certs",str(apk)],text=True)
 package["certificate"] = re.search(r'certificate SHA-256 digest: ([a-f0-9]{64})',certificate).group(1)

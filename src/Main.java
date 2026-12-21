@@ -157,7 +157,7 @@ public final class Main extends Activity {
             try {
                 JSONObject req = new JSONObject(input);
                 String op = req.getString("op");
-                if (exports.contains(op) || op.equals("import") || op.equals("replace"))
+                if (exports.contains(op) || op.equals("import") || op.equals("sourceCatalog") || op.equals("replace"))
                     runOnUiThread(() -> choose(req));
                 else if (op.equals("ai")) runOnUiThread(() -> ask(req));
                 else worker.execute(() -> process(req, null));
@@ -166,7 +166,7 @@ public final class Main extends Activity {
     }
 
     private static final List<String> exports = Arrays.asList("extract","export","layoutExport",
-            "appBase","appSet","appReport","cardPlan");
+            "appBase","appSet","appReport","cardPlan","resourcePlan");
 
     private void choose(JSONObject req) {
         String op=req.optString("op");
@@ -175,9 +175,9 @@ public final class Main extends Activity {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(req.optString("op").equals("replace") ? "image/*" : "*/*");
         if (save) {
-            if (op.equals("cardPlan")) {
+            if (op.equals("cardPlan") || op.equals("resourcePlan")) {
                 intent.setType("application/json");
-                intent.putExtra(Intent.EXTRA_TITLE,"studio-card.json");
+                intent.putExtra(Intent.EXTRA_TITLE,op.equals("cardPlan")?"studio-card.json":"build-plan.json");
             } else if (op.startsWith("app")) {
                 boolean report=op.equals("appReport"), set=op.equals("appSet");
                 intent.setType(report?"application/json":set?"application/zip":"application/vnd.android.package-archive");
@@ -358,7 +358,14 @@ public final class Main extends Activity {
                 case "close": clearProject(); break;
                 case "layoutFind": result = visuals.find(archive, req.getString("term")); break;
                 case "layout": result = visuals.screen(archive,path); break;
-                case "cardPlan": case "layoutExport":
+                case "sourceCatalog":
+                    try (InputStream in = getContentResolver().openInputStream(uri)) {
+                        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                        Archive.copy(in, buffer, Archive.MB);
+                        result = new JSONObject(buffer.toString("UTF-8"));
+                    }
+                    break;
+                case "resourcePlan": case "cardPlan": case "layoutExport":
                     byte[] data = req.getString("value").getBytes(StandardCharsets.UTF_8);
                     if (data.length > Archive.MB) throw new IOException("Layout is too large.");
                     try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
@@ -418,7 +425,7 @@ public final class Main extends Activity {
         token.setHint("OpenAI API key");
         token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         token.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        boolean deep="card".equals(req.optString("task")) && "DeepSeek".equals(req.optString("provider"));
+        boolean deep=("card".equals(req.optString("task")) || "resource".equals(req.optString("task"))) && "DeepSeek".equals(req.optString("provider"));
         String provider=deep?"DeepSeek":"OpenAI";
         token.setHint(provider+" API key");
         model.setText(deep?"deepseek-chat":"gpt-5-mini");

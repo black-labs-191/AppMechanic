@@ -11,7 +11,7 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -21,7 +21,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Install verified Android tools
-        run: ./setup.sh
+        run: ./setup.sh --engineering
       - name: Build and verify debug APK
         run: ./build.sh
       - uses: actions/setup-python@v7.1.0
@@ -68,6 +68,19 @@ jobs:
         with:
           name: StudioCard
           path: ${{ env.CARD_JOB }}
+          if-no-files-found: error
+      - name: Verify multi-project compilation, rollback and adapters
+        run: |
+          if ! python3 tests/multiproject.py >out/integration.log 2>&1; then
+            cat out/integration.log
+            echo "::error::$(tail -c 2000 out/integration.log | tr '\r\n' ' ')"
+            exit 1
+          fi
+          cat out/integration.log
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: EngineeringEvidence
+          path: out/acceptance
           if-no-files-found: error
       - name: Exercise discovery and installation on API 34
         timeout-minutes: 9

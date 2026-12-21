@@ -281,6 +281,8 @@ def main():
         print(json.dumps({k:dict(missing=missing(t),permission=t.permission,output=t.output) for k,t in REGISTRY.items()}))
         return
     if args.tools or args.catalog:
+        if args.catalog and not args.source:
+            raise ValueError('--catalog requires --source')
         from engineering.manager import probe
         result = Project(args.source).catalog() if args.catalog and args.source else {}
         result['tools']=probe()
@@ -306,6 +308,10 @@ def main():
         return
     if args.drain:
         return drain()
+    if args.smali and not args.inspect:
+        raise ValueError('--smali requires --inspect')
+    if args.source and not args.plan:
+        raise ValueError('Review a --plan for this module or generate its --catalog')
     plan=None
     source=args.inspect
     if args.analyze_build:

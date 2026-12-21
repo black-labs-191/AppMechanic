@@ -46,6 +46,13 @@ class Engineering(unittest.TestCase):
         self.assertEqual(before,tree_id(self.source))
         return report
 
+    def test_device_denials(self):
+        from engineering.device import run
+        with self.assertRaises(PermissionError):
+            run(self.source,'emulator-5554','original','',False)
+        with self.assertRaises(ValueError):
+            run(self.source,'physical','modified','',True)
+
     def test_rejections(self):
         self.failed(ResourcePlan.parse(self.data),False,self.source)
         for values in [dict(file='../AndroidManifest.xml'),dict(before='wrong'),dict(after='@string/reference')]:

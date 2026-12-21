@@ -33,6 +33,39 @@ with sync_playwright() as pw:
         if width >= 390:
             page.screenshot(path=f'out/screen-{width}.png',full_page=True,animations='disabled')
     click('w-tools')
+    click('e-open')
+    click('e-tools')
+    expect(page.locator('#overlay')).to_contain_text('AAPT2')
+    click('dismiss')
+    page.locator('#catalogFile').set_input_files(dict(name='broken.json',mimeType='application/json',buffer=b'{}'))
+    expect(page.locator('#notice')).to_contain_text('valid worker catalog')
+    for i,(module,title) in enumerate([('journal','Travel notes'),('pulse','Deep work')],1):
+        page.locator('#examples').select_option(str(i))
+        original='Field journal' if i==1 else 'Focus timer'
+        page.locator('#boundScreen').get_by_text(original,exact=True).click()
+        page.locator('#sourceValue').fill(title)
+        expect(page.locator('#boundScreen')).to_contain_text(title)
+        click('e-compare')
+        expect(page.locator('#boundScreen')).to_contain_text(original)
+        click('e-compare')
+        page.locator('#valuePick').select_option(label='@color/ink')
+        page.locator('#sourceValue').fill('oops')
+        click('e-review')
+        expect(page.locator('#notice')).to_contain_text('Check ink')
+        page.locator('#sourceValue').fill('#5742B6')
+        expect(page.locator('#boundScreen button').first).to_have_css('color','rgb(87, 66, 182)')
+        if i==1:
+            page.screenshot(path='out/source-preview.png',full_page=True)
+            page.locator('#screenPick').select_option(label='res/layout/settings.xml')
+            page.locator('#boundScreen button').first.click()
+            page.locator('#sourceValue').fill('Morning reminders')
+        fits()
+        click('e-review')
+        expect(page.locator('#overlay')).to_contain_text(title)
+        with page.expect_download() as plan:
+            click('e-export')
+        plan.value.save_as('out/'+module+'-ui.json')
+    click('w-tools')
     click('c-open')
     click('c-review')
     expect(page.locator('#notice')).to_contain_text('Change the headline')
@@ -56,7 +89,7 @@ with sync_playwright() as pw:
     with page.expect_download() as event:
         click('a-report')
     report=json.loads(Path(event.value.path()).read_text())
-    assert report['versionCode']=='5' and report['inventory']['dex']==1
+    assert report['versionCode']=='6' and report['inventory']['dex']==1
     with page.expect_download() as event:
         click('a-base')
     assert Path(event.value.path()).read_bytes()==Path('out/AppMechanic.apk').read_bytes()

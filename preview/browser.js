@@ -61,6 +61,7 @@ window.StudioPreview=(()=>{
     if(['projectSave','projectList','projectOpen','projectEdit'].includes(operation))return projects(operation,args);
     const {path,value,term}=args;
     switch(operation){
+      case 'resourcePlan':return download('build-plan.json',value);
       case 'cardPlan':return download('studio-card.json',value);
       case 'dexRead':return sample.contents[path];
       case 'appList':return [packageInfo()];

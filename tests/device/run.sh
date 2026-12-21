@@ -108,3 +108,17 @@ cat "$evidence/instrument.log" >> "$GITHUB_STEP_SUMMARY"
 grep -q 'picker=.*PASS' "$evidence/instrument.log"
 grep -q 'proof=.*PASS' "$evidence/instrument.log"
 grep -q 'native=.*PASS' "$evidence/instrument.log"
+for name in journal pulse; do
+  job="out/acceptance/$name"
+  before='Field journal'
+  after='Travel notes'
+  if [[ "$name" == pulse ]]; then before='Focus timer'; after='Deep work'; fi
+  for variant in original modified; do
+    label="$before"
+    if [[ "$variant" == modified ]]; then label="$after"; fi
+    python3 engineering/device.py "$job" --serial "$ANDROID_SERIAL" --variant "$variant" --expect "$label" --approve-install 2>&1 | tee "$evidence/$name-$variant.log"
+    cp -r "$job"/session-"$variant"-* "$evidence/$name-$variant"
+    echo "::notice::Confirmed $name $variant ($label) on API 34"
+    echo "Confirmed $name $variant ($label) on API 34" >> "$GITHUB_STEP_SUMMARY"
+  done
+done

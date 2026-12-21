@@ -57,8 +57,12 @@ with sync_playwright() as pw:
           case "layout":
             result=[{kind:"text",label:"Welcome to Studio"},{kind:"text",label:"Keep your projects and recent edits in one place."},
               {kind:"switch",label:"Show tips on startup"},{kind:"button",label:"Get started"}]; break;
+          case "sourceCatalog":result=window.catalog;break;
           case "layoutExport": window.xml=value; break;
           case "ai":
+            if(JSON.parse(raw).task==="resource"){
+              result=JSON.stringify({edits:[{index:window.bad?999:0,after:"Mindful time"}]});break;
+            }
             if(JSON.parse(raw).task==="card"){
               window.provider=JSON.parse(raw).provider;
               result=JSON.stringify({...JSON.parse(value),greeting:"Calm blue",accent:"#263C99"});
@@ -90,6 +94,25 @@ with sync_playwright() as pw:
         fits()
     page.set_viewport_size({'width': 390, 'height': 844})
     page.screenshot(path="out/home.png")
+    click('w-tools')
+    import sys
+    sys.path.insert(0,str(Path.cwd()))
+    from engineering.project import Project
+    page.evaluate('c=>{window.catalog=c;window.bad=true}',Project(Path('engineering/fixtures/pulse')).catalog())
+    click('e-open')
+    click('e-file')
+    page.locator('#instruction').fill('Change the title')
+    click('e-context')
+    click('e-ai')
+    expect(page.locator('#notice')).to_contain_text('Invalid suggestion')
+    click('dismiss')
+    page.evaluate('window.bad=false')
+    click('e-context')
+    click('e-ai')
+    expect(page.locator('#overlay')).to_contain_text('Mindful time')
+    expect(page.locator('#boundScreen')).to_contain_text('Focus timer')
+    click('e-apply')
+    expect(page.locator('#boundScreen')).to_contain_text('Mindful time')
     click('w-tools')
     click('c-open')
     page.locator('#cardProvider').select_option('DeepSeek')

@@ -12,6 +12,7 @@ const workspace=(()=>{
     ['components','Components','Activities, services and providers','box','blue','Inspect'],
     ['play','Popup playground','Edit the sample welcome dialog','sliders','orange','Design','sample'],
     ['changes','Changes','Review edits and export drafts','edit','','Project'],
+    ['e-open','Source builds','Edit XML values, inspect tools and export build plans','box','teal','Project'],
     ['c-open','Sample build','Preview a Studio Card change and export a build plan','edit','teal','Project'],
     ['overview','Package details','Version, SDKs and file counts','box','teal','Project']
   ].filter(t=>!browser||t[6]!=='android');
@@ -119,7 +120,7 @@ const workspace=(()=>{
       tabs.map(navButton).join('')+
       (project?'<p class="eyebrow">Workspace</p>'+[['overview','Overview','box'],['files','Files','folder'],['changes','Changes ('+count()+')','edit']].map(navButton).join(''):'')+
       '<p class="eyebrow">Studio</p>'+[['w-activity','Activity','bell'],['help','Help & about','help']].map(navButton).join('')+'</div>'+
-      '<p class="asideFoot">'+(browser?'Browser preview · Sample only':'Android · On device')+'<br>AppMechanic 1.4.0</p>';
+      '<p class="asideFoot">'+(browser?'Browser preview · Offline':'Android · On device')+'<br>AppMechanic 1.5.0</p>';
     document.body.classList.toggle('unread',unread);
   }
   function toolButton(t){
@@ -291,7 +292,7 @@ const workspace=(()=>{
       (window.Mechanic?.feedback?'<section class="card pad between"><h3>Touch feedback</h3><button role="switch" aria-label="Touch feedback" aria-checked="'+prefs.feedback+'" data-op="w-feedback"><i></i></button></section>':'')+
       '<section class="card pad"><div class="between"><h3>Motion</h3><button role="switch" aria-label="Motion" aria-checked="'+prefs.motion+'" data-op="w-motion"><i></i></button></div>'+
       '<p>Reduced motion preferences on your device take priority.</p></section>'+
-      '<section class="card files">'+listRow('w-pins','Shortcuts','Choose and order tools','grid')+listRow('help','Help & about','AppMechanic AI Pro · 1.4.0','help','blue')+'</section>');
+      '<section class="card files">'+listRow('w-pins','Shortcuts','Choose and order tools','grid')+listRow('help','Help & about','AppMechanic AI Pro · 1.5.0','help','blue')+'</section>');
   }
   function log(label,status,destination){
     events.unshift({label,status,destination,time:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})});

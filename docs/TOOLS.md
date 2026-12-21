@@ -1,8 +1,44 @@
-# Engineering integrations • Phase 1 review
+# Engineering integrations
 
-This is a selection guide for future adapters. Only the Android build tools, Git, Python test/preview generator and the existing Android APIs are active in this project. The registry exposes working app actions only. No new third-party executable is bundled in the APK.
+## Executable integrations in 1.5
 
-The review used the installed Android 35 build tools, upstream repository metadata and selected license files. Direct access to developer.android.com returned HTTP 403 from the workspace. The SDK documentation links below are references to check when integrating. License labels are a starting point, not legal clearance. Recheck the exact artifact, bundled components, redistribution conditions and notices before shipping.
+Run on a private Linux computer for trusted, authorized sources. This worker has local user access and provides no OS sandbox for hostile files. Use an isolated disposable VM for third-party tooling. Review the applicable SDK terms before installation. The APK contains no desktop tools. Setup checks repository-pinned downloads. Java 21, Python 3.11+, Git, binutils, curl, zip, unzip and the existing Android build prerequisites are needed.
+
+```sh
+./setup.sh --engineering
+./build.sh
+python3 engineering/worker.py --tools
+python3 engineering/worker.py --source engineering/fixtures/journal --catalog > catalog.json
+# Open catalog.json in Tools → Source builds. Review and export build-plan.json.
+python3 engineering/worker.py --source engineering/fixtures/journal --plan build-plan.json
+# After reviewing the printed plan, approve a new execution.
+python3 engineering/worker.py --source engineering/fixtures/journal --plan build-plan.json --approve
+python3 engineering/worker.py --history
+python3 engineering/worker.py --restore JOB_ID --to NEW_FOLDER
+python3 engineering/worker.py --analyze-build JOB_ID
+python3 engineering/worker.py --inspect SIGNED.apk --smali
+python3 engineering/worker.py --elf LIBRARY.so
+python3 engineering/device.py out/jobs/JOB_ID --serial emulator-5554 --variant modified --approve-install
+```
+
+Without approval a build prints its plan and exits with a denial. For asynchronous use add `--enqueue` to an approved build, then run `--drain` on the same private host. Request cancellation with `--cancel JOB_ID`. Monitor out/jobs/JOB_ID/result.json. Never share write access to the queue. The emulator command changes the selected disposable emulator and may update its app data. It requires ADB platform-tools, a booted Android emulator and a compatible SDK. Inspect session folders for foreground UI evidence.
+
+Choose the actual module, src/main or app/src/main with AndroidManifest.xml, explicit package, min SDK 21–35, declared activities, res/, Java 8 or Kotlin and optional assets. The snapshot covers this source set only, up to 4,096 files and 64 MiB. Build scripts are never run. No Gradle dependency resolution, manifest merging, JNI packaging, libraries, product flavors, styled or localized value edits. Do not use this source path to reconstruct arbitrary installed APKs. Catalogs include layout attributes and local tool information. Keep them private. Only reviewed named values and the prompt can be sent to the selected AI service.
+
+| Local adapter | Operation verified or gate | Scope |
+| --- | --- | --- |
+| SDK 35, AAPT2, ECJ, D8, Dexdump, Zipalign, APKSigner | Compile and link XML, emit classes and DEX, inspect manifest and DEX, align, debug sign, validate package, activities, requested default values, certificate and archive | Debug key only |
+| [Kotlin 2.1.21](https://github.com/JetBrains/kotlin) | K2 compiler and stdlib feed D8 in Pulse | Apache 2.0, separate Maven dependencies in engineering/dependencies.lock |
+| Apktool 2.11.1 and JADX 1.5.2 | Decode XML and reconstruct Java from the worker's verified modified APK | Apache 2.0 projects. Recovered source can differ or fail to compile |
+| [smali and baksmali 2.5.2](https://github.com/JesusFreke/smali) | Disassemble primary DEX, assemble a separate check file and compare class sets | BSD license for these CLI tools, separate dependency licenses. No equivalence claim |
+| [Bundletool 1.18.1](https://github.com/google/bundletool) | AAPT2 protobuf conversion, base module generation, build and validate unsigned AAB | Apache 2.0. No Play upload or release signing |
+| GNU readelf, Git | ELF header and section readout, worker repository HEAD | Host executables, GNU binutils GPLv3+, Git GPLv2. No repository writes |
+| ADB | Device-state probe and approved launch with package and screen assertions | Linux emulator gate only. SDK platform-tools terms |
+
+Gradle, NDK, Shizuku, Termux, MobSF and Ghidra are pending. Android permissions or service grants, environment provisioning, isolation, tool-specific licensing review and independent tests remain required. The historical research tables below are not lists of executable operations.
+
+
+## Historical research
 
 | Technology | Capability and proposed boundary | License or review gate |
 | --- | --- | --- |

@@ -94,7 +94,7 @@ final class StudioWorkbench extends JPanel {
             BorderFactory.createEmptyBorder(20,18,20,18)));
         surface.setBackground(Color.decode(document.getString("background")));
         int width=device.getSelectedIndex()==1?600:360;
-        surface.setPreferredSize(new Dimension(width,Math.max(600,surface.getPreferredSize().height)));
+        surface.setPreferredSize(new Dimension(width,600));
         JLabel title=new JLabel(page.getString("title"));
         title.setFont(title.getFont().deriveFont(Font.BOLD,23f));
         title.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -117,7 +117,10 @@ final class StudioWorkbench extends JPanel {
                     JProgressBar b=new JProgressBar(0,100);b.setValue(item.optInt("value",50));widget=b;break;
                 }
                 case "divider":widget=new JSeparator();break;
-                case "space":widget=Box.createVerticalStrut(item.optInt("padding",16));break;
+                case "space":{
+                    JPanel gap=new JPanel();gap.setOpaque(false);
+                    gap.setPreferredSize(new Dimension(10,item.optInt("padding",16)));widget=gap;break;
+                }
                 default:{
                     JLabel label=new JLabel("<html>"+escape(value)+"</html>");
                     label.setFont(label.getFont().deriveFont(type.equals("heading")?Font.BOLD:Font.PLAIN,

@@ -43,6 +43,8 @@ def validate_response(root, response, selected):
             raise ValueError("Invalid replacement")
         if not isinstance(edit["reason"], str) or not 1 <= len(edit["reason"]) <= 1000:
             raise ValueError("Change reason required")
+        if before != __import__("engineering.ai_security", fromlist=["redact"]).redact(before):
+            raise ValueError("Refusing AI replacement of a file containing redacted secrets")
         if before == edit["after"]:
             raise ValueError("Unchanged file in proposal")
     return response

@@ -16,7 +16,7 @@ def validate_steps(steps):
     if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_STEPS:
         raise ValueError("Workflow requires 1–10 steps")
     names = set()
-    for index, step in enumerate(steps):
+    for step in steps:
         if not isinstance(step, dict) or set(step) != {"id", "files", "instruction", "depends_on"}:
             raise ValueError("Step requires id, files, instruction, depends_on")
         name, deps = step["id"], step["depends_on"]
@@ -60,7 +60,7 @@ def resume(store, identifier):
     directory, _ = load_run(store, identifier)
     with locked(directory):
         _, run = load_run(store, identifier)
-        if run["status"] in ("cancelled", "completed"):
+        if run["status"] in ("cancelled", "completed", "stale"):
             return run
         project = Project(Path(run["source"]))
         if project.revision != run["revision"] or project.package != run["project"]:
@@ -85,6 +85,13 @@ def resume(store, identifier):
             if any(not dep or dep.get("status") != "applied" for dep in dependencies):
                 continue
             try:
+                # A dependent review must never silently analyze the original revision
+                # as though previously approved derived copies were its input.
+                if step["depends_on"]:
+                    run["events"].append({"at": timestamp(), "step": name, "event": "dependency_copy_selection_required"})
+                    run["status"] = "blocked_on_dependency_copy"
+                    write_json(directory / "run.json", run)
+                    return run
                 selected = project_context(project.root, step["files"])
                 response = request_ai(selected, step["instruction"], run["model"], run["endpoint"],
                                       cancelled=lambda: (directory / "cancel").exists())

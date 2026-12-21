@@ -53,6 +53,8 @@ def context(root, names):
     for name in names:
         content, checksum = read_source(root, name)
         cleaned = redact(content)
+        if cleaned != content:
+            raise ValueError("Selected file contains sensitive content; omit it rather than transmitting or editing a redacted copy")
         total += len(cleaned.encode("utf-8"))
         if total > MAX_CONTEXT:
             raise ValueError("AI context exceeds 120 KiB")

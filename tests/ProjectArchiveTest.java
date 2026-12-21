@@ -26,6 +26,16 @@ public final class ProjectArchiveTest {
         write(new File(dir, "project.json"), projectJson(KEY, "Backup test", "").getBytes(StandardCharsets.UTF_8));
         write(new File(dir, "base.apk"), base);
         write(new File(dir, "drafts.json"), "[]".getBytes(StandardCharsets.UTF_8));
+        JSONObject copy = ProjectArchive.duplicate(root, KEY);
+        String copyKey = copy.getString("key");
+        check(!KEY.equals(copyKey), "duplicate has an independent identifier");
+        check(copy.getString("title").equals("Backup test (copy)"), "duplicate title");
+        File copyDir = new File(root, copyKey);
+        check(Arrays.equals(base, Files.readAllBytes(new File(copyDir, "base.apk").toPath())), "duplicate package bytes");
+        check(Files.readAllBytes(new File(copyDir, "drafts.json").toPath()).length == 2, "duplicate drafts");
+        check(KEY.equals(new JSONObject(new String(Files.readAllBytes(new File(dir, "project.json").toPath()), StandardCharsets.UTF_8)).getString("key")), "original metadata unchanged");
+        ProjectArchive.delete(root, copyKey);
+        check(!copyDir.exists() && dir.isDirectory(), "deleting duplicate preserves original");
         ByteArrayOutputStream backup = new ByteArrayOutputStream();
         ProjectArchive.export(root, KEY, backup);
         final byte[] bytes = backup.toByteArray();

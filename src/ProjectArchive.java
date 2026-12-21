@@ -56,8 +56,9 @@ final class ProjectArchive {
             String title = original.optString("title");
             String suffix = " (copy)";
             original.put("title", title.substring(0, Math.min(title.length(), 64 - suffix.length())) + suffix);
-            Files.write(new File(stage, "project.json").toPath(),
-                    original.toString().getBytes(StandardCharsets.UTF_8));
+            byte[] metadata = original.toString().getBytes(StandardCharsets.UTF_8);
+            if (metadata.length > MAX_PROJECT_JSON) throw new IOException("Duplicated metadata is too large.");
+            Files.write(new File(stage, "project.json").toPath(), metadata);
             try { Files.move(stage.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE); }
             catch (AtomicMoveNotSupportedException unsupported) { Files.move(stage.toPath(), destination.toPath()); }
             moved = true;

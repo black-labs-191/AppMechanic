@@ -402,7 +402,7 @@ public final class Desktop {
             .put(new JSONObject().put("title","Home").put("items",controls)));
         String value=data.toString(2);
         Blueprint.read(value);
-        editHistory.clear();
+        editHistory.clear();workspaceName=null;
         editor.setText(value);editor.setCaretPosition(0);
         dirty=true;status.setText("New Studio project created. Save a copy to keep it.");
     }
@@ -413,6 +413,64 @@ public final class Desktop {
         dirty=true;status.setText("Previous project revision restored.");
     }
 
+    private final DesktopWorkspace workspace;
+    private String workspaceName;
+    private Desktop() {
+        try { workspace=new DesktopWorkspace(Path.of(System.getProperty("user.home"),".appmechanic","projects")); }
+        catch(IOException error) { throw new UncheckedIOException(error); }
+    }
+    private void workspaceSave() throws Exception {
+        String name=workspaceName;
+        if(name==null) {
+            name=JOptionPane.showInputDialog(window,"Workspace project name","Save to workspace",JOptionPane.QUESTION_MESSAGE);
+            if(name==null)return;
+        }
+        workspace.save(name,editor.getText());
+        workspaceName=name;
+        dirty=false;
+        status.setText("Workspace saved: "+name);
+    }
+    private void workspaceOpen() throws Exception {
+        if(!discard())return;
+        java.util.List<String> names=workspace.list();
+        if(names.isEmpty())throw new IOException("No saved workspace projects");
+        Object selected=JOptionPane.showInputDialog(window,"Choose a project","Workspace",JOptionPane.PLAIN_MESSAGE,
+            null,names.toArray(),names.get(0));
+        if(selected==null)return;
+        String name=selected.toString();
+        String data=workspace.load(name);
+        editHistory.clear();
+        editor.setText(Blueprint.read(data).toString(2));
+        editor.setCaretPosition(0);
+        workspaceName=name;dirty=false;status.setText("Workspace: "+name);
+    }
+    private void workspaceHistory() throws Exception {
+        if(workspaceName==null)throw new IOException("Open a workspace project first");
+        java.util.List<String> history=workspace.revisions(workspaceName);
+        if(history.isEmpty())throw new IOException("No saved revisions");
+        Object selected=JOptionPane.showInputDialog(window,"Restore a previous revision into the editor",
+            "Project history",JOptionPane.PLAIN_MESSAGE,null,history.toArray(),history.get(0));
+        if(selected==null)return;
+        String data=workspace.revision(workspaceName,selected.toString());
+        checkpointEditor();editor.setText(Blueprint.read(data).toString(2));dirty=true;
+        status.setText("Revision loaded; save to keep the restoration.");
+    }
+    private void workspaceImport() throws Exception {
+        if(!discard())return;
+        Path source=pick("Import portable project ZIP",false);
+        if(source==null)return;
+        String name=JOptionPane.showInputDialog(window,"New workspace project name");
+        if(name==null)return;
+        String data=workspace.importProject(source,name);
+        editHistory.clear();editor.setText(Blueprint.read(data).toString(2));
+        workspaceName=name;dirty=false;status.setText("Imported workspace project: "+name);
+    }
+    private void workspaceExport() throws Exception {
+        if(workspaceName==null)throw new IOException("Save the project to workspace first");
+        if(dirty)throw new IOException("Save workspace changes before export");
+        Path output=pick("Export portable project ZIP",true);
+        if(output!=null){workspace.exportProject(workspaceName,output);status.setText("Exported "+output);}
+    }
     private final JFrame window=new JFrame("AppMechanic   /   Visual projects");
     private final JTextArea editor=new JTextArea();
     private final JTextArea status=new JTextArea("Open a visual project JSON exported from AppMechanic.",3,70);
@@ -469,13 +527,18 @@ public final class Desktop {
         status.setEditable(false);status.setLineWrap(true);status.setWrapStyleWord(true);
         status.setBackground(new Color(227,246,241));status.setMargin(new Insets(10,15,10,15));
         action("New project",this::newProject);
+        action("Workspace open",this::workspaceOpen);
+        action("Workspace save",this::workspaceSave);
+        action("History",this::workspaceHistory);
+        action("Import ZIP",this::workspaceImport);
+        action("Export ZIP",this::workspaceExport);
         action("Undo project edit",this::undoProject);
         action("Open JSON",()->{
             if(!discard())return;
             Path source=pick("Open project",false);
             if(source==null)return;
             String raw=read(source);
-            editHistory.clear();
+            editHistory.clear();workspaceName=null;
             editor.setText(Blueprint.read(raw).toString(2));editor.setCaretPosition(0);
             dirty=false;status.setText(summary(raw));
         });

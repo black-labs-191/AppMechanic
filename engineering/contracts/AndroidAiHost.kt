@@ -14,14 +14,14 @@ class AndroidAiHost(private val channel: AiHostChannel) {
             is AiRequest.Catalog -> mapOf("action" to "catalog", "source" to request.source)
             is AiRequest.VisualSuggest -> mapOf("action" to "visual_suggest", "source" to request.source, "instruction" to request.instruction)
             is AiRequest.VisualPropose -> mapOf("action" to "visual_propose", "source" to request.source, "instruction" to request.instruction)
-            is AiRequest.SourcePropose -> mapOf("action" to "source_propose", "source" to request.source, "files" to request.files, "instruction" to request.instruction)
+            is AiRequest.SourcePropose -> mapOf("action" to "source_propose", "source" to request.source, "files" to request.files, "instruction" to request.instruction, "disclosure_approved" to request.disclosureApproved)
             is AiRequest.ProposalReview -> mapOf("action" to "proposal_review", "proposal_id" to request.proposalId)
             is AiRequest.ProposalCancel -> mapOf("action" to "proposal_cancel", "proposal_id" to request.proposalId)
             is AiRequest.ProposalApply -> mapOf("action" to "proposal_apply", "proposal_id" to request.proposalId,
                 "destination" to request.destination, "approved" to request.approved, "review_fingerprint" to request.reviewFingerprint)
             is AiRequest.ProposalRollback -> mapOf("action" to "proposal_rollback", "proposal_id" to request.proposalId, "approved" to request.approved)
             is AiRequest.WorkflowCreate -> mapOf("action" to "workflow_create", "source" to request.source,
-                "steps" to request.steps.map { mapOf("id" to it.id, "files" to it.files, "instruction" to it.instruction, "depends_on" to it.dependsOn) })
+                "disclosure_approved" to request.disclosureApproved, "steps" to request.steps.map { mapOf("id" to it.id, "files" to it.files, "instruction" to it.instruction, "depends_on" to it.dependsOn) })
             is AiRequest.WorkflowResume -> mapOf("action" to "workflow_resume", "run_id" to request.runId)
             is AiRequest.WorkflowStatus -> mapOf("action" to "workflow_status", "run_id" to request.runId)
             is AiRequest.WorkflowCancel -> mapOf("action" to "workflow_cancel", "run_id" to request.runId)

@@ -8,7 +8,7 @@ sealed interface AiRequest {
     data class Catalog(val source: String) : AiRequest
     data class VisualSuggest(val source: String, val instruction: String) : AiRequest
     data class VisualPropose(val source: String, val instruction: String) : AiRequest
-    data class SourcePropose(val source: String, val files: List<String>, val instruction: String) : AiRequest
+    data class SourcePropose(val source: String, val files: List<String>, val instruction: String, val disclosureApproved: Boolean) : AiRequest
     data class ProposalReview(val proposalId: String) : AiRequest
     data class ProposalCancel(val proposalId: String) : AiRequest
     data class ProposalApply(
@@ -16,7 +16,7 @@ sealed interface AiRequest {
         val approved: Boolean, val reviewFingerprint: String
     ) : AiRequest
     data class ProposalRollback(val proposalId: String, val approved: Boolean) : AiRequest
-    data class WorkflowCreate(val source: String, val steps: List<WorkflowStep>) : AiRequest
+    data class WorkflowCreate(val source: String, val steps: List<WorkflowStep>, val disclosureApproved: Boolean) : AiRequest
     data class WorkflowResume(val runId: String) : AiRequest
     data class WorkflowStatus(val runId: String) : AiRequest
     data class WorkflowCancel(val runId: String) : AiRequest

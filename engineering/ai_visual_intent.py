@@ -7,7 +7,7 @@ import re
 from dataclasses import asdict
 
 from engineering.ai_provider import request_ai
-from engineering.ai_security import project_context
+from engineering.ai_security import redact
 from engineering.project import Project, Change, ResourcePlan, ANDROID
 
 MAX_TARGETS = 48
@@ -24,8 +24,10 @@ def targets(root):
             identifier = attrs.get("id", "")
             if not identifier and not resource:
                 continue
+            # Catalog text is not required for resource-ID selection; omit it
+            # to avoid leaking user content or credentials in visual metadata.
             found.append({"screen": screen["file"], "tag": node["tag"],
-                          "id": identifier, "text": resource})
+                          "id": identifier, "hasText": bool(resource)})
             if len(found) >= MAX_TARGETS:
                 break
         if len(found) >= MAX_TARGETS:
@@ -76,6 +78,8 @@ def suggest(root, instruction, model, endpoint, cancelled=None):
                      "Return only a JSON object with commands. Each command has exactly "
                      "file, kind, name, value, target. Use only supplied resources. "
                      "Never produce file contents, shell commands, or new resource IDs.")
+    if redact(instruction) != instruction:
+        raise ValueError("Visual instruction contains sensitive content")
     response = request_ai({"catalog": catalog}, prompt, model, endpoint,
                           cancelled=cancelled, system=visual_system)
     if not isinstance(response, dict) or set(response) != {"commands"}:

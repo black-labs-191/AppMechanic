@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "description": "Transport-neutral Android/Windows AI bridge request and response contract",
+  "requests": {
+    "catalog": {
+      "action": "catalog",
+      "source": "/path/to/project"
+    },
+    "visual_suggest": {
+      "action": "visual_suggest",
+      "source": "/path/to/project",
+      "instruction": "Change greeting to Welcome"
+    },
+    "workflow_create": {
+      "action": "workflow_create",
+      "source": "/path/to/project",
+      "steps": []
+    },
+    "workflow_resume": {
+      "action": "workflow_resume",
+      "run_id": "32 lowercase hex characters"
+    },
+    "workflow_status": {
+      "action": "workflow_status",
+      "run_id": "32 lowercase hex characters"
+    },
+    "workflow_cancel": {
+      "action": "workflow_cancel",
+      "run_id": "32 lowercase hex characters"
+    },
+    "proposal_review": {
+      "action": "proposal_review",
+      "proposal_id": "32 lowercase hex characters"
+    },
+    "proposal_apply": {
+      "action": "proposal_apply",
+      "proposal_id": "32 lowercase hex characters",
+      "destination": "/new/copy",
+      "approved": true
+    },
+    "proposal_rollback": {
+      "action": "proposal_rollback",
+      "proposal_id": "32 lowercase hex characters",
+      "approved": true
+    }
+  },
+  "responses": {
+    "success": {
+      "ok": true,
+      "data": {}
+    },
+    "failure": {
+      "ok": false,
+      "error": {
+        "code": "operation_rejected",
+        "message": "Operation could not be completed",
+        "retryable": false
+      }
+    }
+  },
+  "notes": [
+    "The bridge is transport-neutral; no UI code is changed.",
+    "Apply and rollback require explicit approval on every call.",
+    "Visual suggestions return plans, not applied files.",
+    "Never pass credentials in request JSON."
+  ]
+}

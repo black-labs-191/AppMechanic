@@ -1,13 +1,13 @@
-"""Explicitly approved, constrained resource editing and APK rebuild/sign workflow."""
+"""Approval-gated APK resource and manifest modifications with staged signing."""
 from pathlib import Path
-import json
 import os
 import re
-import shutil
+import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 from .archive import ApkError, sha256, validate
-from .tools import APKTOOL, TOOLS, execute, verify
+from .manifest_edit import edit_manifest, validate_change
+from .tools import APKTOOL, TOOLS, execute, verify, align_check
 
 NAME = re.compile(r"[a-z][a-z0-9_]*\Z")
 COLOR = re.compile(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?\Z")
@@ -15,103 +15,103 @@ COLOR = re.compile(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?\Z")
 def plan(apk, changes):
     info = validate(apk)
     if not isinstance(changes, list) or not 1 <= len(changes) <= 64:
-        raise ApkError("Expected 1 to 64 resource edits")
+        raise ApkError("Expected 1 to 64 edits")
     seen = set()
     for item in changes:
         if not isinstance(item, dict) or set(item) != {"type", "name", "before", "after"}:
-            raise ApkError("Resource edit requires type, name, before and after")
+            raise ApkError("Expected type, name, before, after")
         kind, name, before, after = (item[k] for k in ("type", "name", "before", "after"))
-        if kind not in ("string", "color") or not isinstance(name, str) or not NAME.fullmatch(name):
-            raise ApkError("Unsupported resource type or name")
-        if not all(isinstance(x, str) for x in (before, after)) or before == after:
-            raise ApkError("Resource values must be distinct strings")
-        if kind == "color" and not COLOR.fullmatch(after):
-            raise ApkError("Expected hex RGB or RGBA color")
-        if kind == "string" and (not 0 < len(after) <= 1024 or any(ord(c) < 32 for c in after)):
-            raise ApkError("String value invalid or too long")
-        if (kind, name) in seen:
-            raise ApkError("Duplicate resource change")
+        if kind == "manifest":
+            validate_change(item)
+        else:
+            if kind not in ("string", "color") or not isinstance(name, str) or not NAME.fullmatch(name):
+                raise ApkError("Unsupported resource type or name")
+            if not all(isinstance(x, str) for x in (before, after)) or before == after:
+                raise ApkError("Resource values must be distinct strings")
+            if kind == "color" and not COLOR.fullmatch(after):
+                raise ApkError("Expected hex color")
+            if kind == "string" and (not 0 < len(after) <= 1024 or any(ord(c) < 32 for c in after)):
+                raise ApkError("Invalid string value")
+        if (kind, name) in seen: raise ApkError("Duplicate change")
         seen.add((kind, name))
     return {"sourceSha256": info["sha256"], "changes": changes, "format": 1}
 
 def edit_decoded(root, changes):
-    directory = root / "res"
+    requested = {(c["type"], c["name"]): c for c in changes}
     found = {}
-    for path in sorted(directory.glob("values*/**/*.xml")):
-        if path.is_symlink():
-            raise ApkError("Symlink in decoded resources")
-        try:
-            tree = ET.parse(path)
-        except ET.ParseError as exc:
-            raise ApkError("Invalid decoded resource XML: " + str(path)) from exc
+    for path in sorted((root / "res" / "values").glob("*.xml")):
+        if path.is_symlink(): raise ApkError("Resource symlink unsupported")
+        content = path.read_bytes()
+        if b"<!DOCTYPE" in content or b"<!ENTITY" in content:
+            raise ApkError("Unsafe resource XML")
+        tree = ET.parse(path)
         touched = False
         for node in tree.getroot():
-            kind = node.tag
-            name = node.get("name")
-            for change in changes:
-                key = (change["type"], change["name"])
-                if key != (kind, name):
-                    continue
-                # Only edit the default resource definition, never locale overrides.
-                if path.parent.name != "values":
-                    continue
-                if len(node) or node.text != change["before"]:
-                    raise ApkError("Resource is complex or stale: " + name)
-                if key in found:
-                    raise ApkError("Ambiguous resource definition: " + name)
-                node.text = change["after"]
-                found[key] = str(path.relative_to(root))
-                touched = True
+            key = (node.tag, node.get("name"))
+            if key not in requested: continue
+            change = requested[key]
+            if len(node) or node.text != change["before"] or key in found:
+                raise ApkError("Ambiguous, complex or stale resource: " + str(key))
+            node.text = change["after"]
+            found[key] = str(path.relative_to(root))
+            touched = True
         if touched:
             tree.write(path, encoding="utf-8", xml_declaration=True)
-    expected = {(c["type"], c["name"]) for c in changes}
-    if set(found) != expected:
-        raise ApkError("Resource not found in default values: " + str(sorted(expected - set(found))))
+    if set(found) != set(requested):
+        raise ApkError("Default resource not found: " + str(sorted(set(requested) - set(found))))
     return found
 
 def rebuild(apk, request, output, keystore, store_password, key_alias, key_password, approve=False):
-    if not approve:
-        raise PermissionError("Rebuilding requires explicit approval")
-    apk, output, keystore = Path(apk).resolve(), Path(output).resolve(), Path(keystore).resolve()
-    if not keystore.is_file():
-        raise ApkError("Signing keystore missing")
-    if not key_alias or not store_password or not key_password:
-        raise ApkError("Signing credentials required")
+    if not approve: raise PermissionError("Explicit approval required")
+    apk, output, keystore = (Path(x).resolve() for x in (apk, output, keystore))
+    if not keystore.is_file() or not key_alias or not store_password or not key_password:
+        raise ApkError("Signing credentials or keystore missing")
+    if not isinstance(request, dict) or "changes" not in request:
+        raise ApkError("Invalid plan")
     expected = plan(apk, request["changes"])
-    if request != expected:
-        raise ApkError("Plan changed or source APK hash mismatch")
-    if output == apk:
-        raise ApkError("Refusing to overwrite original APK")
-    if output.exists():
-        raise ApkError("Output exists; select a new path")
-    output.parent.mkdir(parents=True, exist_ok=True)
+    if request != expected: raise ApkError("Plan changed or APK revision mismatch")
+    if output == apk or output.exists(): raise ApkError("Output must be a new path")
+    if output.parent.resolve() == keystore.parent.resolve() and output.name == keystore.name:
+        raise ApkError("Output cannot overwrite signing key")
+    resource_changes = [c for c in request["changes"] if c["type"] != "manifest"]
+    manifest_changes = [c for c in request["changes"] if c["type"] == "manifest"]
     with tempfile.TemporaryDirectory(prefix="appmechanic-") as work:
         root = Path(work)
         decoded = root / "decoded"
         execute([*APKTOOL, "d", "-f", "-o", decoded, apk], timeout=300)
-        edited = edit_decoded(decoded, request["changes"])
-        unsigned = root / "unsigned.apk"
-        aligned = root / "aligned.apk"
+        # Apktool output is untrusted: prohibit symlinks throughout the decoded tree.
+        for entry in decoded.rglob("*"):
+            if entry.is_symlink(): raise ApkError("Decoded symlink unsupported")
+        edited = {}
+        if resource_changes: edited.update(edit_decoded(decoded, resource_changes))
+        if manifest_changes: edited["manifest"] = edit_manifest(decoded, manifest_changes)
+        unsigned, aligned, signed = (root / name for name in ("unsigned.apk", "aligned.apk", "signed.apk"))
         execute([*APKTOOL, "b", decoded, "-o", unsigned], timeout=300)
         execute([TOOLS / "zipalign", "-f", "-p", "4", unsigned, aligned])
-        signed = root / "signed.apk"
+        align_check(aligned)
         env = os.environ.copy()
-        # apksigner accepts password via environment rather than exposing secrets in process arguments.
         env["APPMECHANIC_STORE_PASS"] = store_password
         env["APPMECHANIC_KEY_PASS"] = key_password
         try:
-            result = __import__("subprocess").run(
+            result = subprocess.run(
                 [str(TOOLS / "apksigner"), "sign", "--ks", str(keystore),
                  "--ks-key-alias", key_alias, "--ks-pass", "env:APPMECHANIC_STORE_PASS",
                  "--key-pass", "env:APPMECHANIC_KEY_PASS", "--out", str(signed), str(aligned)],
-                env=env, stdout=__import__("subprocess").PIPE, stderr=__import__("subprocess").STDOUT,
-                timeout=180, check=False)
-        except (OSError, __import__("subprocess").TimeoutExpired) as exc:
-            raise ApkError("Signing process unavailable or timed out") from exc
-        if result.returncode:
-            raise ApkError("APK signing failed: " + result.stdout.decode("utf-8", "replace")[-1000:])
-        verify(signed)
+                env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT, timeout=180, check=False)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise ApkError("Signing failed to launch or timed out") from exc
+        if result.returncode: raise ApkError("Signing failed: " + result.stdout.decode("utf-8", "replace")[-1000:])
+        signature = verify(signed)
+        align_check(signed)
         validate(signed)
-        shutil.copyfile(signed, output)
-    return {"output": str(output), "sha256": sha256(output), "sourceSha256": expected["sourceSha256"],
-            "edited": edited, "signature": "verified"}
+        if sha256(apk) != expected["sourceSha256"]:
+            raise ApkError("Source APK changed during rebuild")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        # Exclusive creation ensures concurrent jobs cannot overwrite an existing artifact.
+        with signed.open("rb") as src, output.open("xb") as dest:
+            while block := src.read(1024 * 1024):
+                dest.write(block)
+    return {"output": str(output), "sha256": sha256(output),
+            "sourceSha256": expected["sourceSha256"], "edited": edited,
+            "signature": signature[-3000:]}

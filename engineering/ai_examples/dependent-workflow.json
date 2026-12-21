@@ -1,0 +1,20 @@
+[
+  {
+    "id": "copy_review",
+    "files": [
+      "res/values/card.xml"
+    ],
+    "instruction": "Review visible text and propose a minimal edit if needed.",
+    "depends_on": []
+  },
+  {
+    "id": "palette_review",
+    "files": [
+      "res/values/card.xml"
+    ],
+    "instruction": "Review color resources and suggest accessible colors without changing resource names.",
+    "depends_on": [
+      "copy_review"
+    ]
+  }
+]

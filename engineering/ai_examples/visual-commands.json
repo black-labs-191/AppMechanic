@@ -1,0 +1,14 @@
+[
+  {
+    "op": "set_text",
+    "file": "res/values/card.xml",
+    "name": "greeting",
+    "value": "Welcome to AppMechanic"
+  },
+  {
+    "op": "set_color",
+    "file": "res/values/card.xml",
+    "name": "accent",
+    "value": "#63856F"
+  }
+]

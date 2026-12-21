@@ -68,10 +68,19 @@ def resume(store, identifier):
             run["events"].append({"at": timestamp(), "event": "source_revision_changed"})
             write_json(directory / "run.json", run)
             return run
+        # Reconcile approvals before checking downstream dependencies.
+        for item in run["results"].values():
+            _, proposal = load(store, item["proposal"])
+            item["status"] = proposal["status"]
         for step in run["steps"]:
             name = step["id"]
             if name in run["results"]:
                 continue
+            if (directory / "cancel").exists():
+                run["status"] = "cancelled"
+                run["events"].append({"at": timestamp(), "event": "cancelled"})
+                write_json(directory / "run.json", run)
+                return run
             dependencies = [run["results"].get(dep) for dep in step["depends_on"]]
             if any(not dep or dep.get("status") != "applied" for dep in dependencies):
                 continue

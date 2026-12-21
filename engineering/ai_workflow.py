@@ -9,7 +9,7 @@ if not __package__:
 
 from engineering.ai_automation import create_run, resume, cancel_run, load_run
 from engineering.ai_provider import DEFAULT_ENDPOINT, ProviderError
-from engineering.ai_proposals import approve, cancel, review, rollback
+from engineering.ai_proposals import approve, cancel, review, rollback, fingerprint
 from engineering.ai_transactions import recover
 from engineering.ai_visual import compile_visual
 from engineering.project import Project, Change, ResourcePlan
@@ -50,6 +50,7 @@ def main():
     commands.add_argument("--recover", action="store_true")
     parser.add_argument("--destination", type=Path)
     parser.add_argument("--approve", action="store_true")
+    parser.add_argument("--review-fingerprint", help="SHA-256 fingerprint from a fresh --diff review")
     args = parser.parse_args()
     if any((args.analyze, args.workflow, args.resource_commands, args.visual_commands)) and not args.source:
         parser.error("--source is required")
@@ -68,11 +69,12 @@ def main():
     elif args.visual_commands:
         result = compile_visual(args.source, json.loads(args.visual_commands.read_text("utf-8")))
     elif args.review or args.diff:
-        result = review(args.store, args.review or args.diff, include_diff=bool(args.diff))
+        result = review(args.store, args.review or args.diff, include_diff=True)
+        result = {**result, "review_fingerprint": fingerprint(result)}
     elif args.apply:
-        if not args.approve or not args.destination:
-            raise PermissionError("Applying requires --approve and --destination")
-        result = approve(args.store, args.apply, args.destination)
+        if not args.approve or not args.destination or not args.review_fingerprint:
+            raise PermissionError("Applying requires --approve, --destination and --review-fingerprint")
+        result = approve(args.store, args.apply, args.destination, args.review_fingerprint)
     elif args.rollback:
         if not args.approve:
             raise PermissionError("Rollback requires --approve")

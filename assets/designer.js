@@ -9,6 +9,8 @@ let undoStack=[], redoStack=[], layoutFilter='All';
 let deviceMode='phone';
 const screenHistory=new Map();
 const componentLibrary=new Map();
+function moveSelectedRows(destination){const rows=canvas.model.rows,indices=[...selectedRows].sort((a,b)=>a-b);if(!indices.length||destination<0||destination>rows.length)return;const group=indices.map(i=>rows[i]);const insertion=destination-indices.filter(i=>i<destination).length;if(indices.every((v,i)=>v===indices[0]+i)&&insertion===indices[0])return;editRows(items=>{const rest=items.filter((_,i)=>!selectedRows.has(i));items.splice(0,items.length,...rest.slice(0,insertion),...group,...rest.slice(insertion));selectRows(group.map((_,i)=>insertion+i));});}
+
 const screenTemplates={Welcome:[['text','Welcome'],['text','Get started'],['button','Continue']],Settings:[['text','Preferences'],['switch','Notifications'],['switch','Compact layout'],['button','Save']],Form:[['text','Contact details'],['input','Full name'],['input','Email'],['button','Submit']],'Confirmation dialog':[['text','Confirm action'],['text','Do you want to continue?'],['button','Cancel'],['button','Confirm']]};
 
 function normalizeSelection(){const n=canvas.model.rows.length;selectedRows=new Set([...selectedRows].filter(i=>Number.isInteger(i)&&i>=0&&i<n));selected=n?Math.min(Math.max(selected,0),n-1):0;if(n&&!selectedRows.size&&!multiMode)selectedRows.add(selected);if(selectedRows.size&&!selectedRows.has(selected))selected=[...selectedRows][0];}
@@ -151,7 +153,7 @@ function colorFor(row,model){
 function scene(){
   const m=showingOriginal?canvas.original:canvas.model;
   const layer=m.hidden?'<p class="noLayer">Layer removed</p>':
-    '<div class="surface '+(m.popup?'floating':'')+'">'+m.rows.map((r,i)=>
+    '<div class="surface '+(m.popup?'floating':'')+'" role="group" aria-label="'+(m.popup?'Dialog controls':'Screen controls')+'">'+m.rows.map((r,i)=>
       '<button data-op="v-select" data-index="'+i+'" class="block '+r.kind+(selectedRows.has(i)&&!showingOriginal?' chosen':'')+
       '" style="font-size:'+r.size+'px;text-align:'+r.align+';color:'+colorFor(r,m)+';width:'+(r.width==='wrap'?'auto':'100%')+';padding:'+r.padding+'px;margin:'+r.margin+'px auto;opacity:'+(r.enabled?1:.45)+'" '+(showingOriginal?'disabled':'')+'>'+
       (r.kind==='image'?icon('image'):'')+'<span>'+esc(r.label||'…')+'</span>'+
@@ -166,11 +168,13 @@ function scene(){
     block.draggable=true;
     block.ondragstart=e=>{start=Number(block.dataset.index);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-appmechanic-row',String(start));};
     block.ondragend=()=>{start=null;};
+    block.ondblclick=e=>{e.preventDefault();selected=Number(block.dataset.index);selectedRows=new Set([selected]);designerAction('v-inline',block);};
     block.ondragover=e=>{if(start!==null){e.preventDefault();e.dataTransfer.dropEffect='move';}};
     block.ondrop=e=>{
       e.preventDefault();
       const end=Number(block.dataset.index);
       if(start===null||start===end)return;
+      if(selectedRows.has(start)&&selectedRows.size>1)return moveSelectedRows(end);
       remember();
       m.rows.splice(end,0,m.rows.splice(start,1)[0]);selected=end;selectedRows=new Set([end]);
       paint();
@@ -178,7 +182,7 @@ function scene(){
   });
   const surface=$('#stage .surface');
   if(surface&&!showingOriginal){surface.ondragover=e=>{if(start!==null)e.preventDefault();};
-    surface.ondrop=e=>{if(start===null||e.target.closest('.block'))return;e.preventDefault();remember();
+    surface.ondrop=e=>{if(start===null||e.target.closest('.block'))return;e.preventDefault();if(selectedRows.has(start)&&selectedRows.size>1)return moveSelectedRows(m.rows.length);remember();
       m.rows.push(m.rows.splice(start,1)[0]);selected=m.rows.length-1;selectedRows=new Set([selected]);paint();};}
   $('[data-op="v-undo"]').disabled=showingOriginal||!undoStack.length;
   $('[data-op="v-redo"]').disabled=showingOriginal||!redoStack.length;

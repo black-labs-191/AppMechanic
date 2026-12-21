@@ -254,3 +254,6 @@ section>.between .link{gap:6px;font-size:12px}
 
 /* Screen navigation overview and multi-selection action states */
 .navEdge{border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;overflow-wrap:anywhere}.navEdge span{color:var(--accentText)}.navEdge em{font-style:normal;color:var(--danger);font-size:12px;font-weight:700}.rowActions .active{background:var(--chip);color:var(--accentText);outline:1px solid var(--accentText)}.rowActions button:disabled{opacity:.45;cursor:not-allowed}
+
+/* Designer Round 3 canvas affordances */
+.designTools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.designTools button{min-height:36px}.block.chosen{outline:2px solid var(--accentText);outline-offset:2px}.surface .block{cursor:grab}.surface .block:active{cursor:grabbing}.visualTree button{margin:4px 0}@media(min-width:760px){.visualWorkspace{grid-template-columns:minmax(0,1.25fr) minmax(260px,1fr);gap:18px}}@media(max-width:759px){.visualWorkspace{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.designModes{display:flex;flex-wrap:wrap}}

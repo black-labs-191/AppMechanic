@@ -34,3 +34,7 @@ The Navigation panel lists mapped links from all currently loaded editor screens
 ## Round 3 component workflows
 
 Welcome, Settings, Form and Confirmation dialog templates are editable starting points and replace the current screen in one undoable action. Reusable named components capture selected controls as independent copies, with 30 per-session definitions. Bulk editing validates selected alignment, width, text size, padding and spacing together before a single undoable change. The Edit text shortcut uses the existing selected control and 512-character text limit. All remain static editor features; no executable navigation or native APK changes are implied.
+
+## Canvas interactions and responsive workspace
+
+Double-click a canvas control to edit its text; a single click selects it. Drag a selected control to reorder the vertical layout; if multiple selected controls are dragged together they retain their original relative order. The canvas remains a static Android XML approximation. The workspace rearranges for narrower screens and provides accessible screen/dialog control groups. Desktop drag-and-drop does not imply touch gesture support on every WebView.

@@ -105,6 +105,44 @@ public final class Desktop {
             "\\nSHA-256: "+hash+"\\nNo APK code was executed.";
     }
 
+    /** Browse archive members without extracting or executing any contents. */
+    static String listApkEntries(Path source,String filter) throws Exception {
+        inspectApk(source);
+        String needle=filter==null?"":filter.trim().toLowerCase(java.util.Locale.ROOT);
+        StringBuilder report=new StringBuilder("APK contents: ").append(source.getFileName()).append('\n');
+        int matched=0;
+        try(java.util.zip.ZipFile zip=new java.util.zip.ZipFile(source.toFile())){
+            Enumeration<? extends java.util.zip.ZipEntry> entries=zip.entries();
+            while(entries.hasMoreElements()){
+                java.util.zip.ZipEntry entry=entries.nextElement();
+                if(entry.isDirectory()||!entry.getName().toLowerCase(java.util.Locale.ROOT).contains(needle))continue;
+                report.append(entry.getName()).append("  (").append(entry.getSize()).append(" bytes)\n");
+                matched++;
+            }
+        }
+        return report.append("\nMatching files: ").append(matched).toString();
+    }
+
+    private void showApkContents() throws Exception {
+        Path source=pick("Browse APK contents (read-only)",false);
+        if(source==null)return;
+        String filter=JOptionPane.showInputDialog(window,"Filter entry names (optional):","APK file browser",JOptionPane.QUESTION_MESSAGE);
+        if(filter==null)return;
+        JTextArea listing=new JTextArea(listApkEntries(source,filter),24,85);
+        listing.setEditable(false);
+        listing.setFont(new Font(Font.MONOSPACED,Font.PLAIN,12));
+        listing.setCaretPosition(0);
+        JButton copy=new JButton("Copy inventory");
+        JPanel panel=new JPanel(new BorderLayout(6,6));
+        panel.add(new JScrollPane(listing),BorderLayout.CENTER);
+        panel.add(copy,BorderLayout.SOUTH);
+        copy.addActionListener(e->{
+            java.awt.datatransfer.StringSelection selection=new java.awt.datatransfer.StringSelection(listing.getText());
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection,null);
+        });
+        JOptionPane.showMessageDialog(window,panel,"APK file browser",JOptionPane.PLAIN_MESSAGE);
+    }
+
     private final JFrame window=new JFrame("AppMechanic   /   Visual projects");
     private final JTextArea editor=new JTextArea();
     private final JTextArea status=new JTextArea("Open a visual project JSON exported from AppMechanic.",3,70);
@@ -169,6 +207,7 @@ public final class Desktop {
             dirty=false;status.setText(summary(raw));
         });
         action("Validate",()->status.setText(summary(editor.getText())));
+        action("Browse APK files",this::showApkContents);
         action("Inspect APK",()->{
             Path source=pick("Select APK to inspect (read-only)",false);
             if(source!=null)status.setText(inspectApk(source));

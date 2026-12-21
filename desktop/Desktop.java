@@ -197,6 +197,89 @@ public final class Desktop {
         JOptionPane.showMessageDialog(window,panel,"APK file browser",JOptionPane.PLAIN_MESSAGE);
     }
 
+    /** Safe desktop visual preview for the portable Studio project format. */
+    private void previewProject() throws Exception {
+        JSONObject data=Blueprint.read(editor.getText());
+        javax.swing.JDialog dialog=new javax.swing.JDialog(window,"Studio visual preview",false);
+        dialog.setSize(450,730);
+        dialog.setLocationRelativeTo(window);
+        JPanel root=new JPanel(new BorderLayout());
+        JPanel screen=new JPanel();
+        screen.setLayout(new BoxLayout(screen,BoxLayout.Y_AXIS));
+        screen.setBorder(BorderFactory.createEmptyBorder(18,18,18,18));
+        int[] currentPage={0},counter={0};
+        java.util.ArrayDeque<Integer> back=new java.util.ArrayDeque<>();
+        Runnable[] draw={null};
+        draw[0]=()->{
+            try{
+                screen.removeAll();
+                org.json.JSONArray pages=data.getJSONArray("pages");
+                JSONObject page=pages.getJSONObject(currentPage[0]);
+                JLabel title=new JLabel(page.getString("title"));
+                title.setFont(title.getFont().deriveFont(Font.BOLD,22f));
+                title.setAlignmentX(Component.LEFT_ALIGNMENT);
+                screen.add(title);screen.add(Box.createVerticalStrut(18));
+                org.json.JSONArray items=page.getJSONArray("items");
+                for(int i=0;i<items.length();i++){
+                    JSONObject item=items.getJSONObject(i);
+                    String type=item.getString("type"),label=item.optString("text","");
+                    JComponent component;
+                    switch(type){
+                        case "button":{
+                            JButton button=new JButton(label);
+                            button.addActionListener(e->{
+                                String action=item.optString("action","count");
+                                if(action.equals("open")){
+                                    back.push(currentPage[0]);currentPage[0]=item.optInt("target",0);draw[0].run();
+                                }else if(action.equals("back")){
+                                    if(!back.isEmpty()){currentPage[0]=back.pop();draw[0].run();}
+                                }else if(action.equals("dialog")){
+                                    JOptionPane.showMessageDialog(dialog,item.optString("message",""));
+                                }else{counter[0]++;button.setText(label+" ("+counter[0]+")");}
+                            });
+                            component=button;break;
+                        }
+                        case "field":component=new JTextField(label,20);break;
+                        case "switch":component=new JCheckBox(label);break;
+                        case "check":component=new JCheckBox(label);break;
+                        case "slider":component=new JSlider(0,100,item.optInt("value",50));break;
+                        case "progress":component=new JProgressBar(0,100);
+                            ((JProgressBar)component).setValue(item.optInt("value",50));break;
+                        case "divider":component=new JSeparator();break;
+                        case "space":component=Box.createVerticalStrut(Math.max(8,item.optInt("padding",16)));break;
+                        default:{
+                            JLabel text=new JLabel("<html>"+escapeHtml(label).replace("\n","<br>")+"</html>");
+                            text.setFont(text.getFont().deriveFont(type.equals("heading")?Font.BOLD:Font.PLAIN,
+                                (float)item.optInt("size",type.equals("heading")?24:15)));
+                            component=text;
+                        }
+                    }
+                    if(item.has("color")&&component instanceof JLabel)
+                        ((JLabel)component).setForeground(Color.decode(item.getString("color")));
+                    component.setAlignmentX(Component.LEFT_ALIGNMENT);
+                    screen.add(component);
+                    screen.add(Box.createVerticalStrut(10));
+                }
+                screen.revalidate();screen.repaint();
+            }catch(Exception error){status.setText("Preview failed · "+error.getMessage());}
+        };
+        JButton backButton=new JButton("Back");
+        backButton.addActionListener(e->{if(!back.isEmpty()){currentPage[0]=back.pop();draw[0].run();}});
+        JButton close=new JButton("Close");
+        close.addActionListener(e->dialog.dispose());
+        JPanel bar=new JPanel(new FlowLayout(FlowLayout.LEADING));
+        bar.add(backButton);bar.add(close);
+        root.add(bar,BorderLayout.NORTH);
+        root.add(new JScrollPane(screen),BorderLayout.CENTER);
+        dialog.setContentPane(root);
+        draw[0].run();
+        dialog.setVisible(true);
+    }
+    private static String escapeHtml(String input){
+        return input.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;")
+            .replace("\"","&quot;").replace("'","&#39;");
+    }
+
     private final JFrame window=new JFrame("AppMechanic   /   Visual projects");
     private final JTextArea editor=new JTextArea();
     private final JTextArea status=new JTextArea("Open a visual project JSON exported from AppMechanic.",3,70);
@@ -261,6 +344,7 @@ public final class Desktop {
             dirty=false;status.setText(summary(raw));
         });
         action("Validate",()->status.setText(summary(editor.getText())));
+        action("Visual preview",this::previewProject);
         action("Browse APK files",this::showApkContents);
         action("Inspect APK",()->{
             Path source=pick("Select APK to inspect (read-only)",false);

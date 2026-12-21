@@ -28,6 +28,45 @@ final class ProjectArchive {
         return new JSONObject().put("key", key).put("deleted", !dir.exists());
     }
 
+    /** Duplicates a private project without altering its source or exposing paths. */
+    static JSONObject duplicate(File root, String key) throws Exception {
+        File source = project(root, key);
+        JSONObject original = parse(required(source, "project.json"), MAX_PROJECT_JSON);
+        if (!key.equals(original.optString("key"))) throw new IOException("Project identity mismatch.");
+        validateLabel(original);
+        File base = required(source, "base.apk");
+        if (base.length() == 0 || base.length() > Archive.MAX) throw new IOException("Invalid package size.");
+        String newKey = UUID.randomUUID().toString();
+        File stage = new File(root, "." + newKey);
+        File destination = new File(root, newKey);
+        if (!stage.mkdir()) throw new IOException("Cannot stage project copy.");
+        boolean moved = false;
+        try {
+            for (String name : Arrays.asList("base.apk", "drafts.json", "assets.bin")) {
+                File from = new File(source, name);
+                if (!Files.exists(from.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                    if ("base.apk".equals(name)) throw new IOException("Missing package.");
+                    continue;
+                }
+                if (!Files.isRegularFile(from.toPath(), LinkOption.NOFOLLOW_LINKS)
+                        || from.length() > limit(name)) throw new IOException("Invalid project file: " + name);
+                Files.copy(from.toPath(), new File(stage, name).toPath());
+            }
+            original.put("key", newKey).put("created", System.currentTimeMillis());
+            String title = original.optString("title");
+            String suffix = " (copy)";
+            original.put("title", title.substring(0, Math.min(title.length(), 64 - suffix.length())) + suffix);
+            Files.write(new File(stage, "project.json").toPath(),
+                    original.toString().getBytes(StandardCharsets.UTF_8));
+            try { Files.move(stage.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE); }
+            catch (AtomicMoveNotSupportedException unsupported) { Files.move(stage.toPath(), destination.toPath()); }
+            moved = true;
+            return original;
+        } finally {
+            if (!moved) deleteTree(stage);
+        }
+    }
+
     /** The caller owns the supplied output stream. */
     static void export(File root, String key, OutputStream out) throws Exception {
         if (out == null) throw new IOException("Destination unavailable.");

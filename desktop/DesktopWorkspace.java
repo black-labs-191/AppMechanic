@@ -43,6 +43,7 @@ final class DesktopWorkspace {
             String previous=Desktop.read(project);
             if(previous.equals(data))return;
             Path revisions=dir.resolve("revisions");
+            if(Files.isSymbolicLink(revisions))throw new IOException("Unsafe revision directory");
             Files.createDirectories(revisions);
             String stamp=java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS")
                 .withZone(java.time.ZoneOffset.UTC).format(java.time.Instant.now());
@@ -58,7 +59,7 @@ final class DesktopWorkspace {
     List<String> revisions(String name) throws IOException {
         Path dir=folder(name).resolve("revisions");
         List<String> result=new ArrayList<>();
-        if(Files.isDirectory(dir))try(DirectoryStream<Path> files=Files.newDirectoryStream(dir,"*.json")){
+        if(Files.isDirectory(dir,LinkOption.NOFOLLOW_LINKS))try(DirectoryStream<Path> files=Files.newDirectoryStream(dir,"*.json")){
             for(Path file:files)if(Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS))result.add(file.getFileName().toString());
         }
         result.sort(Collections.reverseOrder());
@@ -66,7 +67,9 @@ final class DesktopWorkspace {
     }
     String revision(String name,String revision) throws Exception {
         if(!revision.matches("[a-zA-Z0-9._-]+\\.json"))throw new IOException("Invalid revision");
-        return Desktop.read(folder(name).resolve("revisions").resolve(revision));
+        Path revisions=folder(name).resolve("revisions");
+        if(Files.isSymbolicLink(revisions))throw new IOException("Unsafe revision directory");
+        return Desktop.read(revisions.resolve(revision));
     }
     void exportProject(String name,Path output) throws Exception {
         if(Files.exists(output,LinkOption.NOFOLLOW_LINKS))throw new IOException("Export target exists");

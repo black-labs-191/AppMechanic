@@ -498,12 +498,11 @@ public final class Desktop {
         status.setText("Workspace saved: "+name);
     }
     private void workspaceOpen() throws Exception {
-        if(!discard())return;
         java.util.List<String> names=workspace.list();
         if(names.isEmpty())throw new IOException("No saved workspace projects");
         Object selected=JOptionPane.showInputDialog(window,"Choose a project","Workspace",JOptionPane.PLAIN_MESSAGE,
             null,names.toArray(),names.get(0));
-        if(selected==null)return;
+        if(selected==null||!discard())return;
         String name=selected.toString();
         String data=workspace.load(name);
         editHistory.clear();
@@ -523,8 +522,11 @@ public final class Desktop {
             "Load this revision into the editor? Current unsaved changes will remain available through Undo.",
             "Restore revision",JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE);
         if(confirm!=JOptionPane.YES_OPTION)return;
-        checkpointEditor();editor.setText(Blueprint.read(data).toString(2));dirty=true;
-        status.setText("Revision loaded; save to keep the restoration.");
+        String current=editor.getText();
+        if(!current.isBlank())Blueprint.read(current);
+        checkpointEditor();
+        editor.setText(Blueprint.read(data).toString(2));dirty=true;
+        status.setText("Revision restored in editor (not yet saved). Undo is available; save creates a revision.");
     }
     private void browseWorkspace() throws Exception {
         java.util.List<String> names=workspace.list();
@@ -792,8 +794,19 @@ public final class Desktop {
         });
     }
     private void showFailure(String operation,Exception error){
-        status.setText(operation+" failed · "+error.getMessage());
-        JOptionPane.showMessageDialog(window,error.getMessage(),operation+" failed",JOptionPane.ERROR_MESSAGE);
+        String message=error.getMessage()==null?error.getClass().getSimpleName():error.getMessage();
+        String advice=message.contains("keystore")||message.contains("password")?
+            "Check the PKCS12 file, key count, and password.":
+            message.contains("adapter")||message.contains("Adapter")?
+            "Install a compatible Android engine adapter before retrying; see ROUND5_ADAPTERS.md.":
+            message.contains("revision")||message.contains("project")?
+            "Review the saved project, revision history, and Studio JSON validation.":
+            message.contains("APK")||message.contains("archive")?
+            "Select an accessible, valid APK and verify the output destination.":
+            "Check the selected input and destination; your source project was not intentionally overwritten.";
+        status.setText(operation+" failed · "+message);
+        JOptionPane.showMessageDialog(window,message+"\n\nNext step: "+advice,
+            operation+" failed",JOptionPane.ERROR_MESSAGE);
     }
     private void open(){
         editor.setFont(new Font(Font.MONOSPACED,Font.PLAIN,15));

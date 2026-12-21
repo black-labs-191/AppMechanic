@@ -8,6 +8,9 @@ let canvas, selected=0, layoutQuery='', showingOriginal=false;
 let undoStack=[], redoStack=[], layoutFilter='All';
 let deviceMode='phone';
 const screenHistory=new Map();
+const componentLibrary=new Map();
+const screenTemplates={Welcome:[['text','Welcome'],['text','Get started'],['button','Continue']],Settings:[['text','Preferences'],['switch','Notifications'],['switch','Compact layout'],['button','Save']],Form:[['text','Contact details'],['input','Full name'],['input','Email'],['button','Submit']],'Confirmation dialog':[['text','Confirm action'],['text','Do you want to continue?'],['button','Cancel'],['button','Confirm']]};
+
 function normalizeSelection(){const n=canvas.model.rows.length;selectedRows=new Set([...selectedRows].filter(i=>Number.isInteger(i)&&i>=0&&i<n));selected=n?Math.min(Math.max(selected,0),n-1):0;if(n&&!selectedRows.size&&!multiMode)selectedRows.add(selected);if(selectedRows.size&&!selectedRows.has(selected))selected=[...selectedRows][0];}
 function selectRows(indices){selectedRows=new Set(indices);selected=indices[0]??0;normalizeSelection();}
 function editRows(fn){remember();fn(canvas.model.rows);normalizeSelection();paint();reveal();}
@@ -24,7 +27,7 @@ function resetDesigner(){
   layouts.clear(); labelMatches=null; labelQuery='';
   canvas=null;
   layoutQuery=''; layoutFilter='All';
-  undoStack=[]; redoStack=[]; screenHistory.clear();selectedRows.clear();clipboard=[];multiMode=false;
+  undoStack=[]; redoStack=[]; screenHistory.clear();componentLibrary.clear();selectedRows.clear();clipboard=[];multiMode=false;
 }
 function layoutLibrary(){
   const screens=project.layouts||[];
@@ -114,6 +117,7 @@ async function design(path,custom=false){
     '<div class="designModes" role="group" aria-label="Preview device">'+
     Object.keys(devicePresets).map(k=>btn('v-device',k+' · '+devicePresets[k]+'px',k===deviceMode?'active':'soft')).join('')+
     btn('v-library','All screens','link')+'</div>'+ 
+    '<div class="row designTools">'+btn('v-template','Templates','soft')+btn('v-components','Components','soft')+btn('v-bulk','Bulk edit','soft')+btn('v-inline','Edit text','soft')+'</div>'+ 
     '<div class="visualWorkspace"><div><div id="stage"></div><div id="v-hierarchy"></div></div><div id="inspector"></div></div>'+
     btn('v-copy-flow','Copy controls to app builder','soft wide mt','box')+
     '<p class="foot">A copy uses a vertical layout and text in place of images. Buttons start as counters. Original logic and permissions stay out of the copy.</p>'+
@@ -304,6 +308,15 @@ async function designerAction(op,el){
   if(op==='v-compare'){showingOriginal=!showingOriginal;return paint();}
   if(showingOriginal) return;
   switch(op){
+    case 'v-template':return sheet('Screen templates',Object.keys(screenTemplates).map(name=>'<button class="secondary wide" data-op="v-use-template" data-name="'+esc(name)+'">'+esc(name)+'</button>').join(''));
+    case 'v-use-template':{const name=el.dataset.name,template=screenTemplates[name];if(!template)throw Error('Unknown template');remember();canvas.model=normalized({popup:/dialog/i.test(name),hidden:false,accent:m.accent,rows:template.map(([kind,label],i)=>newRow(kind,label,i))});selectRows([0]);paint();return;}
+    case 'v-components':return sheet('Reusable components','<input id="componentName" maxlength="48" placeholder="Component name">'+btn('v-save-component','Save selection','primary wide')+[...componentLibrary].map(([name,items])=>'<button class="secondary wide" data-op="v-insert-component" data-name="'+esc(name)+'">'+esc(name)+' · '+items.length+' controls</button>').join(''));
+    case 'v-save-component':{const name=$('#componentName').value.trim();if(!/^[a-zA-Z0-9 _-]{1,48}$/.test(name))throw Error('Invalid component name');if(!selectedRows.size)throw Error('Select controls first');if(componentLibrary.size>=30&&!componentLibrary.has(name))throw Error('Maximum 30 components');componentLibrary.set(name,copyModel([...selectedRows].sort((a,b)=>a-b).map(i=>rows[i])));dismiss();notice('Component saved');return;}
+    case 'v-insert-component':{const items=componentLibrary.get(el.dataset.name);if(!items)throw Error('Component not found');if(rows.length+items.length>160)throw Error('Maximum 160 controls');const at=rows.length?selected+1:0;editRows(list=>{list.splice(at,0,...normalized({popup:false,hidden:false,accent:m.accent,rows:copyModel(items)}).rows);selectRows(items.map((_,i)=>at+i));});return;}
+    case 'v-bulk':{if(!selectedRows.size)throw Error('Select controls first');return sheet('Bulk properties','<label>Alignment<select id="bulkAlign"><option value="keep">Keep existing</option><option>left</option><option>center</option><option>right</option></select></label><label>Width<select id="bulkWidth"><option value="keep">Keep existing</option><option value="match">Fill</option><option value="wrap">Fit</option></select></label><label>Text size<input id="bulkSize" type="number" min="10" max="36" placeholder="Keep existing"></label><label>Padding<input id="bulkPadding" type="number" min="0" max="48" placeholder="Keep existing"></label><label>Spacing<input id="bulkMargin" type="number" min="0" max="32" placeholder="Keep existing"></label>'+btn('v-apply-bulk','Apply','primary wide'));}
+    case 'v-apply-bulk':{const indices=[...selectedRows],changes={};for(const [id,key] of [['bulkAlign','align'],['bulkWidth','width'],['bulkSize','size'],['bulkPadding','padding'],['bulkMargin','margin']]){const v=$('#'+id).value;if(v&&v!=='keep')changes[key]=['size','padding','margin'].includes(key)?Number(v):v;}const next=copyModel(m);for(const i of indices)Object.assign(next.rows[i],changes);const valid=normalized(next);remember();canvas.model=valid;selectedRows=new Set(indices);paint();return;}
+    case 'v-inline':{if(!row)throw Error('Select a control');sheet('Edit canvas text','<textarea id="inlineLabel" maxlength="512" rows="3"></textarea>'+btn('v-apply-inline','Apply text','primary wide'));$('#inlineLabel').value=row.label;return;}
+    case 'v-apply-inline':{const value=$('#inlineLabel').value;remember();rows[selected].label=value;paint();return;}
     case 'v-copy-flow':return flowStudio.convert(canvas);
     case 'v-select': {const i=Number(el.dataset.index);if(!Number.isInteger(i)||i<0||i>=rows.length)return;
       if(multiMode){selectedRows.has(i)?selectedRows.delete(i):selectedRows.add(i);}else selectedRows=new Set([i]);

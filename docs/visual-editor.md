@@ -30,3 +30,7 @@ Multi-selection operations preserve selected indices where appropriate. Bulk rem
 ## Navigation overview
 
 The Navigation panel lists mapped links from all currently loaded editor screens, including missing targets. The inspector preserves an unavailable target as a visible missing option so it can be corrected rather than silently erased. Navigation remains editor-only metadata and is excluded from generated Android XML.
+
+## Round 3 component workflows
+
+Welcome, Settings, Form and Confirmation dialog templates are editable starting points and replace the current screen in one undoable action. Reusable named components capture selected controls as independent copies, with 30 per-session definitions. Bulk editing validates selected alignment, width, text size, padding and spacing together before a single undoable change. The Edit text shortcut uses the existing selected control and 512-character text limit. All remain static editor features; no executable navigation or native APK changes are implied.

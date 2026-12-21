@@ -8,7 +8,7 @@ The revised 10-phase plan is authoritative. See FOUNDATION.md for the screen aud
 | 1 · Presentation | Partially implemented | Local preferences | Material 3 styling, themes and shortcuts | Browser suites | Device palette API 31+ | No hardware qualification |
 | 1 · Projects and recovery | Partially implemented | Session project plus local checkpoints | Projects and Changes | See phase verification | Local storage | One active package, no remote sync |
 | 1 · Interactive preview | Tested | Embedded APK-derived sample | Editable reconstruction | Browser and XML compiler | Modern browser | No imported app execution |
-| 2 · Installed applications | Implemented | PackageManager and SAF | Apps tab with search, filters, sort, inspection and exports | Browser and split fixtures, emulator job added | Android visibility and picker grants | No private app data |
+| 2 · Installed applications | Implemented | PackageManager and SAF | Apps tab with search, filters, sort, inspection and exports | API 34 installed APK smoke plus browser and split fixtures | Android visibility and picker grants | No private app data |
 | 2 · APK import | Partially implemented | Single APK, wrapped ZIP or installed base APK | Picker, Apps and private project copies | JVM, bridge fixtures | Android picker or readable public base | Split export only |
 | 3 · APK engineering | Partially implemented | Bounded resources, archive and standard DEX reader | Classes, method IDs, strings, manifest and assets | JVM and browser | Compiled manifest | No arbitrary reconstruction |
 | 4 · Visual editor | Partially implemented | Static model, Android source preview of Studio Card | Draft selection, styling and native preview | Browser and AAPT2, emulator gate | Readable XML | No running preview of arbitrary imported code |
@@ -30,6 +30,8 @@ The revised 10-phase plan is authoritative. See FOUNDATION.md for the screen aud
 | 5 · AI | Partially implemented | Android Studio Card offers model and provider selection. Only an approved four-field sample plan can be exported. Tests exercise simulated responses, schema checks and review | No live paid provider call. No general purpose agent runtime |
 | 6 · Preview | Partially implemented | Browser sample, static imported layouts, compiled Android Studio Card layout with edited text, color and working tap counter | Native preview uses the exact checked-in layout, never third-party activity code |
 | 7 · Devices | Partially implemented | GitHub Actions runs API 34 instrumentation, sample install/update checks and screen captures. Inspect the job status and DeviceEvidence artifact for each commit | No physical device attached. A failed boot does not qualify an APK as install-tested |
+
+Run [50707625449](https://github.com/black-labs-191/AppMechanic/actions/runs/50707625449) on API 34 reported 102 visible packages, confirmed an app icon, certificate, component and DEX data, then imported the installed base, read the layout and saved and reopened the project. The native preview rendered the edited headline and updated its counter on a tap. A separate DocumentsUI picker test failed to locate the fixture. Subsequent runs select the Downloads fixture using real touch events and verify the updated APK independently of the picker assertion.
 
 ## Phase 1 evidence and limits
 

@@ -31,30 +31,60 @@ public final class Smoke extends Instrumentation {
         return result.poll(8,TimeUnit.SECONDS);
     }
 
-    private boolean click(AccessibilityNodeInfo root,String text) {
-        if(root==null)return false;
-        for(AccessibilityNodeInfo n:root.findAccessibilityNodeInfosByText(text)) {
-            for(AccessibilityNodeInfo p=n;p!=null;p=p.getParent())
-                if(p.isClickable() && p.performAction(AccessibilityNodeInfo.ACTION_CLICK))return true;
+    private String found="";
+    private boolean seek(AccessibilityNodeInfo node,String target) {
+        if(node==null)return false;
+        String value=String.valueOf(node.getText())+" "+String.valueOf(node.getContentDescription());
+        if(found.length()<220&&!value.equals("null null"))found+=" "+value.replace("null","");
+        if(value.contains(target) && node.isVisibleToUser()){
+            android.graphics.Rect bounds=new android.graphics.Rect();
+            node.getBoundsInScreen(bounds);
+            if(!bounds.isEmpty()){
+                long down=android.os.SystemClock.uptimeMillis();
+                for(int action:new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}){
+                    MotionEvent e=MotionEvent.obtain(down,android.os.SystemClock.uptimeMillis(),
+                        action,bounds.centerX(),bounds.centerY(),0);
+                    e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+                    getUiAutomation().injectInputEvent(e,true);
+                    e.recycle();
+                }
+                return true;
+            }
         }
+        for(int i=0;i<node.getChildCount();i++) if(seek(node.getChild(i),target))return true;
         return false;
     }
 
     private void testPicker() throws Exception {
+        // Request a deterministic starting directory on a new emulator. Selection and grant
+        // still come from the system's real DocumentsUI and the app's normal picker callback.
+        ActivityMonitor chooser=new ActivityMonitor(){
+            @Override public ActivityResult onStartActivity(Intent intent) {
+                if(Intent.ACTION_OPEN_DOCUMENT.equals(intent.getAction()))
+                    intent.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                        android.provider.DocumentsContract.buildDocumentUri(
+                            "com.android.externalstorage.documents","primary:Download"));
+                return null;
+            }
+        };
+        addMonitor(chooser);
         UiAutomation ui=getUiAutomation();
         eval("window.pickerResult='waiting'; openProject('import').then(()=>{window.pickerResult=project.name},e=>{window.pickerResult='error '+e.message});void 0");
-        for(int n=0;n<28;n++) {
+        String result="";
+        for(int n=0;n<25;n++) {
             Thread.sleep(700);
-            String result=eval("window.pickerResult");
+            result=eval("window.pickerResult");
             if("\"com.blacklabs.studiocard\"".equals(result))return;
             if(result!=null && result.contains("error "))throw new Exception("Picker "+result);
             AccessibilityNodeInfo root=ui.getRootInActiveWindow();
-            if(root==null || !String.valueOf(root.getPackageName()).contains("documentsui")) continue;
-            if(click(root,"StudioCard.apk")) continue;
-            if(n==5 || n==15)click(root,"Show roots");
-            if(n>5)click(root,"Downloads");
+            if(root==null)continue;
+            found=""+root.getPackageName();
+            if(!found.contains("documentsui"))continue;
+            if(seek(root,"StudioCard"))continue;
+            if(n==6||n==14)seek(root,"Show roots");
+            if(n==8||n==16)seek(root,"Downloads");
         }
-        throw new Exception("DocumentsUI could not open StudioCard.apk");
+        throw new Exception("Picker "+result+" "+found);
     }
 
     @Override public void onStart() {

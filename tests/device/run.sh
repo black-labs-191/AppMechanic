@@ -56,9 +56,10 @@ check_card original 'Welcome to Studio'
 adb push "$1/original/StudioCard.apk" /sdcard/Download/StudioCard.apk
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/StudioCard.apk
 timeout 120 adb shell am instrument -w com.blacklabs.studiotest/.Smoke | tee "$evidence/instrument.log"
-grep -q 'picker=.*PASS' "$evidence/instrument.log"
-grep -q 'proof=.*PASS' "$evidence/instrument.log"
 adb install -r "$1/modified/StudioCard.apk"
 check_card modified 'Built with AppMechanic'
 echo 'Both installed sample versions rendered the expected text.' >> "$GITHUB_STEP_SUMMARY"
 cat "$evidence/instrument.log" >> "$GITHUB_STEP_SUMMARY"
+grep -q 'picker=.*PASS' "$evidence/instrument.log"
+grep -q 'proof=.*PASS' "$evidence/instrument.log"
+grep -q 'native=.*PASS' "$evidence/instrument.log"

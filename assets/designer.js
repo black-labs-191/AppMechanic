@@ -12,9 +12,11 @@ const componentLibrary=new Map();
 const VISUAL_SCHEMA='appmechanic.visual.v1';
 let pendingVisualProposal=null;
 function visualId(path,index){let h=2166136261;const v=path+'#'+index;for(let i=0;i<v.length;i++){h^=v.charCodeAt(i);h=Math.imul(h,16777619);}return 'component_'+(h>>>0).toString(36);}
-function canonicalModel(model,path){const clean=normalized(model),seen=new Set();clean.rows.forEach((r,i)=>{const id=r.id||visualId(path,i);if(seen.has(id))throw Error('Duplicate component ID');seen.add(id);r.id=id;});return clean;}
-function visualDocument(){return {schema:VISUAL_SCHEMA,version:1,screens:[...layouts.values()].filter(d=>d.custom||modified(d)).map(d=>({path:d.path,name:d.name,custom:!!d.custom,model:canonicalModel(d.model,d.path),original:canonicalModel(d.original,d.path)}))};}
-function validateVisualDocument(doc){if(!doc||doc.schema!==VISUAL_SCHEMA||doc.version!==1||!Array.isArray(doc.screens)||doc.screens.length>40)throw Error('Unsupported visual project format');const seen=new Set();return doc.screens.map(d=>{if(!d||typeof d.path!=='string'||!d.path||d.path.length>240||typeof d.name!=='string'||d.name.length>240||seen.has(d.path))throw Error('Invalid screen path');seen.add(d.path);if(!d.custom&&!(project.layouts||[]).some(x=>x[0]===d.path))throw Error('Unknown APK layout: '+d.path);return {path:d.path,name:d.name,custom:!!d.custom,model:canonicalModel(d.model,d.path),original:canonicalModel(d.original,d.path)};});}
+function canonicalModel(model,path){const clean=normalized(model),seen=new Set(clean.rows.map(r=>r.id).filter(Boolean));if(seen.size!==clean.rows.filter(r=>r.id).length)throw Error('Duplicate component ID');clean.rows.forEach((r,i)=>{if(r.id)return;let n=i,id=visualId(path,n);while(seen.has(id))id=visualId(path,++n);seen.add(id);r.id=id;});return clean;}
+function freshComponentId(path,rows){const used=new Set(rows.map(r=>r.id));let n=rows.length,id;do{id=visualId(path,++n+10000);}while(used.has(id));return id;}
+function screenId(path){return 'screen_'+visualId(path,0).slice('component_'.length);}
+function visualDocument(){return {schema:VISUAL_SCHEMA,version:1,screens:[...layouts.values()].filter(d=>d.custom||modified(d)).map(d=>({id:screenId(d.path),path:d.path,name:d.name,custom:!!d.custom,model:canonicalModel(d.model,d.path),original:canonicalModel(d.original,d.path)}))};}
+function validateVisualDocument(doc){if(!doc||doc.schema!==VISUAL_SCHEMA||doc.version!==1||!Array.isArray(doc.screens)||doc.screens.length>40)throw Error('Unsupported visual project format');const seen=new Set();return doc.screens.map(d=>{if(!d||typeof d.path!=='string'||!d.path||d.path.length>240||typeof d.name!=='string'||d.name.length>240||seen.has(d.path))throw Error('Invalid screen path');seen.add(d.path);if(!d.custom&&!(project.layouts||[]).some(x=>x[0]===d.path))throw Error('Unknown APK layout: '+d.path);if(d.id!==undefined&&d.id!==screenId(d.path))throw Error('Screen ID does not match path');return {path:d.path,name:d.name,custom:!!d.custom,model:canonicalModel(d.model,d.path),original:canonicalModel(d.original,d.path)};});}
 function validateVisualProposal(proposal){
  if(!proposal||proposal.schema!=='appmechanic.visual.operations.v1'||!Array.isArray(proposal.operations)||proposal.operations.length<1||proposal.operations.length>100)throw Error('Unsupported visual proposal');
  const staged=new Map(),seen=new Set();
@@ -28,7 +30,7 @@ function validateVisualProposal(proposal){
    model[op.property]=op.value;
   }else if(op.type==='insert-control'){
    if(!Number.isInteger(op.index)||op.index<0||op.index>rows.length||rows.length>=160)throw Error('Invalid insert position');
-   const value=canonicalModel({popup:false,hidden:false,accent:model.accent,rows:[op.control]},op.screen).rows[0];
+   const value=canonicalModel({popup:false,hidden:false,accent:model.accent,rows:[op.control]},op.screen).rows[0];if(!op.control.id)value.id=freshComponentId(op.screen,rows);
    if(rows.some(r=>r.id===value.id))throw Error('Duplicate component ID');
    rows.splice(op.index,0,value);
   }else{
@@ -54,7 +56,7 @@ function applyVisualProposal(proposal){
  for(const [path,model] of staged){
   const d=layouts.get(path);
   if(canvas?.path===path){remember();d.model=model;normalizeSelection();}
-  else {const h=screenHistory.get(path)||{undo:[],redo:[],selected:0,selectedRows:[]};h.undo.push({model:previous.get(path),selected:h.selected,selectedRows:h.selectedRows});if(h.undo.length>25)h.undo.shift();h.redo=[];screenHistory.set(path,h);d.model=model;}
+  else {const h=screenHistory.get(path)||{undo:[],redo:[],selected:0,selectedRows:[]};h.undo.push({model:previous.get(path),selected:h.selected,selectedRows:[...(h.selectedRows||[])]});if(h.undo.length>25)h.undo.shift();h.redo=[];screenHistory.set(path,h);d.model=model;}
  }
  if(canvas&&staged.has(canvas.path)){showingOriginal=false;paint();reveal();}
  return staged.size;
@@ -67,7 +69,7 @@ const screenTemplates={Welcome:[['text','Welcome'],['text','Get started'],['butt
 
 function normalizeSelection(){const n=canvas.model.rows.length;selectedRows=new Set([...selectedRows].filter(i=>Number.isInteger(i)&&i>=0&&i<n));selected=n?Math.min(Math.max(selected,0),n-1):0;if(n&&!selectedRows.size&&!multiMode)selectedRows.add(selected);if(selectedRows.size&&!selectedRows.has(selected))selected=[...selectedRows][0];}
 function selectRows(indices){selectedRows=new Set(indices);selected=indices[0]??0;normalizeSelection();}
-function editRows(fn){remember();fn(canvas.model.rows);normalizeSelection();paint();reveal();}
+function editRows(fn){remember();fn(canvas.model.rows);canvas.model=canonicalModel(canvas.model,canvas.path);normalizeSelection();paint();reveal();}
 
 let selectedRows=new Set(), clipboard=[], multiMode=false;
 const devicePresets={phone:340,tablet:600,wide:960};
@@ -151,8 +153,8 @@ async function design(path,custom=false){
     if(!custom&&!record) throw Error('Layout not found');
     const name=custom?path:record[1];
     const elements=custom?[]:await request('layout',{path});
-    const model=normalized({popup:custom||dialogName(name),hidden:false,accent:palette[0],
-      rows:elements.map((r,i)=>({...newRow(r.kind,r.label,i),color:validHex(r.color)?r.color:''}))});
+    const model=canonicalModel({popup:custom||dialogName(name),hidden:false,accent:palette[0],
+      rows:elements.map((r,i)=>({...newRow(r.kind,r.label,i),color:validHex(r.color)?r.color:''}))},path);
     // Keep edits, discard unused previews.
     for(const [key,d] of layouts) if(!modified(d)&&!d.custom) layouts.delete(key);
     if(layouts.size>=40) {

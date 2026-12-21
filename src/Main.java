@@ -508,6 +508,7 @@ public final class Main extends Activity {
                 case "projectSave": result = vault().save(activeSource,archive,req); break;
                 case "projectDelete": result = ProjectArchive.delete(new File(getNoBackupFilesDir(),"projects"),req.getString("key")); break;
                 case "projectDuplicate": result = ProjectArchive.duplicate(new File(getNoBackupFilesDir(),"projects"),req.getString("key")); break;
+                case "projectInspect": result = ProjectArchive.inspect(new File(getNoBackupFilesDir(),"projects"),req.getString("key")); break;
                 case "projectBackup": try (OutputStream out = getContentResolver().openOutputStream(uri,"wt")) {
                         ProjectArchive.export(new File(getNoBackupFilesDir(),"projects"),req.getString("key"),out);
                     }

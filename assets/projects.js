@@ -22,7 +22,7 @@ const projectDesk=(()=>{
     $('#savedRows').innerHTML=items.map(([r,i])=>
       '<article data-index="'+i+'" class="saved"><h3>'+(r.favorite?'★ ':'')+esc(r.title)+'</h3>'+
       '<p>'+esc(r.tags)+' · '+esc(new Date(r.created).toLocaleString())+'</p><div class="row">'+
-      btn('p-open','Open','soft')+btn('p-edit','Organize','link','edit')+(workspace.browser?'':btn('p-duplicate','Duplicate','link','plus')+btn('p-backup','Backup','link','save')+btn('p-delete','Delete','link danger','close'))+'</div></article>').join('')||
+      btn('p-open','Open','soft')+btn('p-edit','Organize','link','edit')+(workspace.browser?'':btn('p-duplicate','Duplicate','link','plus')+btn('p-inspect','Verify','link','check')+btn('p-backup','Backup','link','save')+btn('p-delete','Delete','link danger','close'))+'</div></article>').join('')||
       '<p>No matching copies. Open a package and choose Save a copy.</p>';
   }
   async function browse(){
@@ -46,6 +46,15 @@ const projectDesk=(()=>{
         filter='Active';term='';
         await browse();
         return notice('Independent project copy created');
+      case 'p-inspect':{
+        if(!row)return;
+        const report=await request('projectInspect',{key:row.key});
+        const items=Object.entries(report.files||{});
+        sheet('Project verified','<p>'+esc(report.title)+' — '+size(report.bytes)+' inspected. All listed files passed size and type checks.</p>'+
+          items.map(([name,item])=>'<p><strong>'+esc(name)+'</strong> · '+size(item.bytes)+'<br><small>SHA-256: '+esc(item.sha256)+'</small></p>').join('')+
+          btn('p-browse','Back to projects','soft wide'));
+        return;
+      }
       case 'p-backup': return backup(row);
       case 'p-delete': deleteTarget=row; return confirmDelete();
       case 'p-delete-confirm': return remove();

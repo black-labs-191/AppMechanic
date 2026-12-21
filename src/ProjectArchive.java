@@ -28,6 +28,33 @@ final class ProjectArchive {
         return new JSONObject().put("key", key).put("deleted", !dir.exists());
     }
 
+    /** Read-only integrity inspection of a private project. Never changes its files. */
+    static JSONObject inspect(File root, String key) throws Exception {
+        File dir = project(root, key);
+        File metadata = required(dir, "project.json");
+        JSONObject project = parse(metadata, MAX_PROJECT_JSON);
+        if (!key.equals(project.optString("key"))) throw new IOException("Project identity mismatch.");
+        validateLabel(project);
+        JSONObject files = new JSONObject();
+        long total = 0;
+        for (String name : Arrays.asList("base.apk", "drafts.json", "assets.bin")) {
+            File file = new File(dir, name);
+            if (!Files.exists(file.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                if ("base.apk".equals(name)) throw new IOException("Project package is missing.");
+                continue;
+            }
+            if (!Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)
+                    || file.length() > limit(name)
+                    || ("base.apk".equals(name) && file.length() == 0))
+                throw new IOException("Invalid project file: " + name);
+            total += file.length();
+            files.put(name, new JSONObject().put("bytes", file.length()).put("sha256", sha256(file)));
+        }
+        return new JSONObject().put("key", key).put("title", project.getString("title"))
+                .put("bytes", total).put("files", files)
+                .put("metadataSha256", sha256(metadata)).put("valid", true);
+    }
+
     /** Duplicates a private project without altering its source or exposing paths. */
     static JSONObject duplicate(File root, String key) throws Exception {
         File source = project(root, key);

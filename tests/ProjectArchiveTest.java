@@ -37,6 +37,10 @@ public final class ProjectArchiveTest {
         check(KEY.equals(new JSONObject(new String(Files.readAllBytes(new File(dir, "project.json").toPath()), StandardCharsets.UTF_8)).getString("key")), "original metadata unchanged");
         ProjectArchive.delete(root, copyKey);
         check(!copyDir.exists() && dir.isDirectory(), "deleting duplicate preserves original");
+        JSONObject report = ProjectArchive.inspect(root, KEY);
+        check(report.getBoolean("valid"), "project integrity report");
+        check(report.getJSONObject("files").getJSONObject("base.apk").getLong("bytes") == base.length, "package length checked");
+        check(report.getJSONObject("files").getJSONObject("base.apk").getString("sha256").length() == 64, "SHA-256 calculated");
         ByteArrayOutputStream backup = new ByteArrayOutputStream();
         ProjectArchive.export(root, KEY, backup);
         final byte[] bytes = backup.toByteArray();

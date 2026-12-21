@@ -1,15 +1,13 @@
 """JSON-line Studio integration entry point; secrets never accepted in JSON requests."""
 import argparse
 import getpass
-import hashlib
 import json
 import sys
 import signal
 from .studio import create_project, catalog, select_changes, approve_plan, export_project
-from .recovery import failure
-from .operations import StageError, Cancelled, Cancellation
+from .operations import Cancellation
 from .errors import error_response
-from .identity import proposal_id
+from .identity import proposal_id, digest
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="AppMechanic Studio APK bridge")
@@ -39,8 +37,7 @@ def main(argv=None):
         elif args.action == "select":
             changes = json.loads(open(args.changes, encoding="utf-8").read())
             result = select_changes(args.folder, changes)
-            result = {"plan": result, "proposalId": proposal_id(result), "fingerprint": hashlib.sha256(
-                json.dumps(result, sort_keys=True, separators=(",", ":")).encode()).hexdigest()}
+            result = {"plan": result, "proposalId": proposal_id(result), "fingerprint": digest(result)}
         elif args.action == "approve":
             result = approve_plan(args.folder, args.fingerprint)
         else:

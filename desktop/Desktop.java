@@ -543,6 +543,7 @@ public final class Desktop {
         Path output=pick("Export portable project ZIP",true);
         if(output!=null){workspace.exportProject(workspaceName,output);status.setText("Exported "+output);}
     }
+    private final ApkResourceBrowser apkBrowser=new ApkResourceBrowser(Desktop::extractApkEntry);
     private final StudioWorkbench designer=new StudioWorkbench(json->{
         checkpointEditor();
         editor.setText(json);
@@ -651,6 +652,7 @@ public final class Desktop {
         JTabbedPane tabs=new JTabbedPane();
         tabs.addTab("Visual designer",designer);
         tabs.addTab("Studio JSON",new JScrollPane(editor));
+        tabs.addTab("APK resources",apkBrowser);
         window.add(new JScrollPane(actions,JScrollPane.VERTICAL_SCROLLBAR_NEVER,JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED),BorderLayout.NORTH);
         window.add(tabs,BorderLayout.CENTER);
         window.add(new JScrollPane(status),BorderLayout.SOUTH);

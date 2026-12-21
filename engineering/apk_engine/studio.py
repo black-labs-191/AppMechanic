@@ -10,7 +10,7 @@ from .dex import inspect_dex
 from .modify import plan, rebuild
 from .recovery import failure
 from .operations import Cancellation, StageError
-from .identity import project_id, revision_id, proposal_id, approval_record, require_approval
+from .identity import project_id, revision_id, proposal_id, approval_record, require_approval, digest
 
 FORMAT = "appmechanic.apk-project.v1"
 
@@ -83,9 +83,7 @@ def approve_plan(folder, expected_sha256):
     proposal = record.get("plan")
     if not proposal or proposal != plan(apk, proposal["changes"]):
         raise ApkError("Missing or stale modification plan")
-    import hashlib
-    canonical = json.dumps(proposal, sort_keys=True, separators=(",", ":")).encode()
-    fingerprint = hashlib.sha256(canonical).hexdigest()
+    fingerprint = digest(proposal)
     if expected_sha256 != fingerprint:
         raise PermissionError("Plan fingerprint does not match displayed proposal")
     record["approval"] = approval_record(proposal, record["projectId"], record["revisionId"])
@@ -98,8 +96,7 @@ def export_project(folder, output, keystore, store_password, alias, key_password
     proposal = record.get("plan")
     if not proposal:
         raise ApkError("No selected modification plan")
-    import hashlib
-    fingerprint = hashlib.sha256(json.dumps(proposal, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    fingerprint = digest(proposal)
     require_approval(record, proposal)
     if progress: progress({"stage": "preflight", "status": "running"})
     if proposal != plan(apk, proposal["changes"]):
@@ -108,7 +105,7 @@ def export_project(folder, output, keystore, store_password, alias, key_password
     if progress: progress({"stage": "rebuild", "status": "running"})
     try:
         result = rebuild(apk, proposal, output, keystore, store_password, alias, key_password,
-                         approve=True, cancellation=cancellation)
+                         approve=True, cancellation=cancellation, progress=progress)
     except Exception as error:
         if progress: progress({"stage": getattr(error, "stage", "rebuild"), "status": "failed",
                                "errorType": type(error).__name__})

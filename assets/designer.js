@@ -10,10 +10,55 @@ let deviceMode='phone';
 const screenHistory=new Map();
 const componentLibrary=new Map();
 const VISUAL_SCHEMA='appmechanic.visual.v1';
+let pendingVisualProposal=null;
 function visualId(path,index){let h=2166136261;const v=path+'#'+index;for(let i=0;i<v.length;i++){h^=v.charCodeAt(i);h=Math.imul(h,16777619);}return 'component_'+(h>>>0).toString(36);}
 function canonicalModel(model,path){const clean=normalized(model),seen=new Set();clean.rows.forEach((r,i)=>{const id=r.id||visualId(path,i);if(seen.has(id))throw Error('Duplicate component ID');seen.add(id);r.id=id;});return clean;}
 function visualDocument(){return {schema:VISUAL_SCHEMA,version:1,screens:[...layouts.values()].filter(d=>d.custom||modified(d)).map(d=>({path:d.path,name:d.name,custom:!!d.custom,model:canonicalModel(d.model,d.path),original:canonicalModel(d.original,d.path)}))};}
 function validateVisualDocument(doc){if(!doc||doc.schema!==VISUAL_SCHEMA||doc.version!==1||!Array.isArray(doc.screens)||doc.screens.length>40)throw Error('Unsupported visual project format');const seen=new Set();return doc.screens.map(d=>{if(!d||typeof d.path!=='string'||!d.path||d.path.length>240||typeof d.name!=='string'||d.name.length>240||seen.has(d.path))throw Error('Invalid screen path');seen.add(d.path);if(!d.custom&&!(project.layouts||[]).some(x=>x[0]===d.path))throw Error('Unknown APK layout: '+d.path);return {path:d.path,name:d.name,custom:!!d.custom,model:canonicalModel(d.model,d.path),original:canonicalModel(d.original,d.path)};});}
+function validateVisualProposal(proposal){
+ if(!proposal||proposal.schema!=='appmechanic.visual.operations.v1'||!Array.isArray(proposal.operations)||proposal.operations.length<1||proposal.operations.length>100)throw Error('Unsupported visual proposal');
+ const staged=new Map(),seen=new Set();
+ for(const op of proposal.operations){
+  if(!op||!['set-property','insert-control','remove-control','move-control','set-screen'].includes(op.type)||typeof op.screen!=='string')throw Error('Invalid operation');
+  const d=layouts.get(op.screen);if(!d)throw Error('Open the target screen first: '+op.screen);
+  if(!staged.has(op.screen))staged.set(op.screen,canonicalModel(d.model,d.path));
+  const model=staged.get(op.screen),rows=model.rows;
+  if(op.type==='set-screen'){
+   if(!['popup','hidden','accent'].includes(op.property))throw Error('Invalid screen property');
+   model[op.property]=op.value;
+  }else if(op.type==='insert-control'){
+   if(!Number.isInteger(op.index)||op.index<0||op.index>rows.length||rows.length>=160)throw Error('Invalid insert position');
+   const value=canonicalModel({popup:false,hidden:false,accent:model.accent,rows:[op.control]},op.screen).rows[0];
+   if(rows.some(r=>r.id===value.id))throw Error('Duplicate component ID');
+   rows.splice(op.index,0,value);
+  }else{
+   const index=rows.findIndex(r=>r.id===op.componentId);
+   if(index<0)throw Error('Component not found: '+op.componentId);
+   if(op.type==='remove-control')rows.splice(index,1);
+   if(op.type==='set-property'){
+    if(!['label','kind','size','align','color','width','padding','margin','enabled','group','target'].includes(op.property))throw Error('Property is not editable');
+    rows[index][op.property]=op.value;
+   }
+   if(op.type==='move-control'){
+    if(!Number.isInteger(op.index)||op.index<0||op.index>=rows.length)throw Error('Invalid destination');
+    rows.splice(op.index,0,rows.splice(index,1)[0]);
+   }
+  }
+  staged.set(op.screen,canonicalModel(model,op.screen));
+ }
+ return staged;
+}
+function applyVisualProposal(proposal){
+ const staged=validateVisualProposal(proposal),previous=new Map();
+ for(const [path,model] of staged){const d=layouts.get(path);previous.set(path,copyModel(d.model));}
+ for(const [path,model] of staged){
+  const d=layouts.get(path);
+  if(canvas?.path===path){remember();d.model=model;normalizeSelection();}
+  else {const h=screenHistory.get(path)||{undo:[],redo:[],selected:0,selectedRows:[]};h.undo.push({model:previous.get(path),selected:h.selected,selectedRows:h.selectedRows});if(h.undo.length>25)h.undo.shift();h.redo=[];screenHistory.set(path,h);d.model=model;}
+ }
+ if(canvas&&staged.has(canvas.path)){showingOriginal=false;paint();reveal();}
+ return staged.size;
+}
 function importVisualDocument(doc){const incoming=validateVisualDocument(doc);if(layouts.size+incoming.filter(d=>!layouts.has(d.path)).length>40)throw Error('Maximum 40 screens');for(const d of incoming)if(layouts.has(d.path)&&modified(layouts.get(d.path)))throw Error('Edited screen conflict: '+d.path);incoming.forEach(d=>layouts.set(d.path,d));if(canvas&&layouts.has(canvas.path)){canvas=layouts.get(canvas.path);undoStack=[];redoStack=[];screenHistory.delete(canvas.path);selectRows(canvas.model.rows.length?[0]:[]);paint();}return incoming.length;}
 
 function moveSelectedRows(destination){const rows=canvas.model.rows,indices=[...selectedRows].sort((a,b)=>a-b);if(!indices.length||destination<0||destination>rows.length)return;const group=indices.map(i=>rows[i]);const insertion=destination-indices.filter(i=>i<destination).length;if(indices.every((v,i)=>v===indices[0]+i)&&insertion===indices[0])return;editRows(items=>{const rest=items.filter((_,i)=>!selectedRows.has(i));items.splice(0,items.length,...rest.slice(0,insertion),...group,...rest.slice(insertion));selectRows(group.map((_,i)=>insertion+i));});}
@@ -36,7 +81,7 @@ function resetDesigner(){
   layouts.clear(); labelMatches=null; labelQuery='';
   canvas=null;
   layoutQuery=''; layoutFilter='All';
-  undoStack=[]; redoStack=[]; screenHistory.clear();componentLibrary.clear();selectedRows.clear();clipboard=[];multiMode=false;
+  undoStack=[]; redoStack=[]; screenHistory.clear();componentLibrary.clear();pendingVisualProposal=null;selectedRows.clear();clipboard=[];multiMode=false;
 }
 function layoutLibrary(){
   const screens=project.layouts||[];
@@ -127,7 +172,7 @@ async function design(path,custom=false){
     '<div class="designModes" role="group" aria-label="Preview device">'+
     Object.keys(devicePresets).map(k=>btn('v-device',k+' · '+devicePresets[k]+'px',k===deviceMode?'active':'soft')).join('')+
     btn('v-library','All screens','link')+'</div>'+ 
-    '<div class="row designTools">'+btn('v-data','Project data','soft')+btn('v-template','Templates','soft')+btn('v-components','Components','soft')+btn('v-bulk','Bulk edit','soft')+btn('v-inline','Edit text','soft')+'</div>'+ 
+    '<div class="row designTools">'+btn('v-proposal','Review operations','soft')+btn('v-data','Project data','soft')+btn('v-template','Templates','soft')+btn('v-components','Components','soft')+btn('v-bulk','Bulk edit','soft')+btn('v-inline','Edit text','soft')+'</div>'+ 
     '<div class="visualWorkspace"><div><div id="stage"></div><div id="v-hierarchy"></div></div><div id="inspector"></div></div>'+
     btn('v-copy-flow','Copy controls to app builder','soft wide mt','box')+
     '<p class="foot">A copy uses a vertical layout and text in place of images. Buttons start as counters. Original logic and permissions stay out of the copy.</p>'+
@@ -320,6 +365,9 @@ async function designerAction(op,el){
   if(op==='v-compare'){showingOriginal=!showingOriginal;return paint();}
   if(showingOriginal) return;
   switch(op){
+    case 'v-proposal':return sheet('Structured visual operations','<p>Paste a versioned operation proposal. Validation happens before approval. No proposal is applied automatically.</p><textarea id="visualOps" rows="12" spellcheck="false" aria-label="Visual operations JSON"></textarea>'+btn('v-review-proposal','Validate and review','primary wide'));
+    case 'v-review-proposal':{const proposal=JSON.parse($('#visualOps').value);const staged=validateVisualProposal(proposal);pendingVisualProposal=proposal;return sheet('Approve visual changes','<p>'+proposal.operations.length+' operations across '+staged.size+' screens. All operations are validated together and can be undone by screen.</p>'+btn('v-approve-proposal','Apply approved changes','primary wide')+btn('dismiss','Cancel','secondary wide'));}
+    case 'v-approve-proposal':{if(!pendingVisualProposal)throw Error('No reviewed proposal');const n=applyVisualProposal(pendingVisualProposal);pendingVisualProposal=null;dismiss();notice(n+' screens updated');return;}
     case 'v-data':return sheet('Visual project data','<p>Export versioned JSON or paste a document to import. Conflicting edits are rejected.</p>'+btn('v-data-export','Show export JSON','secondary wide')+'<textarea id="visualData" rows="12" spellcheck="false" aria-label="Visual project JSON"></textarea>'+btn('v-data-import','Import validated JSON','primary wide'));
     case 'v-data-export':$('#visualData').value=JSON.stringify(visualDocument(),null,2);return;
     case 'v-data-import':{const n=importVisualDocument(JSON.parse($('#visualData').value));dismiss();notice(n+' screens imported');return;}

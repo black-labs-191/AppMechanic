@@ -99,8 +99,13 @@ def export_project(folder, output, keystore, store_password, alias, key_password
         raise ApkError("Source or modification plan changed")
     if cancellation: cancellation.check()
     if progress: progress({"stage": "rebuild", "status": "running"})
-    result = rebuild(apk, proposal, output, keystore, store_password, alias, key_password,
-                     approve=True, cancellation=cancellation)
+    try:
+        result = rebuild(apk, proposal, output, keystore, store_password, alias, key_password,
+                         approve=True, cancellation=cancellation)
+    except Exception as error:
+        if progress: progress({"stage": getattr(error, "stage", "rebuild"), "status": "failed",
+                               "errorType": type(error).__name__})
+        raise
     if progress: progress({"stage": "verify", "status": "complete"})
     record["exports"].append({"path": result["output"], "sha256": result["sha256"],
                               "planSha256": fingerprint})

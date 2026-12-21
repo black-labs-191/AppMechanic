@@ -4,6 +4,7 @@ import getpass
 import hashlib
 import json
 import sys
+import signal
 from .studio import create_project, catalog, select_changes, approve_plan, export_project
 from .recovery import failure
 from .operations import StageError, Cancelled, Cancellation
@@ -44,11 +45,17 @@ def main(argv=None):
             progress({"stage": "credentials", "status": "required"})
             store = getpass.getpass("Keystore password: ")
             key = getpass.getpass("Key password: ")
+            token = Cancellation()
+            def cancel_signal(signum, frame):
+                token.cancel()
+            signal.signal(signal.SIGINT, cancel_signal)
+            if hasattr(signal, "SIGTERM"):
+                signal.signal(signal.SIGTERM, cancel_signal)
             result = export_project(args.folder, args.output, args.keystore, store,
-                                    args.alias, key, cancellation=Cancellation(), progress=progress)
+                                    args.alias, key, cancellation=token, progress=progress)
         print(json.dumps({"event": "result", "data": result}), flush=True)
         return 0
-    except (Exception,) as error:
+    except Exception as error:
         report = failure(error.stage if isinstance(error, StageError) else args.action, error)
         print(json.dumps({"event": "error", **report}), file=sys.stderr, flush=True)
         return 1

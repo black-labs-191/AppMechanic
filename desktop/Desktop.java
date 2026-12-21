@@ -246,7 +246,11 @@ public final class Desktop {
                         case "progress":component=new JProgressBar(0,100);
                             ((JProgressBar)component).setValue(item.optInt("value",50));break;
                         case "divider":component=new JSeparator();break;
-                        case "space":component=Box.createVerticalStrut(Math.max(8,item.optInt("padding",16)));break;
+                        case "space":{
+                            JPanel gap=new JPanel();gap.setOpaque(false);
+                            gap.setPreferredSize(new Dimension(10,Math.max(8,item.optInt("padding",16))));
+                            component=gap;break;
+                        }
                         default:{
                             JLabel text=new JLabel("<html>"+escapeHtml(label).replace("\n","<br>")+"</html>");
                             text.setFont(text.getFont().deriveFont(type.equals("heading")?Font.BOLD:Font.PLAIN,
@@ -278,6 +282,88 @@ public final class Desktop {
     private static String escapeHtml(String input){
         return input.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;")
             .replace("\"","&quot;").replace("'","&#39;");
+    }
+
+    /** Guided JSON edits share the Android portable-project validator. */
+    private void editProject() throws Exception {
+        JSONObject data=Blueprint.read(editor.getText());
+        String[] options={"Rename app","Change theme colors","Rename screen","Add screen",
+            "Add text","Add button","Remove last control"};
+        Object choice=JOptionPane.showInputDialog(window,"Choose an edit","Visual project editor",
+            JOptionPane.PLAIN_MESSAGE,null,options,options[0]);
+        if(choice==null)return;
+        String op=choice.toString();
+        org.json.JSONArray pages=data.getJSONArray("pages");
+        int pageIndex=0;
+        if(!op.equals("Rename app")&&!op.equals("Change theme colors")&&!op.equals("Add screen")){
+            String[] names=new String[pages.length()];
+            for(int i=0;i<names.length;i++)names[i]=(i+1)+". "+pages.getJSONObject(i).getString("title");
+            Object selectedPage=JOptionPane.showInputDialog(window,"Choose screen","Project editor",
+                JOptionPane.PLAIN_MESSAGE,null,names,names[0]);
+            if(selectedPage==null)return;
+            pageIndex=java.util.Arrays.asList(names).indexOf(selectedPage.toString());
+        }
+        JSONObject page=pages.getJSONObject(pageIndex);
+        org.json.JSONArray items=page.getJSONArray("items");
+        String input=null;
+        if(!op.equals("Remove last control")){
+            String previous=op.equals("Rename app")?data.getString("name"):
+                op.equals("Rename screen")?page.getString("title"):"";
+            input=JOptionPane.showInputDialog(window,
+                op.equals("Change theme colors")?"Enter accent and background (#RRGGBB,#RRGGBB)":op,
+                op.equals("Change theme colors")?data.getString("accent")+","+data.getString("background"):previous);
+            if(input==null)return;
+            input=input.trim();
+        }
+        switch(op){
+            case "Rename app":data.put("name",input);break;
+            case "Change theme colors":{
+                String[] colors=input.split(",",-1);
+                if(colors.length!=2)throw new IOException("Provide two comma-separated hex colors.");
+                data.put("accent",colors[0].trim());data.put("background",colors[1].trim());break;
+            }
+            case "Rename screen":page.put("title",input);break;
+            case "Add screen":{
+                pages.put(new JSONObject().put("title",input).put("items",new org.json.JSONArray()));break;
+            }
+            case "Add text":{
+                items.put(new JSONObject().put("type","text").put("text",input));break;
+            }
+            case "Add button":{
+                String[] actions={"count","back","dialog","open"};
+                Object selectedAction=JOptionPane.showInputDialog(window,"On tap","Button action",
+                    JOptionPane.PLAIN_MESSAGE,null,actions,actions[0]);
+                if(selectedAction==null)return;
+                String action=selectedAction.toString();
+                JSONObject item=new JSONObject().put("type","button").put("text",input).put("action",action);
+                if(action.equals("dialog")){
+                    String message=JOptionPane.showInputDialog(window,"Dialog message","Hello");
+                    if(message==null)return;
+                    item.put("message",message);
+                }
+                if(action.equals("open")){
+                    String[] targets=new String[pages.length()];
+                    for(int i=0;i<targets.length;i++)targets[i]=(i+1)+". "+pages.getJSONObject(i).getString("title");
+                    Object target=JOptionPane.showInputDialog(window,"Target screen","Navigation",
+                        JOptionPane.PLAIN_MESSAGE,null,targets,targets[0]);
+                    if(target==null)return;
+                    item.put("target",java.util.Arrays.asList(targets).indexOf(target.toString()));
+                }
+                items.put(item);break;
+            }
+            case "Remove last control":{
+                if(items.length()==0)throw new IOException("This screen has no controls.");
+                int answer=JOptionPane.showConfirmDialog(window,"Remove the final control on this screen?",
+                    "Confirm edit",JOptionPane.YES_NO_OPTION);
+                if(answer!=JOptionPane.YES_OPTION)return;
+                items.remove(items.length()-1);break;
+            }
+            default:throw new IOException("Unknown editor operation.");
+        }
+        String revised=data.toString(2);
+        Blueprint.read(revised);
+        editor.setText(revised);
+        status.setText("Project updated · "+summary(revised)+" · Save a copy to keep it.");
     }
 
     private final JFrame window=new JFrame("AppMechanic   /   Visual projects");
@@ -345,6 +431,7 @@ public final class Desktop {
         });
         action("Validate",()->status.setText(summary(editor.getText())));
         action("Visual preview",this::previewProject);
+        action("Visual editor",this::editProject);
         action("Browse APK files",this::showApkContents);
         action("Inspect APK",()->{
             Path source=pick("Select APK to inspect (read-only)",false);

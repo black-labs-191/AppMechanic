@@ -281,11 +281,21 @@ public final class Desktop {
         if(args.length==0){SwingUtilities.invokeLater(()->new Desktop().open());return;}
         if(args.length==2 && "--check".equals(args[0])){System.out.println(summary(read(Path.of(args[1]))));return;}
         if(args.length==2 && "--inspect-apk".equals(args[0])){System.out.println(inspectApk(Path.of(args[1])));return;}
+        if(args.length==2 && "--list-apk".equals(args[0])){
+            System.out.println(listApkEntries(Path.of(args[1]),""));return;
+        }
+        if(args.length==3 && "--list-apk".equals(args[0])){
+            System.out.println(listApkEntries(Path.of(args[1]),args[2]));return;
+        }
+        if(args.length==4 && "--extract-apk".equals(args[0])){
+            long bytes=extractApkEntry(Path.of(args[1]),args[2],Path.of(args[3]));
+            System.out.println("Extracted "+bytes+" bytes to "+args[3]);return;
+        }
         if(args.length==4 && "--build".equals(args[0])){
             if(System.console()==null)throw new IOException("Interactive terminal required for the keystore password");
             System.out.println(build(read(Path.of(args[1])),Path.of(args[2]),System.console().readPassword("Key password: "),Path.of(args[3])));
             return;
         }
-        throw new IOException("Use --check project.json, --inspect-apk file.apk, or --build project.json key.p12 output.apk");
+        throw new IOException("Use --check project.json, --inspect-apk file.apk, --list-apk file.apk [filter], --extract-apk file.apk entry output, or --build project.json key.p12 output.apk");
     }
 }

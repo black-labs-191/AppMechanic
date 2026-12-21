@@ -47,7 +47,7 @@ def endpoint_allowed(endpoint):
     return endpoint
 
 
-def request_ai(context, instruction, model, endpoint=DEFAULT_ENDPOINT, api_key=None, cancelled=None):
+def request_ai(context, instruction, model, endpoint=DEFAULT_ENDPOINT, api_key=None, cancelled=None, system=None):
     if not isinstance(instruction, str) or not 1 <= len(instruction) <= 4000:
         raise ValueError("Instruction must be 1–4000 characters")
     if not isinstance(model, str) or not 1 <= len(model) <= 120:
@@ -58,7 +58,7 @@ def request_ai(context, instruction, model, endpoint=DEFAULT_ENDPOINT, api_key=N
         raise ProviderError("missing_or_invalid_api_key")
     if cancelled and cancelled():
         raise ProviderError("cancelled")
-    payload = json.dumps({"model": model, "store": False, "instructions": SYSTEM,
+    payload = json.dumps({"model": model, "store": False, "instructions": system if system is not None else SYSTEM,
                           "input": json.dumps({"request": instruction, "context": context}),
                           "max_output_tokens": 12000}).encode("utf-8")
     if len(payload) > 180 * 1024:

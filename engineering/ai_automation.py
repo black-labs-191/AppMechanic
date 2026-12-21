@@ -60,6 +60,11 @@ def resume(store, identifier):
     directory, _ = load_run(store, identifier)
     with locked(directory):
         _, run = load_run(store, identifier)
+        if (directory / "cancel").exists() and run["status"] != "completed":
+            run["status"] = "cancelled"
+            run["events"].append({"at": timestamp(), "event": "cancelled"})
+            write_json(directory / "run.json", run)
+            return run
         if run["status"] in ("cancelled", "completed", "stale"):
             return run
         project = Project(Path(run["source"]))
@@ -98,6 +103,11 @@ def resume(store, identifier):
                 selected = project_context(step_root, step["files"])
                 response = request_ai(selected, step["instruction"], run["model"], run["endpoint"],
                                       cancelled=lambda: (directory / "cancel").exists())
+                if (directory / "cancel").exists():
+                    run["status"] = "cancelled"
+                    run["events"].append({"at": timestamp(), "event": "cancelled_before_proposal"})
+                    write_json(directory / "run.json", run)
+                    return run
                 proposal = save_proposal(step_root, response, step["files"], store)
                 run["results"][name] = {"proposal": proposal["id"], "status": "pending"}
                 run["events"].append({"at": timestamp(), "step": name, "event": "proposal_created"})

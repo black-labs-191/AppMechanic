@@ -8,6 +8,7 @@ from pathlib import Path
 
 from engineering.ai_proposals import approve, cancel, review, rollback
 from engineering.ai_visual_intent import suggest, targets
+from engineering.ai_resource_proposal import from_plan
 from engineering.ai_automation import create_run, resume, cancel_run, load_run
 from engineering.ai_provider import DEFAULT_ENDPOINT
 
@@ -38,6 +39,8 @@ class AIBridge:
                 result = targets(request["source"])
             elif action == "visual_suggest":
                 result = suggest(request["source"], request["instruction"], self.model, self.endpoint)
+            elif action == "proposal_from_plan":
+                result = from_plan(request["source"], request["plan"], self.store)
             elif action == "workflow_create":
                 result = create_run(request["source"], request["steps"], self.store,
                                     self.model, self.endpoint)

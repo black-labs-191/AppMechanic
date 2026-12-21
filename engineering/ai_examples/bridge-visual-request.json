@@ -1,0 +1,5 @@
+{
+  "action": "visual_suggest",
+  "source": "engineering/sample",
+  "instruction": "Change the greeting string to Welcome to AppMechanic"
+}

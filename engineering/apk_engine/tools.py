@@ -1,4 +1,4 @@
-"""External Android SDK invocations: fixed arguments, bounded output and no shell."""
+"""Fixed Android SDK commands with bounded, shell-free subprocess execution."""
 from pathlib import Path
 import subprocess
 from .archive import ApkError
@@ -17,7 +17,7 @@ def execute(args, cwd=None, timeout=180):
         raise ApkError("Android tool unavailable or timed out: " + str(args[0])) from exc
     output = result.stdout[:4 * 1024 * 1024].decode("utf-8", "replace")
     if result.returncode:
-        raise ApkError("Android tool failed: " + " ".join(map(str, args[:3])) + "\\n" + output[-2000:])
+        raise ApkError("Android tool failed: " + " ".join(map(str, args[:3])) + "\n" + output[-2000:])
     return output
 
 def manifest(apk):

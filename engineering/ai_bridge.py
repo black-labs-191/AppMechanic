@@ -11,6 +11,9 @@ from engineering.ai_visual_intent import suggest, targets
 from engineering.ai_resource_proposal import from_plan
 from engineering.ai_automation import create_run, resume, cancel_run, load_run
 from engineering.ai_provider import DEFAULT_ENDPOINT
+from engineering.ai_security import project_context
+from engineering.ai_provider import request_ai
+from engineering.ai_proposals import save_proposal
 
 
 @dataclass(frozen=True)
@@ -37,8 +40,23 @@ class AIBridge:
         try:
             if action == "catalog":
                 result = targets(request["source"])
+            elif action == "source_propose":
+                source = request["source"]
+                files = request["files"]
+                instruction = request["instruction"]
+                if not isinstance(instruction, str) or len(instruction) > 4000:
+                    raise ValueError("Invalid instruction")
+                from engineering.ai_security import redact
+                if redact(instruction) != instruction:
+                    raise ValueError("Instruction contains sensitive content")
+                context = project_context(source, files)
+                response = request_ai(context, instruction, self.model, self.endpoint)
+                result = save_proposal(source, response, files, self.store)
             elif action == "visual_suggest":
                 result = suggest(request["source"], request["instruction"], self.model, self.endpoint)
+            elif action == "visual_propose":
+                plan = suggest(request["source"], request["instruction"], self.model, self.endpoint)
+                result = from_plan(request["source"], plan, self.store)
             elif action == "proposal_from_plan":
                 result = from_plan(request["source"], request["plan"], self.store)
             elif action == "workflow_create":

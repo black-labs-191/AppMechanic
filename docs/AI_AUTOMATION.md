@@ -1,68 +1,67 @@
-# AppMechanic AI automation
+# AI Automation — current CLI
 
-This is an opt-in, command-line integration for **existing Android source modules**. It is not an autonomous APK patcher. AI output is always a **proposal**, not an executable command. No generated code is run by this module.
+This module is an opt-in, source-project AI assistant. It does **not** modify arbitrary APK binaries or automatically run generated code. All AI-generated replacements are untrusted until reviewed. The existing `engineering.worker` remains responsible for authorized build and signing operations.
 
-## Configuration
+## Privacy and credentials
 
-Set `APPMECHANIC_AI_API_KEY` in your local environment. The key is never written into a proposal. The default endpoint is the HTTPS OpenAI Responses API. A different HTTPS provider can be specified with `--endpoint` only if it implements the same Responses API contract. Source content is sent to the configured remote provider **only when** you invoke `--analyze` or `--workflow`. Review and apply do not contact AI.
+Set `APPMECHANIC_AI_API_KEY` in the local process environment. Never put it in a workflow JSON, command argument, or committed file. The default endpoint is `https://api.openai.com/v1/responses`. Additional HTTPS hosts require explicit `APPMECHANIC_AI_ALLOWED_HOST`; they must expose `/v1/responses`. Redirects are rejected. Requests set `store=false`. Basic credential patterns and sensitive filenames are excluded/redacted, but **redaction is not a guarantee**: review files before requesting analysis. Only explicitly selected files and minimal project metadata are transmitted.
 
-The selected source must satisfy `engineering.project.Project` (manifest, Java/Kotlin and resources). Supported AI input files are UTF-8 Java, Kotlin, XML, JSON, TXT, and Markdown. File selection is explicit; symlinks, traversal and binary files are rejected. Files larger than 48 KiB and total context over 120 KiB are rejected. Basic secret patterns are redacted, but **redaction is not guaranteed**: inspect selected files before disclosure.
+File limits: up to 12 selected UTF-8 source files, 48 KiB each, 120 KiB combined context. Unsupported, binary, sensitive, traversal and symlink paths are rejected.
 
-## Analyze and propose
+## Review a single request
 
-Create `request.json`:
-
-```json
-{
-  "files": ["res/values/strings.xml"],
-  "instruction": "Suggest clearer wording for the settings screen, preserving resource IDs."
-}
-```
-
-Then run:
+Create `request.json` containing `{"files":["res/values/card.xml"],"instruction":"Suggest clearer labels without changing resource IDs."}`.
 
 ```sh
-python3 -m engineering.ai_workflow --source /path/to/module --analyze request.json --model gpt-4.1
+python3 -m engineering.ai_workflow --source engineering/sample --analyze request.json
 ```
 
-The command prints a proposal ID and saves the full response under `out/ai-proposals/<id>/proposal.json`. Review the actual replacement text and reasons before approval:
+The result includes a workflow run ID and proposal ID. To inspect before any write:
 
 ```sh
 python3 -m engineering.ai_workflow --review PROPOSAL_ID
-python3 -m engineering.ai_workflow --apply PROPOSAL_ID --destination /path/to/new-copy --approve
+python3 -m engineering.ai_workflow --diff PROPOSAL_ID
 ```
 
-Applying checks the original project revision, each original file digest, and the resulting project's basic validity. It writes to a **new directory** and leaves the original untouched. Rollback deletes only that unchanged derived copy:
+Apply only after reviewing the complete replacement text:
 
 ```sh
+python3 -m engineering.ai_workflow --apply PROPOSAL_ID --destination /new/project-copy --approve
 python3 -m engineering.ai_workflow --rollback PROPOSAL_ID --approve
 ```
 
-If the derived copy changed after application, rollback refuses to delete it.
+Apply creates a separate project copy and leaves the original untouched. Rollback refuses to remove a modified copy. Rollback is a destructive deletion of the derived copy, not a reverse patch.
 
-## Visual resource commands
+## Structured visual edits
 
-For the existing Android resource workflow, create `resource-edits.json`:
+Use `engineering/ai_examples/visual-commands.json` and:
 
-```json
-[
-  {"file":"res/values/strings.xml","kind":"string","name":"app_name","after":"AppMechanic"}
-]
+```sh
+python3 -m engineering.ai_workflow --source engineering/sample --visual-commands engineering/ai_examples/visual-commands.json > plan.json
 ```
 
-Run `python3 -m engineering.ai_workflow --source /path/to/module --resource-commands resource-edits.json > plan.json`. This creates a validated `resources.build` plan, compatible with `engineering.worker`. Building/signing still requires its existing explicit approval and toolchain; no build is automatically launched.
+The output is a validated `resources.build` plan accepted by the existing worker. Only `set_text` and `set_color` on supported named resources are allowed. This command does not execute a build.
 
-## Multi-step workflow
+## Dependency-aware workflows
 
-A workflow file is a JSON array of up to 10 objects with `files` and `instruction` matching the single-step request format. Invoke `--workflow workflow.json`. Each step independently analyzes the **unchanged** source and creates a separate pending proposal. No step auto-approves or applies another step's changes. This avoids chaining unreviewed model output.
+Use `engineering/ai_examples/dependent-workflow.json`:
 
-## Security and limitations
+```sh
+python3 -m engineering.ai_workflow --source engineering/sample --workflow engineering/ai_examples/dependent-workflow.json
+python3 -m engineering.ai_workflow --run-status RUN_ID
+python3 -m engineering.ai_workflow --resume RUN_ID
+python3 -m engineering.ai_workflow --cancel-run RUN_ID
+python3 -m engineering.ai_workflow --recover
+```
 
-- AI-generated text is untrusted. Human review is mandatory before applying.
-- The tool does not execute AI instructions, shell commands, or generated scripts.
-- The source module is not overwritten; apply creates a new copy and rollback deletes only the unchanged copy.
-- Network privacy depends on the configured AI provider; use only with files you are authorized to disclose.
-- A valid proposal is not proof of compilation, functional correctness, security, or successful APK rebuilding.
-- Concurrent apply operations for the same proposal are not serialized; do not approve the same proposal from multiple processes simultaneously.
-- Existing Android UI and Windows interfaces are not yet wired to this command-line subsystem.
-- No tests, builds, or CI were run as requested.
+A dependent step waits until all prerequisite proposals are explicitly applied. No proposal is auto-approved. Workflow run IDs and proposal IDs are distinct. A completed step does not automatically modify the original source; subsequent analysis still uses the original source revision.
+
+## Limitations and recovery
+
+Provider errors expose stable codes and retryability rather than raw server bodies. A run may be resumed after an interrupted provider call. Cancellation is checked before and after network calls; it cannot interrupt an in-flight blocking network request immediately. Pending proposals may be cancelled with `--cancel PROPOSAL_ID`.
+
+Proposal journal writes are atomic and locked for normal concurrent approval/rollback operations, but a process crash between filesystem rename and journal update can leave a derived directory requiring manual reconciliation. `--recover` reports interrupted proposal states; it does not perform automatic destructive recovery. The current journal is not a complete transactional filesystem database.
+
+Multi-file proposals replace entire selected files. Structural validation checks basic Android source-project constraints, not compilation, semantic correctness or security of generated code. User review is essential. Windows and Android UI integration, APK-level modifications, build/sign integration and production-grade recovery remain future work.
+
+No tests, builds or CI checks were run for this development session.

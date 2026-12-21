@@ -66,6 +66,14 @@ public final class Main extends Activity {
         worker.execute(() -> {
             File[] stale = getCacheDir().listFiles((d, n) -> n.startsWith("import-") && n.endsWith(".apk"));
             if (stale != null) for (File f : stale) f.delete();
+            // Same single worker as save, import and delete, so cleanup never overlaps them.
+            try {
+                JSONObject cleaned = vault().cleanup();
+                if (cleaned.getJSONArray("failed").length() > 0)
+                    android.util.Log.w("AppMechanic", "Project cleanup incomplete: " + cleaned.getJSONArray("failed"));
+            } catch (Exception error) {
+                android.util.Log.w("AppMechanic", "Project cleanup failed", error);
+            }
         });
     }
 
@@ -159,7 +167,7 @@ public final class Main extends Activity {
             try {
                 JSONObject req = new JSONObject(input);
                 String op = req.getString("op");
-                if (exports.contains(op) || op.equals("import") || op.equals("auditCompare") || op.equals("setImport") || op.equals("flowImport") || op.equals("recipeImport") || op.equals("sourceCatalog") || op.equals("replace"))
+                if (exports.contains(op) || op.equals("import") || op.equals("auditCompare") || op.equals("setImport") || op.equals("flowImport") || op.equals("recipeImport") || op.equals("sourceCatalog") || op.equals("replace") || op.equals("projectRestore"))
                     runOnUiThread(() -> choose(req));
                 else if(op.equals("alertEnable")||op.equals("alertTest"))runOnUiThread(()->{
                     if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED){
@@ -173,7 +181,7 @@ public final class Main extends Activity {
     }
 
     private static final List<String> exports = Arrays.asList("extract","export","layoutExport",
-            "appBase","appSet","appReport","cardPlan","resourcePlan","flowApk","flowJson","auditExport","desktopExport","recipeExport");
+            "appBase","appSet","appReport","cardPlan","resourcePlan","flowApk","flowJson","auditExport","desktopExport","recipeExport","projectBackup");
 
     private void choose(JSONObject req) {
         String op=req.optString("op");
@@ -181,6 +189,8 @@ public final class Main extends Activity {
         Intent intent = new Intent(save ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(req.optString("op").equals("replace") ? "image/*" : "*/*");
+        if (op.equals("projectRestore")) intent.putExtra(Intent.EXTRA_MIME_TYPES,
+                new String[]{"application/zip","application/x-zip-compressed","application/octet-stream"});
         if (save) {
             if(op.equals("desktopExport")){
                 intent.setType("application/java-archive");intent.putExtra(Intent.EXTRA_TITLE,"AppMechanic-PC.jar");
@@ -205,6 +215,9 @@ public final class Main extends Activity {
             } else if (req.optString("op").equals("export")) {
                 intent.setType("application/zip");
                 intent.putExtra(Intent.EXTRA_TITLE, req.optBoolean("only") ? "changes.zip" : "assets.zip");
+            } else if (op.equals("projectBackup")) {
+                intent.setType("application/zip");
+                intent.putExtra(Intent.EXTRA_TITLE, req.optString("name","project").replaceAll("[^A-Za-z0-9_-]","_") + ".apkbackup.zip");
             } else {
                 intent.setType("application/octet-stream");
                 intent.putExtra(Intent.EXTRA_TITLE, new File(req.optString("path")).getName());
@@ -493,6 +506,16 @@ public final class Main extends Activity {
                 case "projectList": result = vault().list(); break;
                 case "projectEdit": result = vault().edit(req); break;
                 case "projectSave": result = vault().save(activeSource,archive,req); break;
+                case "projectDelete": result = ProjectArchive.delete(new File(getNoBackupFilesDir(),"projects"),req.getString("key")); break;
+                case "projectBackup": try (OutputStream out = getContentResolver().openOutputStream(uri,"wt")) {
+                        ProjectArchive.export(new File(getNoBackupFilesDir(),"projects"),req.getString("key"),out);
+                    }
+                    break;
+                case "projectRestore": try (InputStream in = getContentResolver().openInputStream(uri)) {
+                        if (in == null) throw new IOException("Backup unavailable.");
+                        result = ProjectArchive.importInto(new File(getNoBackupFilesDir(),"projects"),in);
+                    }
+                    break;
                 case "recent":
                     Uri source = recents.get(req.optString("recentId"));
                     if (source == null) throw new IOException("Reopen this package from Files.");

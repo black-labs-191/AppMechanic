@@ -1,7 +1,7 @@
 'use strict';
 // UI and bridge contract shared by the Android vault and offline sample.
 const projectDesk=(()=>{
-  let rows=[], selectedCopy, filter='Active', term='';
+  let rows=[], selectedCopy, filter='Active', term='', deleteTarget;
   function form(row){
     selectedCopy=row;
     const title=row?.title||project.title||project.name;
@@ -22,13 +22,13 @@ const projectDesk=(()=>{
     $('#savedRows').innerHTML=items.map(([r,i])=>
       '<article data-index="'+i+'" class="saved"><h3>'+(r.favorite?'★ ':'')+esc(r.title)+'</h3>'+
       '<p>'+esc(r.tags)+' · '+esc(new Date(r.created).toLocaleString())+'</p><div class="row">'+
-      btn('p-open','Open','soft')+btn('p-edit','Organize','link','edit')+'</div></article>').join('')||
+      btn('p-open','Open','soft')+btn('p-edit','Organize','link','edit')+(workspace.browser?'':btn('p-backup','Backup','link','save')+btn('p-delete','Delete','link danger','close'))+'</div></article>').join('')||
       '<p>No matching copies. Open a package and choose Save a copy.</p>';
   }
   async function browse(){
     rows=(await request('projectList')).sort((a,b)=>Number(b.favorite)-Number(a.favorite)||b.created-a.created);
     sheet('Saved projects','<input type="search" id="copyQuery" placeholder="Search names and tags" aria-label="Search saved projects">'+
-      '<div class="filters">'+['Active','Favorites','Archived'].map(f=>btn('p-filter',f,f===filter?'active':'')).join('')+'</div>'+
+      '<div class="filters">'+['Active','Favorites','Archived'].map(f=>btn('p-filter',f,f===filter?'active':'')).join('')+'</div>'+(workspace.browser?'':'<div class="row">'+btn('p-restore','Restore backup','soft','plus')+'</div>')+
       (rows.some(r=>r.unreadable)?'<p>Some copies could not be read.</p>':'')+'<div id="savedRows"></div>');
     $('#copyQuery').value=term;
     $('#copyQuery').oninput=e=>{term=e.target.value;matches();};
@@ -39,7 +39,11 @@ const projectDesk=(()=>{
     switch(op){
       case 'p-save': return form(null);
       case 'p-edit': return form(row);
-      case 'p-browse': filter='Active';term='';return browse();
+      case 'p-browse': deleteTarget=null;filter='Active';term='';return browse();
+      case 'p-backup': return backup(row);
+      case 'p-delete': deleteTarget=row; return confirmDelete();
+      case 'p-delete-confirm': return remove();
+      case 'p-restore': return restore();
       case 'p-filter':
         filter=el.textContent;
         document.querySelectorAll('#overlay .filters button').forEach(b=>b.classList.toggle('active',b===el));
@@ -64,6 +68,28 @@ const projectDesk=(()=>{
         await openProject('projectOpen',{key:selectedCopy.key});
         return overview();
     }
+  }
+  async function backup(row){
+    if(!row)return;
+    try{ await request('projectBackup',{key:row.key,name:row.title}); notice('Backup exported'); }
+    catch(error){ if(error.message!=='cancel')throw error; }
+  }
+  function confirmDelete(){
+    if(!deleteTarget)return;
+    sheet('Delete project copy?','<p>This permanently removes <strong>'+esc(deleteTarget.title)+'</strong> from private app storage. Exported backups are not affected.</p>'+btn('p-delete-confirm','Delete permanently','danger wide')+btn('p-browse','Keep copy','soft wide'));
+  }
+  async function remove(){
+    const target=deleteTarget; deleteTarget=null;
+    if(!target)return;
+    await request('projectDelete',{key:target.key});
+    await browse();
+    notice('Project copy deleted');
+  }
+  async function restore(){
+    try{ await request('projectRestore'); }
+    catch(error){ if(error.message==='cancel')return; throw error; }
+    await browse();
+    notice('Backup restored');
   }
   function drafts(list=[]){
     if(!Array.isArray(list)||list.length>40)throw Error('Invalid saved layout list.');

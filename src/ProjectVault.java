@@ -8,8 +8,11 @@ import org.json.*;
 
 /** Single-writer private project store. Only UUIDs, never user labels, resolve to paths. */
 final class ProjectVault {
+    private static final String UUID_PATTERN = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}";
     private final File root;
-    ProjectVault(File root) { this.root = root; }
+    private final Remover remover;
+    ProjectVault(File root) { this(root, ProjectVault::removeTree); }
+    ProjectVault(File root, Remover remover) { this.root = root; this.remover = remover; }
 
     private File directory(String key) throws IOException {
         if (!key.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"))
@@ -99,6 +102,63 @@ final class ProjectVault {
             if (unfinished != null) for (File file : unfinished) file.delete();
             stage.delete();
         }
+    }
+
+    /** Removes one entry. Symbolic links are unlinked, never followed. */
+    interface Remover { void remove(Path path) throws IOException; }
+
+    private static void removeTree(Path path) throws IOException {
+        if (Files.isSymbolicLink(path)) { Files.delete(path); return; }
+        if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+            File[] children = path.toFile().listFiles();
+            if (children == null) throw new IOException("Cannot read " + path.getFileName());
+            for (File child : children) removeTree(child.toPath());
+        }
+        Files.delete(path);
+    }
+
+    private static boolean stale(Path path, long now, long maxAge) throws IOException {
+        return now - Files.readAttributes(path, java.nio.file.attribute.BasicFileAttributes.class,
+                LinkOption.NOFOLLOW_LINKS).lastModifiedTime().toMillis() > maxAge;
+    }
+
+    /**
+     * Removes crash leftovers older than one hour: staging directories named exactly
+     * ".import-UUID" or ".UUID", and label.tmp files inside UUID project directories.
+     * Call only from the single worker thread that also runs save, import and delete.
+     * Returns {"removed":n,"failed":[...]}; failures are reported, never hidden.
+     */
+    JSONObject cleanup() throws IOException { return cleanup(System.currentTimeMillis(), 60L * 60 * 1000); }
+
+    JSONObject cleanup(long now, long maxAge) throws IOException {
+        JSONArray failed = new JSONArray();
+        int removed = 0;
+        if (!Files.isDirectory(root.toPath(), LinkOption.NOFOLLOW_LINKS))
+            return new JSONObject().put("removed", 0).put("failed", failed);
+        File[] entries = root.listFiles();
+        if (entries == null) throw new IOException("Cannot read projects.");
+        for (File entry : entries) {
+            String name = entry.getName();
+            Path path = entry.toPath();
+            try {
+                if (name.startsWith(".")) {
+                    String id = name.startsWith(".import-") ? name.substring(8) : name.substring(1);
+                    if (!id.matches(UUID_PATTERN) || !stale(path, now, maxAge)) continue;
+                    remover.remove(path);
+                    removed++;
+                } else if (name.matches(UUID_PATTERN)
+                        && !Files.isSymbolicLink(path) && Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+                    Path temp = path.resolve("label.tmp");
+                    if (Files.exists(temp, LinkOption.NOFOLLOW_LINKS) && stale(temp, now, maxAge)) {
+                        remover.remove(temp);
+                        removed++;
+                    }
+                }
+            } catch (IOException | RuntimeException error) {
+                failed.put(name + ": " + error.getMessage());
+            }
+        }
+        return new JSONObject().put("removed", removed).put("failed", failed);
     }
 
     void restore(String key, Archive candidate, JSONObject info) throws Exception {

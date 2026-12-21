@@ -54,7 +54,7 @@ def transition(directory, record, state, detail=None):
 
 
 def recover(store):
-    """Report interrupted operations; never automatically repeat destructive actions."""
+    """Read-only recovery inventory. Never infer that an interrupted rename succeeded."""
     rows = []
     base = Path(store)
     if not base.is_dir():
@@ -62,10 +62,27 @@ def recover(store):
     for path in sorted(base.glob("*/proposal.json")):
         try:
             record = json.loads(path.read_text("utf-8"))
-            if record.get("status") in ("applying", "rolling_back"):
-                rows.append({"id": record.get("id"), "status": record["status"],
-                             "destination": record.get("destination"),
-                             "action": "manual_review_required"})
-        except (OSError, ValueError):
-            rows.append({"id": path.parent.name, "status": "unreadable", "action": "manual_review_required"})
+            status = record.get("status")
+            if status not in ("applying", "rolling_back", "recovery_required"):
+                continue
+            destination = record.get("destination")
+            target = Path(destination) if isinstance(destination, str) and destination else None
+            exists = bool(target and target.exists())
+            rows.append({"id": record.get("id"), "status": status,
+                         "destination": destination, "destinationExists": exists,
+                         "action": "manual_review_required"})
+        except (OSError, ValueError, TypeError):
+            rows.append({"id": path.parent.name, "status": "unreadable",
+                         "action": "manual_review_required"})
+    runs = base / "runs"
+    if runs.is_dir():
+        for path in sorted(runs.glob("*/run.json")):
+            try:
+                run = json.loads(path.read_text("utf-8"))
+                if run.get("status") in ("interrupted", "stale", "blocked_on_dependency_copy"):
+                    rows.append({"id": run.get("id"), "kind": "workflow",
+                                 "status": run["status"], "action": "review_run_before_resume"})
+            except (OSError, ValueError, TypeError):
+                rows.append({"id": path.parent.name, "kind": "workflow",
+                             "status": "unreadable", "action": "manual_review_required"})
     return rows

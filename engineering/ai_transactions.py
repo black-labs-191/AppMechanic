@@ -1,0 +1,71 @@
+"""Durable proposal state, interprocess locking and recovery records."""
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import fcntl
+import json
+import os
+from pathlib import Path
+import tempfile
+
+
+def timestamp():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def write_json(path, data):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+        os.chmod(stream.name, 0o600)
+        json.dump(data, stream, indent=2, ensure_ascii=False)
+        stream.flush()
+        os.fsync(stream.fileno())
+        temporary = stream.name
+    os.replace(temporary, path)
+    descriptor = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+@contextmanager
+def locked(directory):
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    lockfile = directory / ".lock"
+    with lockfile.open("a+b") as handle:
+        os.chmod(lockfile, 0o600)
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def transition(directory, record, state, detail=None):
+    event = {"at": timestamp(), "status": state}
+    if detail:
+        event["detail"] = detail
+    record.setdefault("history", []).append(event)
+    record["status"] = state
+    write_json(Path(directory) / "proposal.json", record)
+    return record
+
+
+def recover(store):
+    """Report interrupted operations; never automatically repeat destructive actions."""
+    rows = []
+    base = Path(store)
+    if not base.is_dir():
+        return rows
+    for path in sorted(base.glob("*/proposal.json")):
+        try:
+            record = json.loads(path.read_text("utf-8"))
+            if record.get("status") in ("applying", "rolling_back"):
+                rows.append({"id": record.get("id"), "status": record["status"],
+                             "destination": record.get("destination"),
+                             "action": "manual_review_required"})
+        except (OSError, ValueError):
+            rows.append({"id": path.parent.name, "status": "unreadable", "action": "manual_review_required"})
+    return rows

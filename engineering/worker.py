@@ -156,7 +156,7 @@ class Job:
             raise ValueError('Expected distinct builds with the same debug signer')
         if tree_id(project.root) != project.revision:
             raise ValueError('Source changed during build')
-        return dict(artifacts=[original,modified], modified=sorted({c.file for c in plan.changes}))
+        return dict(artifacts=[original,modified], editedRevision=after.revision, modified=sorted({c.file for c in plan.changes}))
 
     def execute(self, plan, approved, source=SAMPLE, disassemble=False):
         started = time.monotonic()

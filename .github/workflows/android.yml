@@ -30,7 +30,11 @@ jobs:
       - name: Set up browser tests
         run: |
           python -m pip install playwright==1.52.0
-          python -m playwright install --with-deps chromium
+          if command -v google-chrome && google-chrome --version; then
+            echo "STUDIO_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            python -m playwright install --with-deps chromium
+          fi
       - name: Test APK and mobile interface
         run: ./test.sh
       - name: Upload AppMechanic APK

@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright, expect
 server = ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory='out/live'))
 Thread(target=server.serve_forever, daemon=True).start()
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=None if os.environ.get('GITHUB_ACTIONS') else shutil.which('chromium'))
+    browser = pw.chromium.launch(executable_path=os.getenv("STUDIO_CHROME") if os.environ.get('GITHUB_ACTIONS') else shutil.which('chromium'))
     page = browser.new_page()
     page.set_default_timeout(3500)
     errors=[]
@@ -39,6 +39,28 @@ with sync_playwright() as pw:
     click('dismiss')
     page.locator('#catalogFile').set_input_files(dict(name='broken.json',mimeType='application/json',buffer=b'{}'))
     expect(page.locator('#notice')).to_contain_text('valid worker catalog')
+    # A browser fixture checks click mapping. Actual emulator captures run separately on CI.
+    import sys
+    sys.path.insert(0,str(Path.cwd()))
+    from engineering.capture import mapped_catalog
+    from engineering.project import Project
+    project=Project(Path('engineering/fixtures/journal'))
+    image=page.screenshot()
+    def node(name,pkg='com.blacklabs.journal'):
+        return f'<node resource-id="com.blacklabs.journal:id/{name}" package="{pkg}" bounds="[10,10][140,90]"/>'
+    hierarchy='<hierarchy>'+node('reminders')+node('unknown')+node('action','other')+'</hierarchy>'
+    capture=mapped_catalog(project,hierarchy,image)
+    assert len(capture['capture']['areas'])==1
+    def upload(data):
+        page.locator('#catalogFile').set_input_files(dict(name='capture.json',mimeType='application/json',
+                                                          buffer=json.dumps(data).encode()))
+    upload(capture)
+    click('e-jump')
+    expect(page.locator('#sourceValue')).to_have_value('Daily reminders')
+    expect(page.locator('#screenPick option:checked')).to_have_text('res/layout/settings.xml')
+    capture['capture']['areas'][0]['box'][0]=-1
+    upload(capture)
+    expect(page.locator('#notice')).to_contain_text('Invalid capture mapping')
     for i,(module,title) in enumerate([('journal','Travel notes'),('pulse','Deep work')],1):
         page.locator('#examples').select_option(str(i))
         original='Field journal' if i==1 else 'Focus timer'

@@ -10,7 +10,8 @@ import xml.etree.ElementTree as ET
 if not __package__:
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from engineering.android import TOOLS
-from engineering.project import digest, PACKAGE
+from engineering.capture import save_capture
+from engineering.project import digest, PACKAGE, tree_id
 
 
 def run(job, serial, variant, expected, approved):
@@ -25,6 +26,10 @@ def run(job, serial, variant, expected, approved):
     apk=(job/item['apk']).resolve()
     if apk.parent!=(job/'verified'/variant).resolve() or digest(apk)!=item['sha256']:
         raise ValueError('Unexpected APK or checksum')
+    source=job/'verified'/('backup' if variant=='original' else 'source')
+    fingerprint=report.get('revision' if variant=='original' else 'editedRevision')
+    if fingerprint and tree_id(source)!=fingerprint:
+        raise ValueError('Source no longer matches this build')
     cert=subprocess.check_output([TOOLS/'apksigner','verify','--print-certs',apk],text=True,timeout=30)
     if 'certificate SHA-256 digest: '+item['signer'] not in cert:
         raise ValueError('Unexpected signer')
@@ -54,6 +59,7 @@ def run(job, serial, variant, expected, approved):
                 png=adb('exec-out','screencap','-p')
                 if png.startswith(b'\x89PNG'):
                     (out/'screen.png').write_bytes(png)
+                    save_capture(source,out,xml,png)
                     print('Confirmed',package,variant,expected,out,flush=True)
                     return out
         except (ET.ParseError,subprocess.CalledProcessError):

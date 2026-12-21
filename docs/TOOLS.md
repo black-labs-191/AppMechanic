@@ -38,6 +38,14 @@ Choose the actual module, src/main or app/src/main with AndroidManifest.xml, exp
 Gradle, NDK, Shizuku, Termux, MobSF and Ghidra are pending. Android permissions or service grants, environment provisioning, isolation, tool-specific licensing review and independent tests remain required. The historical research tables below are not lists of executable operations.
 
 
+## From emulator to source
+
+Run engineering/device.py as above. For each successful launch its session folder contains a screenshot and UI Automator hierarchy. If the catalog with the PNG fits 1 MiB, open capture.json in Tools → Source builds → Open catalog. Outlined controls navigate to bound XML resources by package and unique Android ID. Repeated IDs, properties set by code, invisible views, nondefault XML and custom rendering may have no match. The screenshot is static and reflects the emulator at capture time. Edits update the separate reconstruction. Use the matching verified/source directory for a modified session or verified/backup for an original session when approving the next plan. Use only disposable test data because the captured screen can include system UI.
+
+## AI provider adapters
+
+In Android Source builds choose a provider, review up to 32 selected and screen-bound values and the instruction, then enter a model ID and key in the native confirmation dialog. API usage can incur fees. OpenAI uses Responses, Claude uses Messages, Gemini uses generateContent, and Qwen international, DeepSeek and OpenRouter use chat completions. Compatible accepts a user-entered HTTPS chat completions URL with a trusted certificate, JSON response support and optional bearer key. A self-hosted Ollama server needs such a gateway. Plain HTTP is refused. Keys are per request. The user approves previewing a proposed draft, exporting the plan, building and installing separately. Model and endpoint access, real provider output, billing, fallback, credential persistence and orchestration remain unverified or pending. Tests exercise payload and completion parsing, invalid provider, insecure URLs, refusals and stale or invalid edit references. No remote model credentials are bundled.
+
 ## Historical research
 
 | Technology | Capability and proposed boundary | License or review gate |

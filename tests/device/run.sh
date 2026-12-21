@@ -118,6 +118,12 @@ for name in journal pulse; do
     if [[ "$variant" == modified ]]; then label="$after"; fi
     python3 engineering/device.py "$job" --serial "$ANDROID_SERIAL" --variant "$variant" --expect "$label" --approve-install 2>&1 | tee "$evidence/$name-$variant.log"
     cp -r "$job"/session-"$variant"-* "$evidence/$name-$variant"
+    python3 - "$evidence/$name-$variant/capture.json" <<'PYTEST'
+import json,sys
+data=json.load(open(sys.argv[1]))
+matches=[area for area in data['capture']['areas'] if area['name']=='heading']
+assert len(matches)==1 and data['resources'][matches[0]['values'][0]]['name']=='title'
+PYTEST
     echo "::notice::Confirmed $name $variant ($label) on API 34"
     echo "Confirmed $name $variant ($label) on API 34" >> "$GITHUB_STEP_SUMMARY"
   done

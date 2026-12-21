@@ -143,6 +143,20 @@ public class ArchiveTest {
             mustFail(() -> a.save("assets/binary.txt", new byte[1]));
         }
         mustFail(() -> Archive.text(new byte[]{(byte)0xff}));
+        JSONObject base=new JSONObject().put("instructions","rules").put("input","text").put("model","model-a");
+        for(Provider provider:Provider.values()){
+            check(provider.endpoint("model-a","https://example.org/v1/chat/completions").getScheme().equals("https"));
+            check(Provider.choose(new JSONObject().put("provider",provider.label))==provider);
+            check(provider.payload(base).toString().contains("rules"));
+        }
+        check(Provider.CLAUDE.result(new JSONObject("{stop_reason:end_turn,content:[{type:text,text:proposal}]}")).equals("proposal"));
+        check(Provider.GEMINI.result(new JSONObject("{candidates:[{finishReason:STOP,content:{parts:[{text:proposal}]}}]}")).equals("proposal"));
+        mustFail(() -> Provider.GEMINI.endpoint("x/../other",""));
+        mustFail(() -> Provider.CUSTOM.endpoint("model","http://example.org/local"));
+        mustFail(() -> Provider.CUSTOM.endpoint("model","https://name@example.org/path"));
+        mustFail(() -> Provider.choose(new JSONObject().put("provider","unknown")));
+        mustFail(() -> Provider.CLAUDE.result(new JSONObject("{stop_reason:max_tokens}")));
+        mustFail(() -> Provider.GEMINI.result(new JSONObject("{candidates:[{finishReason:SAFETY}]}")));
         JSONObject response = new JSONObject("{status:completed,output:[{type:reasoning},{type:message,content:[{type:output_text,text:'Hello'}]}]}");
         check(Assistant.parseChat(new JSONObject("{choices:[{finish_reason:stop,message:{content:'Done'}}]}")).equals("Done"));
         mustFail(() -> Assistant.parseChat(new JSONObject("{choices:[{finish_reason:length}]}")));

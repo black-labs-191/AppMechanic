@@ -425,24 +425,34 @@ public final class Main extends Activity {
         token.setHint("OpenAI API key");
         token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         token.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        boolean deep=("card".equals(req.optString("task")) || "resource".equals(req.optString("task"))) && "DeepSeek".equals(req.optString("provider"));
-        String provider=deep?"DeepSeek":"OpenAI";
-        token.setHint(provider+" API key");
-        model.setText(deep?"deepseek-chat":"gpt-5-mini");
+        final Provider selected;
+        try { selected=Provider.choose(req); }
+        catch (Exception error) { failure(req,error); return; }
+        String provider=selected.label;
+        EditText endpoint=new EditText(this);
+        if(selected==Provider.CUSTOM) {
+            endpoint.setHint("Full HTTPS chat completions URL");
+            endpoint.setSingleLine();
+            endpoint.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+            fields.addView(endpoint);
+        }
+        token.setHint(selected==Provider.CUSTOM?"API key if required":provider+" API key");
+        model.setText(selected.defaultModel);
         model.setHint("Model ID");
         model.setSingleLine();
         fields.addView(token);
         fields.addView(model);
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Send to "+provider+"?")
-                .setMessage("This sends the instruction and current editor values to "+(deep?"api.deepseek.com":"api.openai.com")+". Remove private data first. API charges may apply. Your key is used once.")
+                .setMessage("This sends the instruction and current editor values to "+(selected==Provider.CUSTOM?"the server you enter, along with any key you provide":android.net.Uri.parse(selected.address).getHost())+". Remove private data first. API charges may apply. Your key is used once.")
                 .setView(fields)
                 .setOnCancelListener(d -> reply(req, null, "cancel"))
                 .setNegativeButton("Cancel", (d, i) -> reply(req, null, "cancel"))
                 .setPositiveButton("Send", (d, i) -> {
                     String key = token.getText().toString().trim(), id = model.getText().toString().trim();
+                    String custom=endpoint.getText().toString().trim();
                     token.setText("");
                     worker.execute(() -> {
-                        try { reply(req, Assistant.suggest(key, id, req), null); }
+                        try { reply(req, Assistant.suggest(key, id, custom, req), null); }
                         catch (Exception e) { failure(req, e); }
                     });
                 }).create();

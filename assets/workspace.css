@@ -209,3 +209,7 @@ section>.between .link{gap:6px;font-size:12px}
 .boundNode.picked{outline:2px dashed #4286b9;outline-offset:3px}
 #sourceTree button{white-space:normal;overflow-wrap:anywhere}
 #examples,#sourceProvider,#screenPick,#valuePick{display:block;min-height:46px;font:inherit;border-radius:12px;border:1px solid var(--line);padding:8px 12px;background:var(--surface);color:var(--ink);margin:6px 0 12px}
+#runtimeMap{position:relative;max-width:310px;margin:16px auto}
+#runtimeMap img{display:block;width:100%;border-radius:16px}
+#runtimeMap button{position:absolute;border:2px solid #00756b;border-radius:6px;background:#13b3961c;padding:0;min-height:0;box-shadow:0 0 0 1px white}
+#runtimeMap button:hover,#runtimeMap button:focus-visible{background:#00756b44;outline:3px solid #4171ff}

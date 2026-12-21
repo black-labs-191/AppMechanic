@@ -17,6 +17,16 @@ const sourceDesk=(()=>{
           s.nodes.every(n=>n.attrs&&typeof n.attrs==='object'&&typeof n.tag==='string'&&Number.isInteger(n.depth)))||
         (c.tools&&(!Array.isArray(c.tools)||c.tools.some(t=>!t||!t.name))))
       throw Error('Choose a valid worker catalog with up to 256 layouts and 2,000 values.');
+    if(c.capture){
+      const {width,height,png,areas}=c.capture;
+      if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width*height>12000000||
+          typeof png!=='string'||!/^iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(png)||!Array.isArray(areas)||areas.length>500||
+          !areas.every(area=>Number.isInteger(area.screen)&&c.screens[area.screen]&&Array.isArray(area.values)&&
+            area.values.length&&area.values.every(i=>Number.isInteger(i)&&c.resources[i])&&
+            Array.isArray(area.box)&&area.box.length===4&&area.box.every(Number.isInteger)&&
+            area.box[0]>=0&&area.box[1]>=0&&area.box[0]<area.box[2]&&area.box[2]<=width&&
+            area.box[1]<area.box[3]&&area.box[3]<=height))throw Error('Invalid capture mapping.');
+    }
     active=c;
     screen=selected=0;
     drafts=c.resources.map(r=>r.before);
@@ -25,6 +35,16 @@ const sourceDesk=(()=>{
     open();
   }
   const options=(items,index)=>items.map((s,i)=>'<option value="'+i+'"'+(i===index?' selected':'')+'>'+esc(s)+'</option>').join('');
+  function captured(c){
+    const links=c.areas.map(({box,name},id)=>{
+      const [x,y,r,b]=box;
+      const style='left:'+100*x/c.width+'%;top:'+100*y/c.height+'%;width:'+100*(r-x)/c.width+'%;height:'+100*(b-y)/c.height+'%';
+      return '<button data-op="e-jump" data-area="'+id+'" aria-label="Edit '+esc(name)+'" style="'+style+'"></button>';
+    }).join('');
+    return '<section class="card pad"><h3>Emulator capture</h3><p>Static screenshot · '+c.width+' × '+c.height+
+      '. '+(c.areas.length?'Select an outlined control to edit its bound XML value below.':'No unique editable IDs found.')+
+      '</p><div id="runtimeMap"><img alt="Captured Android application" src="data:image/png;base64,'+c.png+'">'+links+'</div></section>';
+  }
   function open(){
     if(browser&&!examples){
       examples=JSON.parse($('#packageData').textContent);
@@ -35,10 +55,11 @@ const sourceDesk=(()=>{
       (tools.length?btn('e-tools','Tool manager','secondary','sliders'):'')+'</div>'+
       (browser?'<input type="file" id="catalogFile" hidden accept=".json"><label>Included projects<select id="examples" class="wide">'+
         options(['Choose a project',...examples.catalogs.map(c=>c.project)],0)+'</select></label>':'')+
-      '<details class="card pad mt"><summary>Connect a source folder</summary><p>Run setup and build in the repository on Linux. Replace PROJECT with the path to your own module. Transfer catalog.json to this device and open it above.</p>'+
+      '<details class="card pad mt"><summary>Connect a source folder</summary><p>Run setup and build in the repository on Linux. Replace PROJECT with the path to your own module. Transfer catalog.json to this device and open it above. After an emulator run, you can open capture.json here to select controls by their Android IDs.</p>'+
       '<pre>./setup.sh --engineering\n./build.sh\npython3 engineering/worker.py --source PROJECT --catalog > catalog.json</pre>'+
       '<p>Opening another catalog replaces unsaved edits. Keep a copy by exporting your plan first.</p></details>';
     if(active){
+      if(active.capture)html+=captured(active.capture);
       html+='<section class="card pad buildPanel"><span class="eyebrow">Source module</span><h3>'+esc(active.project)+'</h3>'+
         '<p>API '+esc(active.minSdk)+'+ · '+esc(active.java)+' Java · '+esc(active.kotlin)+' Kotlin · '+active.resources.length+' editable values</p>'+
         (active.screens.length?'<label>Screen<select class="wide" id="screenPick">'+options(active.screens.map(s=>s.file),screen)+'</select></label>'+
@@ -49,7 +70,7 @@ const sourceDesk=(()=>{
         options(active.resources.map(key),selected)+'</select></label><p id="sourcePath"></p><input id="sourceValue" maxlength="256" aria-label="New resource value">'+
         '<div class="between mt">'+btn('e-reset','Restore value','secondary')+'<span id="editCount"></span></div></section>'+
         (!browser?'<section class="card pad"><h3>Plan with AI</h3><p>Send the instruction and up to 32 named resource values bound to this screen for suggestions. Review the data before sending.</p>'+
-          '<select id="sourceProvider" aria-label="Provider"><option>OpenAI</option><option>DeepSeek</option></select>'+
+          '<select id="sourceProvider" aria-label="Provider"><option>OpenAI</option><option>DeepSeek</option><option>Claude</option><option>Gemini</option><option>Qwen</option><option>OpenRouter</option><option value="Compatible">Compatible HTTPS · Ollama or custom</option></select>'+
           '<input id="instruction" placeholder="Make the heading shorter and the accent blue" maxlength="500">'+btn('e-context','Review AI request','soft wide mt','ai')+'</section>':'')+
         btn('e-review','Review build plan','primary wide mt','check')+
         '<p class="mt">Compilation and debug signing require separate approval on Linux. Export the plan and run</p>'+
@@ -131,6 +152,14 @@ const sourceDesk=(()=>{
         return load(await request('sourceCatalog'));
       case 'e-tools':return sheet('Worker tools','<p>Linux catalog snapshot. Detection checks tool availability. Confirm operation results in the job report.</p>'+
         tools.map(t=>'<section><h3>'+esc(t.name)+' · '+esc(t.status)+'</h3><p>'+esc(t.operation)+'</p><small>'+esc([t.version,t.detail,t.install].filter(Boolean).join(' · '))+'</small></section>').join(''));
+      case 'e-jump':{
+        const area=active.capture.areas[+el.dataset.area];
+        screen=area.screen;before=false;
+        $('#screenPick').value=screen;
+        select(area.values[0]);
+        $('#sourceValue').scrollIntoView({block:'center'});
+        return $('#sourceValue').focus();
+      }
       case 'e-bind':select(+el.dataset.index);return $('#sourceValue').focus();
       case 'e-reset':drafts[selected]=active.resources[selected].before;return select(selected);
       case 'e-compare':before=!before;return open();

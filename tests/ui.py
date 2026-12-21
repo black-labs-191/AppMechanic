@@ -18,7 +18,7 @@ class Handler(SimpleHTTPRequestHandler):
 server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory='assets'))
 Thread(target=server.serve_forever, daemon=True).start()
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=None if os.environ.get("GITHUB_ACTIONS") else shutil.which("chromium"))
+    browser = pw.chromium.launch(executable_path=os.getenv("STUDIO_CHROME") if os.environ.get("GITHUB_ACTIONS") else shutil.which("chromium"))
     page = browser.new_page(viewport={'width': 390, 'height': 844})
     page.set_default_timeout(3000)
     errors = []

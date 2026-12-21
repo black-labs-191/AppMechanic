@@ -2,7 +2,7 @@
 
 ## 1.5 engineering milestone
 
-This entry supersedes the 1.4 scope below. The last 1.4 revision is [4a23528](https://github.com/black-labs-191/AppMechanic/commit/4a2352832c473fb6531064c008400f8dc02a932c). The first generalized engine commit is 64f332f.
+This entry supersedes the 1.4 scope below. The last 1.4 revision is [4a23528](https://github.com/black-labs-191/AppMechanic/commit/4a2352832c473fb6531064c008400f8dc02a932c). The first generalized engine commit is 64f332f. Commit 5c3a77d added visual planning, mobile file exchange and emulator gates. The follow-up adds provider-specific request handling and capture.json generation. A browser fixture verifies second-screen selection, an unknown ID, an unrelated package and invalid coordinates. The emulator gate requires the rendered heading in each Journal and Pulse variant to map to the title resource. See TOOLS.md for the steps and limits.
 
 | Feature | Status | Backend | UI | Verification | Dependencies and limits |
 | --- | --- | --- | --- | --- | --- |
@@ -10,9 +10,9 @@ This entry supersedes the 1.4 scope below. The last 1.4 revision is [4a23528](ht
 | Recovery | Tested | SHA-256 snapshot, isolated changes, fresh destination restore | CLI | Failed compile, tampered backup, stale plan, denial, corrupt APK, cancellation and restore tests | Private trusted worker account. No remote queue authentication |
 | Queue | Partially implemented | File tickets, process locks, status events, cancellation and history | CLI | Queued cancellation and active child termination | Manual drain. A lost process is marked failed at next drain |
 | Visual edits | Partially implemented | Default plain string and RGB resources, cross-screen bindings | Select controls, compare and export | Browser exports feed integration tests for Journal and Pulse | Reconstructed XML. No arbitrary running view inspection or Compose renderer |
-| AI assistance | Partially implemented | Android OpenAI and DeepSeek typed resource proposals | Review selected context, model and per-request key, then review edits | Simulated provider inputs, including invalid indices | No live API credentials or autonomous agent execution |
+| AI assistance | Partially implemented | OpenAI, DeepSeek, Gemini, Claude, Qwen, OpenRouter and compatible HTTPS resource proposals | Review selected context, model and per-request key, then review edits | Simulated provider inputs, including invalid indices | No live API credentials or autonomous agent execution |
 | Tool checks and analysis | Partially implemented | Version and checksum probes, decoded local builds, Smali round trip, ELF headers and bundle validation | Catalog tool manager and Linux CLI files | Journal XML, recovered Java, primary DEX class equality, compiled bundle and AAPT2 ELF | Detection alone does not prove execution. See TOOLS.md |
-| Device workflow | Partially implemented | ADB install, launch and UI assertion on explicitly selected emulator | Python CLI, Android UI, captured XML and PNG | See the Actions check for this revision | No physical device, live mirroring or PC synchronization |
+| Device workflow | Partially implemented | ADB install, launch and UI assertion on explicitly selected emulator | Python CLI and captured UI to XML selection | [Previous device run](https://github.com/black-labs-191/AppMechanic/actions/runs/50713861566) passed six launch assertions. New mapping check runs on each build | No physical device, live mirroring or PC synchronization |
 
 Run `./setup.sh --engineering && ./build.sh && ./test.sh && python3 tests/multiproject.py` with Python 3.11+, Java 21, binutils and Playwright Chromium. The existing Studio Card check still runs via `python3 engineering/worker.py --plan out/studio-card.json --approve`. See [Actions](https://github.com/black-labs-191/AppMechanic/actions/workflows/android.yml) for each commit's actual status and the APK, preview, StudioCard, EngineeringEvidence and DeviceEvidence artifacts. A workflow upload alone does not indicate a device pass. Local debug keys and ephemeral CI keys differ.
 

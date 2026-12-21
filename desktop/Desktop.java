@@ -377,6 +377,65 @@ public final class Desktop {
         status.setText("Project updated · "+summary(revised)+" · Save a copy to keep it.");
     }
 
+    private void editSelectedControl() throws Exception {
+        JSONObject data=Blueprint.read(editor.getText());
+        org.json.JSONArray pages=data.getJSONArray("pages");
+        String[] screenNames=new String[pages.length()];
+        for(int i=0;i<screenNames.length;i++)screenNames[i]=(i+1)+". "+pages.getJSONObject(i).getString("title");
+        Object screen=JOptionPane.showInputDialog(window,"Screen","Control properties",JOptionPane.PLAIN_MESSAGE,
+            null,screenNames,screenNames[0]);
+        if(screen==null)return;
+        int pageIndex=java.util.Arrays.asList(screenNames).indexOf(screen.toString());
+        org.json.JSONArray items=pages.getJSONObject(pageIndex).getJSONArray("items");
+        if(items.length()==0)throw new IOException("Screen has no controls");
+        String[] labels=new String[items.length()];
+        for(int i=0;i<labels.length;i++){
+            JSONObject item=items.getJSONObject(i);
+            labels[i]=(i+1)+". "+item.getString("type")+" · "+item.optString("text","");
+        }
+        Object selected=JOptionPane.showInputDialog(window,"Control","Control properties",JOptionPane.PLAIN_MESSAGE,
+            null,labels,labels[0]);
+        if(selected==null)return;
+        int index=java.util.Arrays.asList(labels).indexOf(selected.toString());
+        JSONObject item=items.getJSONObject(index);
+        String[] operations={"Edit text","Move up","Move down","Duplicate","Remove"};
+        Object operation=JOptionPane.showInputDialog(window,"Change selected control","Control properties",
+            JOptionPane.PLAIN_MESSAGE,null,operations,operations[0]);
+        if(operation==null)return;
+        switch(operation.toString()){
+            case "Edit text":{
+                String text=JOptionPane.showInputDialog(window,"Control text",item.optString("text",""));
+                if(text==null)return;
+                item.put("text",text);break;
+            }
+            case "Move up":
+            case "Move down":{
+                int target=index+(operation.equals("Move up")?-1:1);
+                if(target<0||target>=items.length())throw new IOException("Control is already at the edge");
+                Object adjacent=items.get(target);
+                items.put(target,new JSONObject(item.toString()));
+                items.put(index,adjacent);break;
+            }
+            case "Duplicate":{
+                org.json.JSONArray updated=new org.json.JSONArray();
+                for(int i=0;i<items.length();i++){
+                    updated.put(items.get(i));
+                    if(i==index)updated.put(new JSONObject(item.toString()));
+                }
+                pages.getJSONObject(pageIndex).put("items",updated);break;
+            }
+            case "Remove":{
+                if(JOptionPane.showConfirmDialog(window,"Remove selected control?","Confirm",
+                    JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
+                items.remove(index);break;
+            }
+            default:throw new IOException("Unknown operation");
+        }
+        String revised=data.toString(2);
+        Blueprint.read(revised);
+        checkpointEditor();editor.setText(revised);
+        status.setText("Control updated. Save the project to keep changes.");
+    }
     private final java.util.ArrayDeque<String> editHistory=new java.util.ArrayDeque<>();
     private void checkpointEditor(){
         String previous=editor.getText();
@@ -545,6 +604,7 @@ public final class Desktop {
         action("Validate",()->status.setText(summary(editor.getText())));
         action("Visual preview",this::previewProject);
         action("Visual editor",this::editProject);
+        action("Control properties",this::editSelectedControl);
         action("Browse APK files",this::showApkContents);
         action("Inspect APK",()->{
             Path source=pick("Select APK to inspect (read-only)",false);

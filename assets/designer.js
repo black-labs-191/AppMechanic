@@ -69,9 +69,9 @@ function normalized(model){
        !['left','center','right'].includes(r.align) || (r.color!==''&&!validHex(r.color)))
       throw Error('Check element type, label, alignment, color or size (10–36).');
     return {kind:r.kind,label:r.label,size:r.size,align:r.align,color:r.color,
-      width:['match','wrap'].includes(r.width)?r.width:'match',
-      padding:Number.isInteger(r.padding)&&r.padding>=0&&r.padding<=48?r.padding:12,
-      margin:Number.isInteger(r.margin)&&r.margin>=0&&r.margin<=32?r.margin:4,
+      width:r.width===undefined?'match':(['match','wrap'].includes(r.width)?r.width:(()=>{throw Error('Invalid control width.');})()),
+      padding:r.padding===undefined?12:(Number.isInteger(r.padding)&&r.padding>=0&&r.padding<=48?r.padding:(()=>{throw Error('Padding must be 0–48.');})()),
+      margin:r.margin===undefined?4:(Number.isInteger(r.margin)&&r.margin>=0&&r.margin<=32?r.margin:(()=>{throw Error('Spacing must be 0–32.');})()),
       enabled:r.enabled!==false};
   });
   return {popup:model.popup,hidden:model.hidden,accent:model.accent,rows};
@@ -145,9 +145,9 @@ function scene(){
   let start=null;
   if(!showingOriginal)document.querySelectorAll('.block').forEach(block=>{
     block.draggable=true;
-    block.ondragstart=e=>{start=Number(block.dataset.index);e.dataTransfer.setData('text/plain',String(start));};
+    block.ondragstart=e=>{start=Number(block.dataset.index);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-appmechanic-row',String(start));};
     block.ondragend=()=>{start=null;};
-    block.ondragover=e=>{if(start!==null)e.preventDefault();};
+    block.ondragover=e=>{if(start!==null){e.preventDefault();e.dataTransfer.dropEffect='move';}};
     block.ondrop=e=>{
       e.preventDefault();
       const end=Number(block.dataset.index);
@@ -157,6 +157,10 @@ function scene(){
       paint();
     };
   });
+  const surface=$('#stage .surface');
+  if(surface&&!showingOriginal){surface.ondragover=e=>{if(start!==null)e.preventDefault();};
+    surface.ondrop=e=>{if(start===null||e.target.closest('.block'))return;e.preventDefault();remember();
+      m.rows.push(m.rows.splice(start,1)[0]);selected=m.rows.length-1;paint();};}
   $('[data-op="v-undo"]').disabled=showingOriginal||!undoStack.length;
   $('[data-op="v-redo"]').disabled=showingOriginal||!redoStack.length;
   $('[data-op="v-export"]').disabled=showingOriginal;
@@ -207,9 +211,10 @@ function paint(){
   }
 }
 function xmlLabel(str){
-  const text=str.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'')
-    .replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,'\\n');
-  return '&quot;'+esc(text)+'&quot;';
+  // Escape XML attributes, not JavaScript strings. Preserve literal user text.
+  return str.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&apos;').replace(/\r/g,'&#13;').replace(/\n/g,'&#10;');
 }
 function layoutXml(model){
   // Only emit fixed Android widget names. No handlers or imported class names.

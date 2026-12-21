@@ -8,14 +8,19 @@ from .archive import ApkError, validate
 from .binary import inspect_binary
 from .dex import inspect_dex
 from .modify import plan, rebuild
+from .importer import import_apk, check_standalone
+from .recovery import failure
+from .operations import StageError, Cancelled
 from .tools import manifest, resources, verify, align_check
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="AppMechanic authorized APK engine")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("inspect", "plan", "rebuild"):
+    for name in ("inspect", "import", "plan", "rebuild"):
         command = commands.add_parser(name)
         command.add_argument("apk", type=Path)
+        if name == "import":
+            command.add_argument("--workspace", type=Path, required=True)
         if name in ("plan", "rebuild"):
             command.add_argument("--changes", type=Path, required=True)
         if name == "rebuild":
@@ -26,7 +31,9 @@ def main(argv=None):
             command.add_argument("--approve", action="store_true")
     args = parser.parse_args(argv)
     try:
-        if args.command == "inspect":
+        if args.command == "import":
+            result = import_apk(args.apk, args.workspace)
+        elif args.command == "inspect":
             result = {"archive": validate(args.apk), "dex": inspect_dex(args.apk),
                       "binary": inspect_binary(args.apk),
                       "manifestDump": manifest(args.apk),
@@ -39,6 +46,7 @@ def main(argv=None):
                 result["aligned"] = False
                 result["alignmentError"] = str(error)
         else:
+            check_standalone(args.apk)
             changes = json.loads(args.changes.read_text(encoding="utf-8"))
             if args.command == "plan":
                 result = plan(args.apk, changes)
@@ -54,8 +62,9 @@ def main(argv=None):
         print(json.dumps(result, indent=2))
         return 0
     except (ApkError, OSError, ValueError, KeyError, PermissionError, TypeError) as error:
-        print(json.dumps({"status": "failed", "operation": args.command,
-                          "errorType": type(error).__name__, "error": str(error)}), file=sys.stderr)
+        report = failure(error.stage if isinstance(error, StageError) else args.command, error)
+        report["operation"] = args.command
+        print(json.dumps(report), file=sys.stderr)
         return 1
 
 if __name__ == "__main__":

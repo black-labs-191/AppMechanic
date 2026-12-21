@@ -1,36 +1,17 @@
-# AppMechanic Android APK engine
+# AppMechanic Android engine
 
-Authorized offline APK inspection and approval-gated rebuilding. This Python module is separate from the Android app UI and uses existing SDK/Apktool dependencies.
+This module implements read-only APK inspection, immutable import snapshots, source-hash-bound modification plans, explicit approval, decoded XML/resource edits, rebuild, alignment, signing, verification and exclusive export.
 
-## Commands
+## Workflow
 
-`python -m engineering.apk_engine.cli inspect app.apk`
+1. `python -m engineering.apk_engine.cli import app.apk --workspace ./apk-workspace`
+2. `python -m engineering.apk_engine.cli inspect ./apk-workspace/<sha256>.apk`
+3. Create `changes.json` containing e.g. `[{"type":"string","name":"app_name","before":"Old","after":"New"}]`.
+4. `python -m engineering.apk_engine.cli plan app.apk --changes changes.json > plan.json`
+5. `python -m engineering.apk_engine.cli rebuild app.apk --changes changes.json --plan plan.json --output modified.apk --keystore release.jks --alias release --approve`
 
-`python -m engineering.apk_engine.cli plan app.apk --changes changes.json > plan.json`
+The caller must approve the exact plan and supply signing credentials. The original is not overwritten. Staging is temporary, output creation is exclusive, and failed/cancelled exports remove partial outputs. The Python API accepts a `Cancellation` token via `rebuild(..., cancellation=token)`.
 
-`python -m engineering.apk_engine.cli rebuild app.apk --changes changes.json --plan plan.json --output changed.apk --keystore release.jks --alias release --approve`
+## Constraints
 
-Example changes.json:
-
-```json
-[
-  {"type":"string","name":"app_name","before":"Old","after":"New"},
-  {"type":"manifest","name":"allowBackup","before":"true","after":"false"}
-]
-```
-
-## Safety model
-
-- ZIP validation checks entry count, names, symlinks, encryption, uncompressed size and CRC.
-- Read-only compiled XML and resources.arsc inspection uses bounded chunk parsing.
-- Multidex inspection validates sequential DEX filenames, headers, tables and digests.
-- Plans are bound to source SHA-256 and exact before/after values.
-- Manifest changes are restricted to versionName, label, debuggable, allowBackup and usesCleartextTraffic.
-- Only default, simple string/color resources can be modified.
-- The APK is decoded, edited, rebuilt, aligned, signed and verified in temporary staging.
-- The source APK is never overwritten. A new output filename is required.
-- Re-signing may prevent installation over an existing app unless the same signing key is used.
-
-## Recovery and limitations
-
-On failure, temporary staging is removed. An output artifact is never overwritten. Regenerate a plan if source content or resource values changed. Binary XML and resources.arsc are inspected but not directly patched; modifications go through decoded XML. Full DEX disassembly, split-APK rebuilding, complete resource-table decoding, runtime compatibility checks and Android UI integration are unfinished. No tests, builds or CI checks were performed during this development session.
+Split packages and Android App Bundles are unsupported. Binary XML/resources.arsc analysis is structural; edits use Apktool-decoded XML. Only default simple string/color values and selected manifest attributes can be edited. Multidex is inspected and must remain byte-identical across rebuilding. Signing uses apksigner with keystore passwords passed through environment variables; original signature identity cannot be preserved without the original signing key. Signature and alignment verification are required before export. Some APKs cannot be round-tripped by Apktool. No tests, builds, CI or device verification were run in this development session.

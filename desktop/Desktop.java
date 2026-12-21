@@ -167,6 +167,7 @@ public final class Desktop {
     private void showApkContents() throws Exception {
         Path source=pick("Browse APK contents (read-only)",false);
         if(source==null)return;
+        selectedApk=source;
         String filter=JOptionPane.showInputDialog(window,"Filter entry names (optional):","APK file browser",JOptionPane.QUESTION_MESSAGE);
         if(filter==null)return;
         JTextArea listing=new JTextArea(listApkEntries(source,filter),24,85);
@@ -627,6 +628,10 @@ public final class Desktop {
         Path output=pick("Export portable project ZIP",true);
         if(output!=null){workspace.exportProject(workspaceName,output);status.setText("Exported "+output);}
     }
+    private Path selectedApk;
+    private final JProgressBar taskProgress=new JProgressBar();
+    private final JButton taskCancel=new JButton("Cancel operation");
+    private SwingWorker<String,Void> activeTask;
     private final ApkResourceBrowser apkBrowser=new ApkResourceBrowser(Desktop::extractApkEntry);
     private final StudioWorkbench designer=new StudioWorkbench(json->{
         checkpointEditor();
@@ -675,26 +680,48 @@ public final class Desktop {
         });
         actions.add(button);
     }
+    private interface BackgroundOperation {String execute() throws Exception;}
+    private void background(String title,BackgroundOperation operation){
+        if(activeTask!=null&&!activeTask.isDone()){
+            showFailure(title,new IOException("An operation is already running."));return;
+        }
+        taskProgress.setIndeterminate(true);taskProgress.setVisible(true);taskCancel.setVisible(true);
+        for(Component component:actions.getComponents())component.setEnabled(false);
+        status.setText(title+" in progress…");
+        SwingWorker<String,Void> task=new SwingWorker<>(){
+            protected String doInBackground() throws Exception {return operation.execute();}
+            protected void done(){
+                taskProgress.setIndeterminate(false);taskProgress.setVisible(false);taskCancel.setVisible(false);
+                for(Component component:actions.getComponents())component.setEnabled(true);
+                try{
+                    if(isCancelled())status.setText(title+" cancelled. Check the output destination before retrying.");
+                    else status.setText(get());
+                }catch(Exception error){
+                    Throwable cause=error instanceof java.util.concurrent.ExecutionException&&error.getCause()!=null?error.getCause():error;
+                    showFailure(title,new Exception(cause.getMessage(),cause));
+                }finally{if(activeTask==this)activeTask=null;}
+            }
+        };
+        activeTask=task;task.execute();
+    }
     private void sign() throws Exception {
-        String data=editor.getText();
-        status.setText(summary(data));
+        String data=editor.getText();status.setText(summary(data));
         Path store=pick("Select a development PKCS12 keystore",false);
         if(store==null)return;
         Path output=pick("New APK file (include .apk)",true);
         if(output==null)return;
+        if(Files.exists(output,LinkOption.NOFOLLOW_LINKS))throw new IOException("Output exists. Choose a new APK filename.");
         JPasswordField field=new JPasswordField();
         if(JOptionPane.showConfirmDialog(window,field,"Keystore password · sign this APK?",
-                JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
+                JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION){field.setText("");return;}
         char[] password=field.getPassword();field.setText("");
-        for(Component c:actions.getComponents())c.setEnabled(false);
-        status.setText("Packaging, signing and verifying…");
-        new SwingWorker<String,Void>(){
-            protected String doInBackground() throws Exception {return build(data,store,password,output);}
-            protected void done(){
-                try{status.setText(get());}catch(Exception error){status.setText("Build failed · "+error.getMessage());}
-                for(Component c:actions.getComponents())c.setEnabled(true);
-            }
-        }.execute();
+        background("Build and sign APK",()->build(data,store,password,output));
+    }
+    private void inspectSelectedApk() throws Exception {
+        Path source=pick("Select APK to inspect (read-only)",false);
+        if(source==null)return;
+        selectedApk=source;
+        background("Inspect APK",()->inspectApk(source));
     }
     private void bindShortcut(int key,int modifiers,String id,Action work){
         JRootPane root=window.getRootPane();
@@ -744,10 +771,7 @@ public final class Desktop {
         action("Visual editor",this::editProject);
         action("Control properties",this::editSelectedControl);
         action("Browse APK files",this::showApkContents);
-        action("Inspect APK",()->{
-            Path source=pick("Select APK to inspect (read-only)",false);
-            if(source!=null)status.setText(inspectApk(source));
-        });
+        action("Inspect APK",this::inspectSelectedApk);
         action("Format",()->editor.setText(Blueprint.read(editor.getText()).toString(2)));
         action("Save a copy",()->{
             String raw=editor.getText();
@@ -762,7 +786,15 @@ public final class Desktop {
         tabs.addTab("APK resources",apkBrowser);
         window.add(new JScrollPane(actions,JScrollPane.VERTICAL_SCROLLBAR_NEVER,JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED),BorderLayout.NORTH);
         window.add(tabs,BorderLayout.CENTER);
-        window.add(new JScrollPane(status),BorderLayout.SOUTH);
+        JPanel footer=new JPanel(new BorderLayout(5,5));
+        JPanel taskBar=new JPanel(new FlowLayout(FlowLayout.TRAILING));
+        taskProgress.setPreferredSize(new Dimension(150,14));taskProgress.setVisible(false);
+        taskCancel.setVisible(false);
+        taskCancel.addActionListener(e->{if(activeTask!=null&&!activeTask.isDone())activeTask.cancel(true);});
+        taskBar.add(taskProgress);taskBar.add(taskCancel);
+        footer.add(taskBar,BorderLayout.NORTH);
+        footer.add(new JScrollPane(status),BorderLayout.CENTER);
+        window.add(footer,BorderLayout.SOUTH);
         refreshDesigner();
         window.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         window.addWindowListener(new java.awt.event.WindowAdapter(){

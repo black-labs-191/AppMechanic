@@ -8,6 +8,8 @@ let canvas, selected=0, layoutQuery='', showingOriginal=false;
 let undoStack=[], redoStack=[], layoutFilter='All';
 let deviceMode='phone', previewScale=1;
 const screenHistory=new Map();
+let selectedRows=new Set(), clipboard=[], multiMode=false;
+const devicePresets={phone:340,tablet:600,wide:960};
 const dialogName=name=>/popup|dialog|bottom_sheet|alert|popover/i.test(name);
 const copyModel=model=>JSON.parse(JSON.stringify(model));
 const validHex=s=>typeof s==='string' && /^#[0-9a-f]{6}$/i.test(s);
@@ -18,7 +20,7 @@ function resetDesigner(){
   layouts.clear(); labelMatches=null; labelQuery='';
   canvas=null;
   layoutQuery=''; layoutFilter='All';
-  undoStack=[]; redoStack=[]; screenHistory.clear();
+  undoStack=[]; redoStack=[]; screenHistory.clear();selectedRows.clear();clipboard=[];multiMode=false;
 }
 function layoutLibrary(){
   const screens=project.layouts||[];
@@ -72,12 +74,14 @@ function normalized(model){
       width:r.width===undefined?'match':(['match','wrap'].includes(r.width)?r.width:(()=>{throw Error('Invalid control width.');})()),
       padding:r.padding===undefined?12:(Number.isInteger(r.padding)&&r.padding>=0&&r.padding<=48?r.padding:(()=>{throw Error('Padding must be 0–48.');})()),
       margin:r.margin===undefined?4:(Number.isInteger(r.margin)&&r.margin>=0&&r.margin<=32?r.margin:(()=>{throw Error('Spacing must be 0–32.');})()),
-      enabled:r.enabled!==false};
+      enabled:r.enabled!==false,
+      group:typeof r.group==='string'&&/^[a-zA-Z0-9_-]{1,32}$/.test(r.group)?r.group:'',
+      target:typeof r.target==='string'&&r.target.length<=240?r.target:''};
   });
   return {popup:model.popup,hidden:model.hidden,accent:model.accent,rows};
 }
 function newRow(kind,label,i){
-  return {kind,label,size:i===0&&kind==='text'?21:15,align:kind==='button'?'center':'left',color:'',width:'match',padding:12,margin:4,enabled:true};
+  return {kind,label,size:i===0&&kind==='text'?21:15,align:kind==='button'?'center':'left',color:'',width:'match',padding:12,margin:4,enabled:true,group:'',target:''};
 }
 async function design(path,custom=false){
   if(!layouts.has(path)){
@@ -98,7 +102,7 @@ async function design(path,custom=false){
   }
   canvas=layouts.get(path);
   const saved=screenHistory.get(path)||{undo:[],redo:[],selected:0};
-  undoStack=saved.undo; redoStack=saved.redo; selected=saved.selected; showingOriginal=false;
+  undoStack=saved.undo; redoStack=saved.redo; selected=saved.selected;selectedRows=new Set(saved.selectedRows||[selected]); showingOriginal=false;
   render('design','<div class="between"><div class="grow"><span class="eyebrow">Static layout</span><h2>'+esc(canvas.name)+'</h2></div>'+
     btn('v-export','XML','primary','save')+'</div>'+
     '<div class="row designTools">'+btn('v-undo','Undo','link','undo')+btn('v-redo','Redo','link','redo')+
@@ -106,25 +110,29 @@ async function design(path,custom=false){
     '<div class="designModes" role="group" aria-label="Preview device">'+
     ['phone','tablet','wide'].map(k=>btn('v-device',k,k===deviceMode?'active':'soft')).join('')+
     btn('v-library','All screens','link')+'</div>'+ 
-    '<div id="stage"></div><div id="inspector"></div>'+
+    '<div class="visualWorkspace"><div><div id="stage"></div><div id="v-hierarchy"></div></div><div id="inspector"></div></div>'+
     btn('v-copy-flow','Copy controls to app builder','soft wide mt','box')+
     '<p class="foot">A copy uses a vertical layout and text in place of images. Buttons start as counters. Original logic and permissions stay out of the copy.</p>'+
     '<p class="foot">Tap a control to edit. This mockup approximates layout and text. Export XML separately for your source project.</p>','Live designer');
   paint();
 }
-function persistHistory(){if(canvas)screenHistory.set(canvas.path,{undo:undoStack,redo:redoStack,selected});}
+function persistHistory(){if(canvas)screenHistory.set(canvas.path,{undo:undoStack,redo:redoStack,selected,selectedRows:[...selectedRows]});}
 function remember(){
-  undoStack.push({model:copyModel(canvas.model),selected});
+  undoStack.push({model:copyModel(canvas.model),selected,selectedRows:[...selectedRows]});
   if(undoStack.length>25) undoStack.shift();
   redoStack=[];persistHistory();
 }
 function historyStep(from,to){
   if(!from.length) return;
-  to.push({model:canvas.model,selected});
+  to.push({model:copyModel(canvas.model),selected,selectedRows:[...selectedRows]});
   const entry=from.pop();
   canvas.model=entry.model;
-  selected=entry.selected;
+  selected=entry.selected;selectedRows=new Set(entry.selectedRows||[selected]);
   persistHistory();paint();
+}
+function screenOptions(current){
+  const all=[...(project.layouts||[]),...[...layouts.values()].filter(x=>x.custom).map(x=>[x.path,x.name])];
+  return all.filter(([path])=>path!==canvas.path).map(([path,name])=>'<option value="'+esc(path)+'"'+(current===path?' selected':'')+'>'+esc(name)+'</option>').join('');
 }
 function colorFor(row,model){
   return row.color || (row.kind==='button'?'#ffffff':'#222541');
@@ -133,7 +141,7 @@ function scene(){
   const m=showingOriginal?canvas.original:canvas.model;
   const layer=m.hidden?'<p class="noLayer">Layer removed</p>':
     '<div class="surface '+(m.popup?'floating':'')+'">'+m.rows.map((r,i)=>
-      '<button data-op="v-select" data-index="'+i+'" class="block '+r.kind+(i===selected&&!showingOriginal?' chosen':'')+
+      '<button data-op="v-select" data-index="'+i+'" class="block '+r.kind+(selectedRows.has(i)&&!showingOriginal?' chosen':'')+
       '" style="font-size:'+r.size+'px;text-align:'+r.align+';color:'+colorFor(r,m)+';width:'+(r.width==='wrap'?'auto':'100%')+';padding:'+r.padding+'px;margin:'+r.margin+'px auto;opacity:'+(r.enabled?1:.45)+'" '+(showingOriginal?'disabled':'')+'>'+
       (r.kind==='image'?icon('image'):'')+'<span>'+esc(r.label||'…')+'</span>'+
       (r.kind==='switch'?'<i></i>':'')+'</button>').join('')+
@@ -172,7 +180,13 @@ function paint(){
   dismiss();
   scene();
   const m=canvas.model, row=m.rows[selected];
+  selectedRows=new Set([...selectedRows].filter(i=>i>=0&&i<m.rows.length));
   persistHistory();
+  const tree=$('#v-hierarchy');
+  tree.innerHTML='<div class="card inspectorPad"><div class="between"><b>Component hierarchy</b>'+btn('v-all','Select all','link')+'</div>'+
+    '<div class="visualTree">'+m.rows.map((r,i)=>'<button data-op="v-select" data-index="'+i+'" class="'+(selectedRows.has(i)?'picked':'')+'">'+
+      '<small>'+(i+1)+'</small> '+esc(r.group?'['+r.group+'] ':'')+esc(r.label||widgets[r.kind])+'</button>').join('')+'</div>'+
+    '<p class="foot">Tap to select. Use Multi-select to add or remove controls.</p></div>';
   const panel=$('#inspector');
   if(showingOriginal){
     panel.innerHTML='<p class="pad card">Viewing the original reconstruction. Tap Edited to continue.</p>';
@@ -186,16 +200,24 @@ function paint(){
       '<label>Padding <input id="vPadding" type="number" min="0" max="48"></label>'+ 
       '<label>Spacing <input id="vMargin" type="number" min="0" max="32"></label>'+ 
       '<label><input id="vEnabled" type="checkbox"> Enabled</label></div>'+
+      '<div class="between rowActions">'+btn('v-multi','Multi-select','soft')+btn('v-copy','Copy','soft')+btn('v-paste','Paste','soft')+'</div>'+ 
+      '<div class="between rowActions">'+btn('v-align-left','Left','soft')+btn('v-align-center','Center','soft')+btn('v-align-right','Right','soft')+'</div>'+ 
       '<div class="between rowActions">'+btn('v-up','↑','soft')+btn('v-down','↓','soft')+btn('v-clone','Duplicate','soft grow')+btn('v-remove','Remove','danger')+'</div>';
   }
   panel.innerHTML='<div class="between">'+btn('v-popup',m.popup?'Popup ▾':'Screen ▾','link')+
-    (m.hidden?'':btn('v-add','Add control','link','plus'))+
+    (m.hidden?'':btn('v-add','Add control','link','plus'))+btn('v-duplicate-screen','Duplicate screen','link')+btn('v-navigation','Navigation','link')+
     btn('v-hide',m.hidden?'Restore':m.popup?'Remove popup':'Hide screen',m.hidden?'link':'danger')+'</div>'+
     '<div class="card inspectorPad">'+quick+'<div class="between"><b>Accent</b><div class="row swatches">'+
     palette.map(c=>'<button aria-label="Accent '+c+'" data-op="v-color" data-color="'+c+'" style="background:'+c+'" class="'+(m.accent===c?'picked':'')+'"></button>').join('')+
     '</div></div>'+btn('v-reset','Reset design','link wide')+'</div>';
   if(row&&!m.hidden){
     $('#labelEdit').value=row.label;
+    const properties=$('.designProperties');
+    properties.insertAdjacentHTML('beforeend','<label>Group<input id="vGroup" maxlength="32" placeholder="Group name"></label>'+ 
+      '<label>Navigate to<select id="vTarget"><option value="">No navigation</option>'+screenOptions(row.target)+'</select></label>');
+    $('#vGroup').value=row.group;$('#vTarget').value=row.target;
+    $('#vGroup').onchange=e=>{const name=e.target.value.trim();if(name&&!/^[a-zA-Z0-9_-]{1,32}$/.test(name))throw Error('Group: letters, numbers, _ and - only.');remember();canvas.model.rows[selected].group=name;paint();};
+    $('#vTarget').onchange=e=>{remember();canvas.model.rows[selected].target=e.target.value;paint();};
     $('#vWidth').value=row.width;$('#vPadding').value=row.padding;$('#vMargin').value=row.margin;$('#vEnabled').checked=row.enabled;
     for(const [id,key] of [['vWidth','width'],['vPadding','padding'],['vMargin','margin'],['vEnabled','enabled']]){
       $('#'+id).onchange=e=>{const next=copyModel(canvas.model);next.rows[selected][key]=key==='enabled'?e.target.checked:key==='width'?e.target.value:Number(e.target.value);
@@ -275,7 +297,16 @@ async function designerAction(op,el){
   if(showingOriginal) return;
   switch(op){
     case 'v-copy-flow':return flowStudio.convert(canvas);
-    case 'v-select': selected=Number(el.dataset.index); persistHistory();paint(); return;
+    case 'v-select': {const i=Number(el.dataset.index);if(!Number.isInteger(i)||i<0||i>=rows.length)return;
+      if(multiMode){selectedRows.has(i)?selectedRows.delete(i):selectedRows.add(i);}else selectedRows=new Set([i]);
+      selected=i;persistHistory();paint();return;}
+    case 'v-multi':multiMode=!multiMode;notice(multiMode?'Multi-selection enabled':'Multi-selection disabled');return;
+    case 'v-all':selectedRows=new Set(rows.map((_,i)=>i));multiMode=true;paint();return;
+    case 'v-copy':clipboard=[...selectedRows].sort((a,b)=>a-b).map(i=>copyModel(rows[i])).filter(Boolean);notice(clipboard.length+' controls copied');return;
+    case 'v-paste':{if(!clipboard.length)return notice('Copy controls first');if(rows.length+clipboard.length>160)throw Error('Maximum 160 controls');remember();const at=Math.min(selected+1,rows.length);rows.splice(at,0,...copyModel(clipboard));selected=at;selectedRows=new Set(clipboard.map((_,i)=>at+i));break;}
+    case 'v-align-left':case 'v-align-center':case 'v-align-right':{if(!selectedRows.size)return;remember();const align=op.slice(8);for(const i of selectedRows)rows[i].align=align;break;}
+    case 'v-duplicate-screen':{if(layouts.size>=40)throw Error('Limit of 40 open designs');let n=1;let path;do{path=canvas.name+' copy '+n++;}while(layouts.has(path)||(project.layouts||[]).some(x=>x[0]===path));layouts.set(path,{path,name:path,model:copyModel(m),original:copyModel(m),custom:true});return design(path,true);}
+    case 'v-navigation':return sheet('Screen navigation map','<p>Choose a control target in its property inspector. Links are editor metadata, not executable APK navigation.</p><div class="visualTree">'+rows.map((r,i)=>'<p>'+esc(r.label||widgets[r.kind])+' → '+esc(r.target||'none')+'</p>').join('')+'</div>');
     case 'v-undo': return historyStep(undoStack,redoStack);
     case 'v-redo': return historyStep(redoStack,undoStack);
     case 'v-color': remember(); m.accent=el.dataset.color; break;
@@ -361,6 +392,6 @@ async function designerAction(op,el){
     case 'v-use': remember(); row.label=$('#after').textContent; break;
     default: return;
   }
-  paint();
+  selectedRows=new Set([selected]);paint();
   reveal();
 }

@@ -249,3 +249,5 @@ section>.between .link{gap:6px;font-size:12px}
 .designProperties input,.designProperties select{width:100%;min-width:0;min-height:38px;padding:6px;border-radius:10px;background:var(--surface);color:var(--ink)}
 .designProperties input[type=checkbox]{width:22px;min-height:22px}
 @media(max-width:420px){.designProperties{grid-template-columns:1fr 1fr}}
+
+.visualWorkspace{display:grid;gap:14px;align-items:start}.visualTree{max-height:300px;overflow:auto;display:grid;gap:4px;margin-top:10px}.visualTree button{width:100%;text-align:left;min-height:36px;padding:8px;border-radius:8px;color:var(--ink);background:var(--muted);overflow-wrap:anywhere}.visualTree button.picked{outline:2px solid var(--accentText);background:var(--chip)}.visualTree small{color:var(--sub)}@media(min-width:900px){.visualWorkspace{grid-template-columns:minmax(0,1.2fr) minmax(270px,1fr)}}

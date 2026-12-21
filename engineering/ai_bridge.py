@@ -58,6 +58,8 @@ class AIBridge:
                 from engineering.ai_security import redact
                 if redact(instruction) != instruction:
                     raise ValueError("Instruction contains sensitive content")
+                if request.get("disclosure_approved") is not True:
+                    raise PermissionError("Explicit provider disclosure authorization required")
                 context = project_context(source, files)
                 response = request_ai(context, instruction, self.model, self.endpoint)
                 result = save_proposal(source, response, files, self.store)
@@ -71,6 +73,8 @@ class AIBridge:
             elif action == "recovery_status":
                 result = recover(self.store)
             elif action == "workflow_create":
+                if request.get("disclosure_approved") is not True:
+                    raise PermissionError("Explicit provider disclosure authorization required")
                 result = create_run(request["source"], request["steps"], self.store,
                                     self.model, self.endpoint)
             elif action == "workflow_resume":

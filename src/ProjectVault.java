@@ -128,9 +128,9 @@ final class ProjectVault {
      * Call only from the single worker thread that also runs save, import and delete.
      * Returns {"removed":n,"failed":[...]}; failures are reported, never hidden.
      */
-    JSONObject cleanup() throws IOException { return cleanup(System.currentTimeMillis(), 60L * 60 * 1000); }
+    JSONObject cleanup() throws IOException, JSONException { return cleanup(System.currentTimeMillis(), 60L * 60 * 1000); }
 
-    JSONObject cleanup(long now, long maxAge) throws IOException {
+    JSONObject cleanup(long now, long maxAge) throws IOException, JSONException {
         JSONArray failed = new JSONArray();
         int removed = 0;
         if (!Files.isDirectory(root.toPath(), LinkOption.NOFOLLOW_LINKS))

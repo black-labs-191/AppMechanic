@@ -511,13 +511,33 @@ public final class Desktop {
             "Project history",JOptionPane.PLAIN_MESSAGE,null,history.toArray(),history.get(0));
         if(selected==null)return;
         String data=workspace.revision(workspaceName,selected.toString());
+        int confirm=JOptionPane.showConfirmDialog(window,
+            "Load this revision into the editor? Current unsaved changes will remain available through Undo.",
+            "Restore revision",JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE);
+        if(confirm!=JOptionPane.YES_OPTION)return;
         checkpointEditor();editor.setText(Blueprint.read(data).toString(2));dirty=true;
         status.setText("Revision loaded; save to keep the restoration.");
     }
     private void browseWorkspace() throws Exception {
         java.util.List<String> names=workspace.list();
         if(names.isEmpty())throw new IOException("Workspace is empty");
-        JList<String> projects=new JList<>(names.toArray(new String[0]));
+        DefaultListModel<String> projectModel=new DefaultListModel<>();
+        for(String name:names)projectModel.addElement(name);
+        JList<String> projects=new JList<>(projectModel);
+        JTextField search=new JTextField();
+        search.setToolTipText("Search saved projects by name");
+        search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){
+            private void update(){
+                String query=search.getText().trim().toLowerCase(java.util.Locale.ROOT);
+                projectModel.clear();
+                for(String name:names)
+                    if(name.toLowerCase(java.util.Locale.ROOT).contains(query))projectModel.addElement(name);
+                if(!projectModel.isEmpty())projects.setSelectedIndex(0);
+            }
+            public void insertUpdate(javax.swing.event.DocumentEvent e){update();}
+            public void removeUpdate(javax.swing.event.DocumentEvent e){update();}
+            public void changedUpdate(javax.swing.event.DocumentEvent e){update();}
+        });
         projects.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         projects.setSelectedIndex(0);
         JTextArea info=new JTextArea(8,60);info.setEditable(false);
@@ -533,7 +553,10 @@ public final class Desktop {
             }catch(Exception ex){info.setText(ex.getMessage());}
         });
         projects.setSelectedIndex(0);
-        JSplitPane panel=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,new JScrollPane(projects),new JScrollPane(info));
+        JPanel projectList=new JPanel(new BorderLayout(4,4));
+        projectList.add(search,BorderLayout.NORTH);
+        projectList.add(new JScrollPane(projects),BorderLayout.CENTER);
+        JSplitPane panel=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,projectList,new JScrollPane(info));
         panel.setResizeWeight(.4);panel.setPreferredSize(new Dimension(740,340));
         int answer=JOptionPane.showConfirmDialog(window,panel,"Workspace project explorer",
             JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE);

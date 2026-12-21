@@ -64,7 +64,7 @@ def edit_decoded(root, changes):
         raise ApkError("Default resource not found: " + str(sorted(set(requested) - set(found))))
     return found
 
-def rebuild(apk, request, output, keystore, store_password, key_alias, key_password, approve=False, cancellation=None):
+def rebuild(apk, request, output, keystore, store_password, key_alias, key_password, approve=False, cancellation=None, progress=None):
     if not approve: raise PermissionError("Explicit approval required")
     apk, output, keystore = (Path(x).resolve() for x in (apk, output, keystore))
     if not keystore.is_file() or not key_alias or not store_password or not key_password:
@@ -79,21 +79,32 @@ def rebuild(apk, request, output, keystore, store_password, key_alias, key_passw
         raise ApkError("Output cannot overwrite signing key")
     resource_changes = [c for c in request["changes"] if c["type"] != "manifest"]
     manifest_changes = [c for c in request["changes"] if c["type"] == "manifest"]
+    def emit(stage, status):
+        if progress: progress({"stage": stage, "status": status})
     with tempfile.TemporaryDirectory(prefix="appmechanic-") as work:
         root = Path(work)
         decoded = root / "decoded"
+        emit("decode", "running")
         run([*APKTOOL, "d", "-f", "-o", decoded, apk], stage="decode", cancellation=cancellation)
         # Apktool output is untrusted: prohibit symlinks throughout the decoded tree.
         for entry in decoded.rglob("*"):
             if entry.is_symlink(): raise ApkError("Decoded symlink unsupported")
+        emit("decode", "complete")
+        emit("edit", "running")
         edited = {}
         if resource_changes: edited.update(edit_decoded(decoded, resource_changes))
         if manifest_changes: edited["manifest"] = edit_manifest(decoded, manifest_changes)
+        emit("edit", "complete")
         unsigned, aligned, signed = (root / name for name in ("unsigned.apk", "aligned.apk", "signed.apk"))
         if cancellation: cancellation.check()
+        emit("build", "running")
         run([*APKTOOL, "b", decoded, "-o", unsigned], stage="build", cancellation=cancellation)
+        emit("build", "complete")
+        emit("align", "running")
         run([TOOLS / "zipalign", "-f", "-p", "4", unsigned, aligned], stage="align", cancellation=cancellation)
         align_check(aligned)
+        emit("align", "complete")
+        emit("sign", "running")
         env = os.environ.copy()
         env["APPMECHANIC_STORE_PASS"] = store_password
         env["APPMECHANIC_KEY_PASS"] = key_password
@@ -101,17 +112,35 @@ def rebuild(apk, request, output, keystore, store_password, key_alias, key_passw
              "--ks-key-alias", key_alias, "--ks-pass", "env:APPMECHANIC_STORE_PASS",
              "--key-pass", "env:APPMECHANIC_KEY_PASS", "--out", signed, aligned],
             stage="sign", cancellation=cancellation, timeout=180, env=env)
+        emit("sign", "complete")
+        emit("verify", "running")
         signature = verify(signed)
         align_check(signed)
         validate(signed)
         invariants = compare_structure(apk, signed, request["changes"])
         if sha256(apk) != expected["sourceSha256"]:
             raise ApkError("Source APK changed during rebuild")
+        emit("verify", "complete")
         if cancellation: cancellation.check()
+        emit("publish", "running")
         output.parent.mkdir(parents=True, exist_ok=True)
         # Exclusive creation ensures concurrent jobs cannot overwrite an existing artifact.
+        created = False
         try:
-            with signed.open("rb") as src, output.open("xb") as dest:
+            with output.open("xb") as dest:
+                created = True
+                with signed.open("rb") as src:
+                    while block := src.read(1024 * 1024):
+                        if cancellation: cancellation.check()
+                        dest.write(block)
+                dest.flush()
+                os.fsync(dest.fileno())
+            if cancellation: cancellation.check()
+        except BaseException:
+            if created: output.unlink(missing_ok=True)
+            raise
+        emit("publish", "complete")
+        #
                 while block := src.read(1024 * 1024):
                     if cancellation: cancellation.check()
                     dest.write(block)

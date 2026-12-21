@@ -204,7 +204,10 @@ public final class Desktop {
         dialog.setSize(450,730);
         dialog.setLocationRelativeTo(window);
         JPanel root=new JPanel(new BorderLayout());
+        Color background=Color.decode(data.getString("background"));
+        Color accent=Color.decode(data.getString("accent"));
         JPanel screen=new JPanel();
+        screen.setBackground(background);
         screen.setLayout(new BoxLayout(screen,BoxLayout.Y_AXIS));
         screen.setBorder(BorderFactory.createEmptyBorder(18,18,18,18));
         int[] currentPage={0},counter={0};
@@ -227,6 +230,8 @@ public final class Desktop {
                     switch(type){
                         case "button":{
                             JButton button=new JButton(label);
+                            button.setBackground(accent);
+                            button.setForeground(contrastText(accent));
                             button.addActionListener(e->{
                                 String action=item.optString("action","count");
                                 if(action.equals("open")){
@@ -278,6 +283,11 @@ public final class Desktop {
         dialog.setContentPane(root);
         draw[0].run();
         dialog.setVisible(true);
+    }
+    private static Color contrastText(Color background){
+        double brightness=(background.getRed()*299.0+background.getGreen()*587.0+
+            background.getBlue()*114.0)/1000.0;
+        return brightness>=150?new Color(24,33,48):Color.WHITE;
     }
     private static String escapeHtml(String input){
         return input.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;")

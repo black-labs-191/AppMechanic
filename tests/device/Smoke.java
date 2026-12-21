@@ -5,7 +5,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.*;
 import android.webkit.WebView;
-import android.view.accessibility.AccessibilityNodeInfo;
+
 import java.util.concurrent.*;
 
 /** Separate test APK, signed only with the matching CI debug key. Runs on a clean emulator. */
@@ -31,34 +31,6 @@ public final class Smoke extends Instrumentation {
         return result.poll(8,TimeUnit.SECONDS);
     }
 
-    private String found="";
-    private boolean seek(AccessibilityNodeInfo node,String target) {
-        if(node==null)return false;
-        String value=String.valueOf(node.getText())+" "+String.valueOf(node.getContentDescription());
-        if(found.length()<350&&!value.equals("null null"))found+=" "+value.replace("null","");
-        // The leading thumbnail has an accessibility description of "Preview the file …".
-        // Only tap the filename text to select a document and receive the URI grant.
-        boolean match=target.equals("StudioCard") ?
-            String.valueOf(node.getText()).startsWith("StudioCard") : value.contains(target);
-        if(match && node.isVisibleToUser()){
-            android.graphics.Rect bounds=new android.graphics.Rect();
-            node.getBoundsInScreen(bounds);
-            if(!bounds.isEmpty()){
-                long down=android.os.SystemClock.uptimeMillis();
-                for(int action:new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}){
-                    MotionEvent e=MotionEvent.obtain(down,android.os.SystemClock.uptimeMillis(),
-                        action,bounds.centerX(),bounds.centerY(),0);
-                    e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-                    getUiAutomation().injectInputEvent(e,true);
-                    e.recycle();
-                }
-                return true;
-            }
-        }
-        for(int i=0;i<node.getChildCount();i++) if(seek(node.getChild(i),target))return true;
-        return false;
-    }
-
     private void testPicker() throws Exception {
         // Request a deterministic starting directory on a new emulator. Selection and grant
         // still come from the system's real DocumentsUI and the app's normal picker callback.
@@ -72,23 +44,17 @@ public final class Smoke extends Instrumentation {
             }
         };
         addMonitor(chooser);
-        UiAutomation ui=getUiAutomation();
+        // A separate ADB driver operates DocumentsUI like an external user. This process
+        // only checks the result from the actual activity callback and project decoder.
         eval("window.pickerResult='waiting'; openProject('import').then(()=>{window.pickerResult=project.name},e=>{window.pickerResult='error '+e.message});void 0");
         String result="";
-        for(int n=0;n<25;n++) {
+        for(int n=0;n<78;n++) {
             Thread.sleep(700);
             result=eval("window.pickerResult");
             if("\"com.blacklabs.studiocard\"".equals(result))return;
             if(result!=null && result.contains("error "))throw new Exception("Picker "+result);
-            AccessibilityNodeInfo root=ui.getRootInActiveWindow();
-            if(root==null)continue;
-            found=""+root.getPackageName();
-            if(!found.contains("documentsui"))continue;
-            if(seek(root,"StudioCard"))continue;
-            if(n==6||n==14)seek(root,"Show roots");
-            if(n==8||n==16)seek(root,"Downloads");
         }
-        throw new Exception("Picker "+result+" "+found);
+        throw new Exception("Picker result "+result);
     }
 
     @Override public void onStart() {

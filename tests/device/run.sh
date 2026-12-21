@@ -90,7 +90,11 @@ if check_card original 'Welcome to Studio'; then original_ok=1; fi
 adb push "$1/original/StudioCard.apk" /sdcard/Download/StudioCard.apk
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/StudioCard.apk
 adb logcat -b crash -c
-timeout 120 adb shell am instrument -w com.blacklabs.studiotest/.Smoke | tee "$evidence/instrument.log"
+timeout 140 adb shell am instrument -w com.blacklabs.studiotest/.Smoke > "$evidence/instrument.log" &
+instrument_pid=$!
+python3 tests/device/picker.py "$evidence" "$instrument_pid" | tee "$evidence/picker.log"
+wait "$instrument_pid"
+cat "$evidence/instrument.log"
 echo "::notice::Instrumentation $(tail -c 720 "$evidence/instrument.log" | tr '\n' ' ')"
 adb logcat -b crash -d >"$evidence/crash.log"
 if grep -q 'Process crashed' "$evidence/instrument.log"; then

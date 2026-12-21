@@ -234,3 +234,18 @@ section>.between .link{gap:6px;font-size:12px}
 #f-source,#f-command{background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:12px;width:100%;min-height:108px;display:block;border-radius:12px;font:14px/1.6 monospace}
 #f-source{height:42vh;white-space:pre}
 @media(min-width:900px){.flowWorkspace{grid-template-columns:1.5fr 1fr}}
+
+/* Visual editor responsive preview modes and accessible property controls. */
+.designModes{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.designModes button{min-height:38px;padding:0 13px;border-radius:18px}
+.designModes .active{background:var(--chip);color:var(--accentText)}
+#stage .canvas{transition:width .2s;max-width:100%;margin-inline:auto}
+#stage .canvas.device-phone{width:340px}
+#stage .canvas.device-tablet{width:600px}
+#stage .canvas.device-wide{width:100%}
+#stage .surface .block{max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.designProperties{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.designProperties label{font-size:12px;color:var(--sub);display:flex;flex-direction:column;gap:5px}
+.designProperties input,.designProperties select{width:100%;min-width:0;min-height:38px;padding:6px;border-radius:10px;background:var(--surface);color:var(--ink)}
+.designProperties input[type=checkbox]{width:22px;min-height:22px}
+@media(max-width:420px){.designProperties{grid-template-columns:1fr 1fr}}

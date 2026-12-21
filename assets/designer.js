@@ -6,6 +6,8 @@ const widgets = {text:'TextView',button:'Button',switch:'Switch',input:'EditText
 let labelMatches=null, labelQuery='';
 let canvas, selected=0, layoutQuery='', showingOriginal=false;
 let undoStack=[], redoStack=[], layoutFilter='All';
+let deviceMode='phone', previewScale=1;
+const screenHistory=new Map();
 const dialogName=name=>/popup|dialog|bottom_sheet|alert|popover/i.test(name);
 const copyModel=model=>JSON.parse(JSON.stringify(model));
 const validHex=s=>typeof s==='string' && /^#[0-9a-f]{6}$/i.test(s);
@@ -16,7 +18,7 @@ function resetDesigner(){
   layouts.clear(); labelMatches=null; labelQuery='';
   canvas=null;
   layoutQuery=''; layoutFilter='All';
-  undoStack=[]; redoStack=[];
+  undoStack=[]; redoStack=[]; screenHistory.clear();
 }
 function layoutLibrary(){
   const screens=project.layouts||[];
@@ -66,12 +68,16 @@ function normalized(model){
        r.label.length>512 || !Number.isInteger(r.size) || r.size<10 || r.size>36 ||
        !['left','center','right'].includes(r.align) || (r.color!==''&&!validHex(r.color)))
       throw Error('Check element type, label, alignment, color or size (10–36).');
-    return {kind:r.kind,label:r.label,size:r.size,align:r.align,color:r.color};
+    return {kind:r.kind,label:r.label,size:r.size,align:r.align,color:r.color,
+      width:['match','wrap'].includes(r.width)?r.width:'match',
+      padding:Number.isInteger(r.padding)&&r.padding>=0&&r.padding<=48?r.padding:12,
+      margin:Number.isInteger(r.margin)&&r.margin>=0&&r.margin<=32?r.margin:4,
+      enabled:r.enabled!==false};
   });
   return {popup:model.popup,hidden:model.hidden,accent:model.accent,rows};
 }
 function newRow(kind,label,i){
-  return {kind,label,size:i===0&&kind==='text'?21:15,align:kind==='button'?'center':'left',color:''};
+  return {kind,label,size:i===0&&kind==='text'?21:15,align:kind==='button'?'center':'left',color:'',width:'match',padding:12,margin:4,enabled:true};
 }
 async function design(path,custom=false){
   if(!layouts.has(path)){
@@ -91,21 +97,26 @@ async function design(path,custom=false){
     layouts.set(path,{path,name,model,original:copyModel(model),custom});
   }
   canvas=layouts.get(path);
-  undoStack=[]; redoStack=[]; selected=0; showingOriginal=false;
+  const saved=screenHistory.get(path)||{undo:[],redo:[],selected:0};
+  undoStack=saved.undo; redoStack=saved.redo; selected=saved.selected; showingOriginal=false;
   render('design','<div class="between"><div class="grow"><span class="eyebrow">Static layout</span><h2>'+esc(canvas.name)+'</h2></div>'+
     btn('v-export','XML','primary','save')+'</div>'+
     '<div class="row designTools">'+btn('v-undo','Undo','link','undo')+btn('v-redo','Redo','link','redo')+
     '<span class="grow"></span>'+btn('v-compare','Original','link')+btn('v-advanced','Advanced','link')+'</div>'+
+    '<div class="designModes" role="group" aria-label="Preview device">'+
+    ['phone','tablet','wide'].map(k=>btn('v-device',k,k===deviceMode?'active':'soft')).join('')+
+    btn('v-library','All screens','link')+'</div>'+ 
     '<div id="stage"></div><div id="inspector"></div>'+
     btn('v-copy-flow','Copy controls to app builder','soft wide mt','box')+
     '<p class="foot">A copy uses a vertical layout and text in place of images. Buttons start as counters. Original logic and permissions stay out of the copy.</p>'+
     '<p class="foot">Tap a control to edit. This mockup approximates layout and text. Export XML separately for your source project.</p>','Live designer');
   paint();
 }
+function persistHistory(){if(canvas)screenHistory.set(canvas.path,{undo:undoStack,redo:redoStack,selected});}
 function remember(){
   undoStack.push({model:copyModel(canvas.model),selected});
   if(undoStack.length>25) undoStack.shift();
-  redoStack=[];
+  redoStack=[];persistHistory();
 }
 function historyStep(from,to){
   if(!from.length) return;
@@ -113,7 +124,7 @@ function historyStep(from,to){
   const entry=from.pop();
   canvas.model=entry.model;
   selected=entry.selected;
-  paint();
+  persistHistory();paint();
 }
 function colorFor(row,model){
   return row.color || (row.kind==='button'?'#ffffff':'#222541');
@@ -123,12 +134,12 @@ function scene(){
   const layer=m.hidden?'<p class="noLayer">Layer removed</p>':
     '<div class="surface '+(m.popup?'floating':'')+'">'+m.rows.map((r,i)=>
       '<button data-op="v-select" data-index="'+i+'" class="block '+r.kind+(i===selected&&!showingOriginal?' chosen':'')+
-      '" style="font-size:'+r.size+'px;text-align:'+r.align+';color:'+colorFor(r,m)+'" '+(showingOriginal?'disabled':'')+'>'+
+      '" style="font-size:'+r.size+'px;text-align:'+r.align+';color:'+colorFor(r,m)+';width:'+(r.width==='wrap'?'auto':'100%')+';padding:'+r.padding+'px;margin:'+r.margin+'px auto;opacity:'+(r.enabled?1:.45)+'" '+(showingOriginal?'disabled':'')+'>'+
       (r.kind==='image'?icon('image'):'')+'<span>'+esc(r.label||'…')+'</span>'+
       (r.kind==='switch'?'<i></i>':'')+'</button>').join('')+
       (m.rows.length?'':'<p>Add an element to start.</p>')+'</div>';
   const scroll=$('.viewport')?.scrollTop||0;
-  $('#stage').innerHTML='<div class="canvas" style="--accent:'+m.accent+'"><div class="between status"><span>9:41</span><i></i><span>▰ ▰</span></div>'+
+  $('#stage').innerHTML='<div class="canvas device-'+deviceMode+'" style="--accent:'+m.accent+'"><div class="between status"><span>9:41</span><i></i><span>▰ ▰</span></div>'+
     '<div class="viewport '+(m.popup?'dialogMode':'')+'">'+layer+'</div><div class="handle"></div></div>';
   $('.viewport').scrollTop=scroll;
   let start=null;
@@ -157,6 +168,7 @@ function paint(){
   dismiss();
   scene();
   const m=canvas.model, row=m.rows[selected];
+  persistHistory();
   const panel=$('#inspector');
   if(showingOriginal){
     panel.innerHTML='<p class="pad card">Viewing the original reconstruction. Tap Edited to continue.</p>';
@@ -165,7 +177,11 @@ function paint(){
   let quick='';
   if(row&&!m.hidden){
     quick='<div class="between"><h3>Quick edit · '+esc(widgets[row.kind])+'</h3>'+(workspace.browser?'':btn('v-ai','AI rewrite','link','ai'))+'</div>'+
-      '<textarea id="labelEdit" maxlength="512" rows="2" aria-label="Selected label" placeholder="Label"></textarea>'+
+      '<textarea id="labelEdit" maxlength="512" rows="2" aria-label="Selected label" placeholder="Label"></textarea>'+ 
+      '<div class="designProperties"><label>Width<select id="vWidth"><option value="match">Fill width</option><option value="wrap">Fit content</option></select></label>'+ 
+      '<label>Padding <input id="vPadding" type="number" min="0" max="48"></label>'+ 
+      '<label>Spacing <input id="vMargin" type="number" min="0" max="32"></label>'+ 
+      '<label><input id="vEnabled" type="checkbox"> Enabled</label></div>'+
       '<div class="between rowActions">'+btn('v-up','↑','soft')+btn('v-down','↓','soft')+btn('v-clone','Duplicate','soft grow')+btn('v-remove','Remove','danger')+'</div>';
   }
   panel.innerHTML='<div class="between">'+btn('v-popup',m.popup?'Popup ▾':'Screen ▾','link')+
@@ -176,6 +192,11 @@ function paint(){
     '</div></div>'+btn('v-reset','Reset design','link wide')+'</div>';
   if(row&&!m.hidden){
     $('#labelEdit').value=row.label;
+    $('#vWidth').value=row.width;$('#vPadding').value=row.padding;$('#vMargin').value=row.margin;$('#vEnabled').checked=row.enabled;
+    for(const [id,key] of [['vWidth','width'],['vPadding','padding'],['vMargin','margin'],['vEnabled','enabled']]){
+      $('#'+id).onchange=e=>{const next=copyModel(canvas.model);next.rows[selected][key]=key==='enabled'?e.target.checked:key==='width'?e.target.value:Number(e.target.value);
+        const valid=normalized(next);remember();canvas.model=valid;paint();};
+    }
     $('#labelEdit').onfocus=()=>{ $('#labelEdit').dataset.clean='1'; };
     $('#labelEdit').oninput=e=>{
       if(e.target.dataset.clean!=='0') remember();
@@ -199,9 +220,9 @@ function layoutXml(model){
     '    android:visibility="'+(model.hidden?'gone':'visible')+'">'];
   for(const r of model.rows){
     const attr=r.kind==='input'?'hint':'text';
-    xml.push('    <'+widgets[r.kind]+' android:layout_width="match_parent" android:layout_height="wrap_content"',
+    xml.push('    <'+widgets[r.kind]+' android:layout_width="'+(r.width==='wrap'?'wrap_content':'match_parent')+'" android:layout_height="wrap_content"',
       '        android:'+attr+'="'+xmlLabel(r.label)+'" android:textSize="'+r.size+'sp"',
-      '        android:gravity="'+r.align+'" android:textColor="'+colorFor(r,model)+'"'+
+      '        android:gravity="'+r.align+'" android:enabled="'+r.enabled+'" android:padding="'+r.padding+'dp" android:layout_margin="'+r.margin+'dp" android:textColor="'+colorFor(r,model)+'"'+
       (r.kind==='button'?' android:backgroundTint="'+model.accent+'"':'')+' />');
   }
   return xml.concat('</LinearLayout>','').join('\n');
@@ -220,6 +241,8 @@ async function designerAction(op,el){
     return layoutLibrary();
   }
   if(op==='v-open') return design(el.dataset.path);
+  if(op==='v-library') return layoutLibrary();
+  if(op==='v-device'){deviceMode=el.textContent.trim();document.querySelectorAll('.designModes button').forEach(b=>b.classList.toggle('active',b===el));return scene();}
   if(op==='v-clear'){ labelQuery=''; labelMatches=null; return layoutResults(); }
   if(op==='v-find'){
     return sheet('Find by visible text','<p>Enter a phrase from the original screen. Searches readable static XML labels and hints. Dynamic text and unsaved drafts are excluded.</p>'+
@@ -247,7 +270,7 @@ async function designerAction(op,el){
   if(showingOriginal) return;
   switch(op){
     case 'v-copy-flow':return flowStudio.convert(canvas);
-    case 'v-select': selected=Number(el.dataset.index); paint(); return;
+    case 'v-select': selected=Number(el.dataset.index); persistHistory();paint(); return;
     case 'v-undo': return historyStep(undoStack,redoStack);
     case 'v-redo': return historyStep(redoStack,undoStack);
     case 'v-color': remember(); m.accent=el.dataset.color; break;

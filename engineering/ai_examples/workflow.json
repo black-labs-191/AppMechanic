@@ -1,0 +1,10 @@
+[
+  {
+    "files": ["res/values/card.xml"],
+    "instruction": "Review user-visible labels for clarity. Propose only necessary text changes."
+  },
+  {
+    "files": ["res/values/card.xml"],
+    "instruction": "Review visual color values for readability and propose minimal improvements."
+  }
+]

@@ -69,7 +69,7 @@ const projectDesk=(()=>{
         const data={title,tags,favorite:$('#copyFavorite').checked,archived:!!$('#copyArchived')?.checked};
         if(selectedCopy)await request('projectEdit',{...data,key:selectedCopy.key});
         else await request('projectSave',{...data,sample:!!project.sample,
-          drafts:Array.from(layouts.values()).filter(d=>d.custom||modified(d))});
+          drafts:visualDocument().screens});
         filter=data.archived?'Archived':'Active';term='';
         await browse();
         return notice(selectedCopy?'Details saved':'Project copy saved');
@@ -110,7 +110,7 @@ const projectDesk=(()=>{
     if(!Array.isArray(list)||list.length>40)throw Error('Invalid saved layout list.');
     return list.map(({path,name,model,original,custom})=>{
       if(typeof path!=='string'||typeof name!=='string')throw Error('Invalid saved layout.');
-      return {path,name,model:normalized(model),original:normalized(original),custom:!!custom};
+      return {path,name,model:canonicalModel(model,path),original:canonicalModel(original,path),custom:!!custom};
     });
   }
   return {dispatch,drafts};

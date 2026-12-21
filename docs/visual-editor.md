@@ -38,3 +38,7 @@ Welcome, Settings, Form and Confirmation dialog templates are editable starting 
 ## Canvas interactions and responsive workspace
 
 Double-click a canvas control to edit its text; a single click selects it. Drag a selected control to reorder the vertical layout; if multiple selected controls are dragged together they retain their original relative order. The canvas remains a static Android XML approximation. The workspace rearranges for narrower screens and provides accessible screen/dialog control groups. Desktop drag-and-drop does not imply touch gesture support on every WebView.
+
+## Round 4 portable project format
+
+The versioned `appmechanic.visual.v1` JSON envelope contains screen path, display name, custom flag, current model and original model. Component IDs are deterministically assigned to legacy rows and explicit IDs are validated. The native `projectSave` drafts field uses these normalized screen records; the existing drafts loader continues to accept earlier saved copies. Import validates the complete document before mutation, rejects duplicate paths, unknown original APK layouts and conflicts with edited screens. No scripts or executable data are evaluated. The Project data dialog offers explicit JSON interchange.

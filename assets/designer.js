@@ -9,6 +9,13 @@ let undoStack=[], redoStack=[], layoutFilter='All';
 let deviceMode='phone';
 const screenHistory=new Map();
 const componentLibrary=new Map();
+const VISUAL_SCHEMA='appmechanic.visual.v1';
+function visualId(path,index){let h=2166136261;const v=path+'#'+index;for(let i=0;i<v.length;i++){h^=v.charCodeAt(i);h=Math.imul(h,16777619);}return 'component_'+(h>>>0).toString(36);}
+function canonicalModel(model,path){const clean=normalized(model),seen=new Set();clean.rows.forEach((r,i)=>{const id=r.id||visualId(path,i);if(seen.has(id))throw Error('Duplicate component ID');seen.add(id);r.id=id;});return clean;}
+function visualDocument(){return {schema:VISUAL_SCHEMA,version:1,screens:[...layouts.values()].filter(d=>d.custom||modified(d)).map(d=>({path:d.path,name:d.name,custom:!!d.custom,model:canonicalModel(d.model,d.path),original:canonicalModel(d.original,d.path)}))};}
+function validateVisualDocument(doc){if(!doc||doc.schema!==VISUAL_SCHEMA||doc.version!==1||!Array.isArray(doc.screens)||doc.screens.length>40)throw Error('Unsupported visual project format');const seen=new Set();return doc.screens.map(d=>{if(!d||typeof d.path!=='string'||!d.path||d.path.length>240||typeof d.name!=='string'||d.name.length>240||seen.has(d.path))throw Error('Invalid screen path');seen.add(d.path);if(!d.custom&&!(project.layouts||[]).some(x=>x[0]===d.path))throw Error('Unknown APK layout: '+d.path);return {path:d.path,name:d.name,custom:!!d.custom,model:canonicalModel(d.model,d.path),original:canonicalModel(d.original,d.path)};});}
+function importVisualDocument(doc){const incoming=validateVisualDocument(doc);if(layouts.size+incoming.filter(d=>!layouts.has(d.path)).length>40)throw Error('Maximum 40 screens');for(const d of incoming)if(layouts.has(d.path)&&modified(layouts.get(d.path)))throw Error('Edited screen conflict: '+d.path);incoming.forEach(d=>layouts.set(d.path,d));if(canvas&&layouts.has(canvas.path)){canvas=layouts.get(canvas.path);undoStack=[];redoStack=[];screenHistory.delete(canvas.path);selectRows(canvas.model.rows.length?[0]:[]);paint();}return incoming.length;}
+
 function moveSelectedRows(destination){const rows=canvas.model.rows,indices=[...selectedRows].sort((a,b)=>a-b);if(!indices.length||destination<0||destination>rows.length)return;const group=indices.map(i=>rows[i]);const insertion=destination-indices.filter(i=>i<destination).length;if(indices.every((v,i)=>v===indices[0]+i)&&insertion===indices[0])return;editRows(items=>{const rest=items.filter((_,i)=>!selectedRows.has(i));items.splice(0,items.length,...rest.slice(0,insertion),...group,...rest.slice(insertion));selectRows(group.map((_,i)=>insertion+i));});}
 
 const screenTemplates={Welcome:[['text','Welcome'],['text','Get started'],['button','Continue']],Settings:[['text','Preferences'],['switch','Notifications'],['switch','Compact layout'],['button','Save']],Form:[['text','Contact details'],['input','Full name'],['input','Email'],['button','Submit']],'Confirmation dialog':[['text','Confirm action'],['text','Do you want to continue?'],['button','Cancel'],['button','Confirm']]};
@@ -79,7 +86,8 @@ function normalized(model){
        r.label.length>512 || !Number.isInteger(r.size) || r.size<10 || r.size>36 ||
        !['left','center','right'].includes(r.align) || (r.color!==''&&!validHex(r.color)))
       throw Error('Check element type, label, alignment, color or size (10–36).');
-    return {kind:r.kind,label:r.label,size:r.size,align:r.align,color:r.color,
+    const id=r.id===undefined?'':r.id;if(typeof id!=='string'||(id&&!/^component_[a-zA-Z0-9_-]{1,64}$/.test(id)))throw Error('Invalid component ID');
+    return {id,kind:r.kind,label:r.label,size:r.size,align:r.align,color:r.color,
       width:r.width===undefined?'match':(['match','wrap'].includes(r.width)?r.width:(()=>{throw Error('Invalid control width.');})()),
       padding:r.padding===undefined?12:(Number.isInteger(r.padding)&&r.padding>=0&&r.padding<=48?r.padding:(()=>{throw Error('Padding must be 0–48.');})()),
       margin:r.margin===undefined?4:(Number.isInteger(r.margin)&&r.margin>=0&&r.margin<=32?r.margin:(()=>{throw Error('Spacing must be 0–32.');})()),
@@ -90,7 +98,7 @@ function normalized(model){
   return {popup:model.popup,hidden:model.hidden,accent:model.accent,rows};
 }
 function newRow(kind,label,i){
-  return {kind,label,size:i===0&&kind==='text'?21:15,align:kind==='button'?'center':'left',color:'',width:'match',padding:12,margin:4,enabled:true,group:'',target:''};
+  return {id:'',kind,label,size:i===0&&kind==='text'?21:15,align:kind==='button'?'center':'left',color:'',width:'match',padding:12,margin:4,enabled:true,group:'',target:''};
 }
 async function design(path,custom=false){
   if(!layouts.has(path)){
@@ -119,7 +127,7 @@ async function design(path,custom=false){
     '<div class="designModes" role="group" aria-label="Preview device">'+
     Object.keys(devicePresets).map(k=>btn('v-device',k+' · '+devicePresets[k]+'px',k===deviceMode?'active':'soft')).join('')+
     btn('v-library','All screens','link')+'</div>'+ 
-    '<div class="row designTools">'+btn('v-template','Templates','soft')+btn('v-components','Components','soft')+btn('v-bulk','Bulk edit','soft')+btn('v-inline','Edit text','soft')+'</div>'+ 
+    '<div class="row designTools">'+btn('v-data','Project data','soft')+btn('v-template','Templates','soft')+btn('v-components','Components','soft')+btn('v-bulk','Bulk edit','soft')+btn('v-inline','Edit text','soft')+'</div>'+ 
     '<div class="visualWorkspace"><div><div id="stage"></div><div id="v-hierarchy"></div></div><div id="inspector"></div></div>'+
     btn('v-copy-flow','Copy controls to app builder','soft wide mt','box')+
     '<p class="foot">A copy uses a vertical layout and text in place of images. Buttons start as counters. Original logic and permissions stay out of the copy.</p>'+
@@ -312,6 +320,9 @@ async function designerAction(op,el){
   if(op==='v-compare'){showingOriginal=!showingOriginal;return paint();}
   if(showingOriginal) return;
   switch(op){
+    case 'v-data':return sheet('Visual project data','<p>Export versioned JSON or paste a document to import. Conflicting edits are rejected.</p>'+btn('v-data-export','Show export JSON','secondary wide')+'<textarea id="visualData" rows="12" spellcheck="false" aria-label="Visual project JSON"></textarea>'+btn('v-data-import','Import validated JSON','primary wide'));
+    case 'v-data-export':$('#visualData').value=JSON.stringify(visualDocument(),null,2);return;
+    case 'v-data-import':{const n=importVisualDocument(JSON.parse($('#visualData').value));dismiss();notice(n+' screens imported');return;}
     case 'v-template':return sheet('Screen templates',Object.keys(screenTemplates).map(name=>'<button class="secondary wide" data-op="v-use-template" data-name="'+esc(name)+'">'+esc(name)+'</button>').join(''));
     case 'v-use-template':{const name=el.dataset.name,template=screenTemplates[name];if(!template)throw Error('Unknown template');remember();canvas.model=normalized({popup:/dialog/i.test(name),hidden:false,accent:m.accent,rows:template.map(([kind,label],i)=>newRow(kind,label,i))});selectRows([0]);paint();return;}
     case 'v-components':return sheet('Reusable components','<input id="componentName" maxlength="48" placeholder="Component name">'+btn('v-save-component','Save selection','primary wide')+[...componentLibrary].map(([name,items])=>'<button class="secondary wide" data-op="v-insert-component" data-name="'+esc(name)+'">'+esc(name)+' · '+items.length+' controls</button>').join(''));

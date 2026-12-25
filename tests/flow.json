@@ -1,1 +1,0 @@
-{"format":"studio.flow/1","id":"fieldnotes","name":"Field Notes","accent":"#176B63","background":"#F4F8FA","pages":[{"title":"Home","items":[{"type":"heading","text":"My observations"},{"type":"button","text":"Preferences","action":"open","target":1}]},{"title":"Options","items":[{"type":"switch","text":"Keep draft"},{"type":"button","text":"Add one","action":"count"}]}]}

@@ -65,6 +65,14 @@ final class ApkEngine {
     return i;
   }
 
+  static byte[] readManifest(File apk) throws IOException {
+    try (ZipFile z = new ZipFile(apk)) {
+      ZipEntry e = z.getEntry("AndroidManifest.xml");
+      if (e == null) throw new IOException("No AndroidManifest.xml");
+      return read(z, e);
+    }
+  }
+
   static byte[] read(ZipFile z, ZipEntry e) throws IOException {
     if (e == null) throw new IOException("Missing ZIP entry");
     if (e.getSize() > 256L << 20) throw new IOException("Entry too large: " + e.getName());

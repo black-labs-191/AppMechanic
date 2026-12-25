@@ -11,8 +11,8 @@ android {
     applicationId 'com.blacklabs.appmechanic'
     minSdk 26
     targetSdk 35
-    versionCode 4
-    versionName '2.1.0'
+    versionCode 5
+    versionName '2.2.0'
     buildConfigField 'String', 'BUILD_BRANCH', "\"${buildBranch}\""
     buildConfigField 'String', 'BUILD_SHA', "\"${buildSha}\""
     buildConfigField 'String', 'BUILD_TIME', "\"${buildTime}\""
@@ -40,13 +40,38 @@ dependencies {
   testImplementation 'junit:junit:4.13.2'
 }
 
-// Launcher icon = the real AppMechanic logo. The logo ships in assets (already
-// in the repo); copy it into generated resources so @drawable/logo resolves
-// without committing a second binary copy.
+// Launcher icon = the real AppMechanic logo, center-cropped and enlarged so
+// the toolbox fills the icon instead of sitting in a white square box.
+// Generated at build time from assets/logo.jpg (already in the repo).
 def generatedRes = layout.buildDirectory.dir('generated/logoRes')
-tasks.register('copyLogoIcon', Copy) {
-  from 'src/main/assets/logo.jpg'
-  into generatedRes.map { it.dir('drawable-nodpi') }
+tasks.register('cropLogoIcon') {
+  inputs.file 'src/main/assets/logo.jpg'
+  outputs.dir generatedRes
+  doLast {
+    def src = javax.imageio.ImageIO.read(file('src/main/assets/logo.jpg'))
+    int side = (int) (Math.min(src.width, src.height) * 0.78)
+    int x = (int) ((src.width - side) / 2)
+    int y = (int) ((src.height - side) / 2) - (int) (side * 0.04)
+    y = Math.max(0, Math.min(y, src.height - side))
+    def cropped = src.getSubimage(x, y, side, side)
+    def out = new java.awt.image.BufferedImage(512, 512, java.awt.image.BufferedImage.TYPE_INT_RGB)
+    def g = out.createGraphics()
+    g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
+        java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+    g.drawImage(cropped, 0, 0, 512, 512, null)
+    g.dispose()
+    def dir = generatedRes.get().dir('drawable-nodpi').asFile
+    dir.mkdirs()
+    javax.imageio.ImageIO.write(out, 'png', new File(dir, 'logo.png'))
+  }
 }
 android.sourceSets.main.res.srcDir(generatedRes)
-tasks.named('preBuild') { dependsOn 'copyLogoIcon' }
+tasks.named('preBuild') { dependsOn 'cropLogoIcon' }
+
+// Bundle Enix icon pack if present in references/ (not committed due to size).
+tasks.register('copyIconPacks', Copy) {
+  from('../../references') { include 'Enix*.zip' }
+  into layout.buildDirectory.dir('generated/packsAssets/packs')
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/packsAssets'))
+tasks.named('preBuild') { dependsOn 'copyIconPacks' }

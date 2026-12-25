@@ -49,8 +49,8 @@ section.active{display:block}
 .chip{display:inline-block;padding:3px 10px;border-radius:999px;border:1px solid var(--border);
   background:var(--panel2);font-size:12px;color:var(--muted)}
 .chip.on{color:#fff;background:var(--orange);border-color:transparent;font-weight:700}
-.logoTile{width:52px;height:52px;border-radius:16px;background:#fff;overflow:hidden;flex:none;border:1px solid var(--border)}
-.logoTile img{width:100%;height:100%;object-fit:cover;display:block}
+.logoTile{width:52px;height:52px;border-radius:50%;background:transparent;overflow:hidden;flex:none;border:0}
+.logoTile img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%;transform:scale(1.15)}
 svg.ic{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tile{width:46px;height:46px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff}
 .tile svg.ic{width:24px;height:24px}
@@ -60,12 +60,12 @@ svg.ic{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-wid
 #topbar .logoTile{width:46px;height:46px}
 .brand{font-size:20px;font-weight:800;letter-spacing:-.4px;line-height:1.1}
 .brandSub{font-size:9.5px;letter-spacing:3px;color:var(--orange);font-weight:800}
-.circleBtn{width:42px;height:42px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;flex:none;background:var(--panel)}
-.circleBtn img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.circleBtn{width:42px;height:42px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;flex:none;background:var(--panel);overflow:hidden}
+.circleBtn img{width:100%;height:100%;object-fit:cover;border-radius:50%;transform:scale(1.15)}
 /* splash / login */
 .centerWrap{max-width:460px;margin:0 auto;padding:4vh 2px 0;text-align:center;position:relative}
-.splashLogo{width:min(300px,78vw);margin:0 auto;display:block;border-radius:26px;animation:logoIn .7s ease both}
-@keyframes logoIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+.splashLogo{width:150px;height:150px;margin:0 auto;display:block;border-radius:50%;object-fit:cover;background:transparent;box-shadow:0 10px 28px rgba(249,115,22,.28);animation:logoIn .7s ease both}
+@keyframes logoIn{from{opacity:0;transform:scale(1.02)}to{opacity:1;transform:scale(1.15)}}
 .centerWrap h1{margin-top:14px}
 .kicker{letter-spacing:5px;color:var(--orange);font-weight:800;font-size:12px;margin-top:4px}
 .pills{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:18px 0 4px}
@@ -140,7 +140,7 @@ pre.out{background:var(--input);border:1px solid var(--border);border-radius:14p
 .profileStats b{display:block;font-size:19px}
 .profileStats span{font-size:11px;color:#BFE3DE}
 .groupLabel{font-size:11px;letter-spacing:2px;color:var(--muted);font-weight:800;margin:20px 4px 4px}
-.avatarBig{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.5)}
+.avatarBig{width:64px;height:64px;border-radius:50%;object-fit:cover;transform:scale(1.15);border:2px solid rgba(255,255,255,.5);background:transparent}
 /* customizations */
 .themeGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
 .themeCell{padding:8px;text-align:center;border-radius:16px}
@@ -159,7 +159,8 @@ pre.out{background:var(--input);border:1px solid var(--border);border-radius:14p
 body.dockFloating .dockGroup{border-radius:22px}
 body.dockMinimal .dockGroup{background:transparent;border:0;box-shadow:none}
 #dockCenter{flex:none;width:64px;height:64px;border-radius:50%;border:3px solid var(--orange);padding:0;overflow:hidden;background:#fff;margin-bottom:14px;box-shadow:0 10px 24px rgba(249,115,22,.35);position:relative}
-#dockCenter img{width:100%;height:100%;object-fit:cover;display:block}
+#dockCenter img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%;transform:scale(1.15)}
+.dockCenterLabel{display:none;position:absolute;left:0;right:0;bottom:5px;background:rgba(18,38,58,.82);color:#fff;font-size:9px;font-weight:800;letter-spacing:.5px;padding:2px 0}
 /* modal / toast / progress */
 #modalWrap{display:none;position:fixed;inset:0;z-index:60;background:rgba(60,40,10,.45);padding:18px;overflow-y:auto}
 #modalWrap.on{display:block}
@@ -182,6 +183,54 @@ body.popupSharp .modal{border-radius:6px}
 .kv{display:grid;grid-template-columns:110px 1fr;gap:5px 12px;font-size:14px;margin:10px 0}
 .kv dt{color:var(--muted)}
 .kv dd{margin:0;word-break:break-all}
+
+/* Setup Options studio variants */
+.optGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.optCard{text-align:left;padding:13px;border-radius:16px;background:var(--panel2)}
+.optCard b{display:block;margin-bottom:3px}
+.optCard .optLetter{display:inline-block;background:var(--panel);border:1px solid var(--border);color:var(--orange);border-radius:50%;width:24px;height:24px;line-height:24px;text-align:center;font-weight:800;margin-bottom:7px}
+.optCard.on{outline:2px solid var(--orange);border-color:var(--orange);background:#FFF1DC}
+body.header-a #topbar{justify-content:flex-start}
+body.header-b .brand{font-size:26px}body.header-b .brandSub{display:none}
+body.header-b #topbar .logoTile{width:38px;height:38px}
+body.header-b #headSearch{width:92px;border-radius:999px}body.header-b #headSearch:after{content:"Search";font-size:12px;font-weight:700;margin-left:5px}
+body.header-c #topbar{justify-content:center;text-align:center}
+body.header-c #topbar .grow{flex:none}body.header-c #headBell,body.header-c #headAvatar{display:none}
+body.header-d #topbar{background:var(--panel);border:1px solid var(--border);border-radius:24px;margin-top:10px;padding:10px 14px;box-shadow:var(--shadow)}
+body.header-d #headAvatar{outline:2px solid var(--orange)}
+body.dock-a .dockGroup{border-radius:999px}
+body.dock-b .dockGroup{border-radius:26px;padding:8px}
+body.dock-b .dockBtn.on{background:var(--orange);color:#fff}
+body.dock-b #dockCenter{width:58px;height:58px;margin-bottom:8px}
+body.dock-c .dockGroup{background:transparent;border:0;box-shadow:none}
+body.dock-c .dockBtn span{display:none}body.dock-c #dockCenter{width:54px;height:54px;margin-bottom:6px}
+body.dock-d #dockCenter{width:80px;height:80px;margin-bottom:24px;border-width:5px}
+body.dock-d .dockCenterLabel{display:block}
+body.dock-d .dockGroup{border-radius:20px;padding:10px 6px}
+body.pinned-a .pin .tile{border-radius:19px}
+body.pinned-b .pin .tile{border-radius:50%}
+body.pinned-c .pin .tile{border:2px solid rgba(255,255,255,.75);box-shadow:0 0 0 2px rgba(249,115,22,.35),0 8px 20px rgba(249,115,22,.30);opacity:.92}
+body.pinned-d .pinned{grid-template-columns:1fr 1fr}
+body.pinned-d .pin{flex-direction:row;justify-content:flex-start;background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:9px 11px;text-align:left}
+body.pinned-d .pin .tile{width:42px;height:42px;border-radius:13px}
+body.bg-a{background-image:repeating-radial-gradient(circle at 50% -18%,transparent 0 44px,rgba(217,164,65,.10) 44px 45px)}
+body.bg-b{background-image:radial-gradient(rgba(217,164,65,.28) 1.4px,transparent 1.5px),linear-gradient(rgba(146,104,52,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(146,104,52,.07) 1px,transparent 1px);background-size:22px 22px,44px 44px,44px 44px}
+body.bg-c{background-image:radial-gradient(circle at 12% 8%,rgba(249,115,22,.34),transparent 42%),radial-gradient(circle at 88% 22%,rgba(20,184,166,.30),transparent 45%),radial-gradient(circle at 50% 92%,rgba(219,39,119,.20),transparent 48%)}
+body.bg-d{background-image:none}
+body.list-a .listRow{border-radius:18px}
+body.list-b .listRow{border-radius:999px;padding-top:8px;padding-bottom:8px;margin:6px 0}
+body.list-b .card{padding:11px}
+body.list-c .profileCard{background:linear-gradient(135deg,#071A26,#0F3D3E 58%,#7C2D12)}
+body.list-c .card{border-color:rgba(249,115,22,.38)}
+body.list-d .card{padding:24px;margin:18px 0}
+body.list-d .listRow{margin:14px 0;padding:18px}
+body.motion-none button{transition:none}
+body.motion-subtle button{transition:transform .16s ease,opacity .16s ease}
+body.motion-bouncy button{transition:transform .34s cubic-bezier(.34,1.8,.5,1),opacity .16s ease}
+body.motion-bouncy button:active{transform:scale(.94)}
+body.popupGlass .modal{background:var(--panel2);border:2px solid rgba(249,115,22,.45);border-radius:28px;box-shadow:0 22px 54px rgba(18,38,58,.30)}
+.layoutList{max-height:300px;overflow-y:auto;margin-top:10px}
+.scanOp{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
 </style>
 </head>
 <body>
@@ -218,7 +267,7 @@ body.popupSharp .modal{border-radius:6px}
 
 <section id="login">
   <div class="centerWrap">
-    <img class="splashLogo" style="width:min(230px,64vw)" src="logo.jpg" alt="AppMechanic logo">
+    <img class="splashLogo" src="logo.jpg" alt="AppMechanic logo">
     <h1>AppMechanic</h1>
     <div class="kicker">BLACK LABS TECH</div>
     <div class="pills featurePills"></div>
@@ -401,7 +450,7 @@ function buildDock(){
   left.appendChild(dockBtn("projects","Projects","folder"));
   dock.appendChild(left);
   const c=el("button");c.id="dockCenter";c.setAttribute("aria-label","Quick actions");
-  const img=el("img");img.src="logo.jpg";img.alt="AppMechanic";c.appendChild(img);
+  const img=el("img");img.src="logo.jpg";img.alt="AppMechanic";c.appendChild(img);c.appendChild(el("span","dockCenterLabel","WORKSHOP"));
   c.addEventListener("click",()=>{
     openModal("Quick actions",el("p","muted","Start something in the workshop."),[
       {label:"Import APK",cls:"primary",onClick:()=>nativeCall("pickApk")},
@@ -774,6 +823,14 @@ function buildQuick(){
   const card=el("div","card");
   card.appendChild(el("h3",null,"Quick Edit"));
   const note=el("p","muted");note.id="qeNote";card.appendChild(note);
+  const scanRow=el("div","btnrow");
+  const scan=el("button","accent","Auto-Scan APK");
+  scan.addEventListener("click",()=>{
+    if(!S.currentApk){toast("Import an APK or open an installed app first");return;}
+    nativeCall("autoScan");
+  });
+  scanRow.appendChild(scan);card.appendChild(scanRow);
+  const scanBox=el("div");scanBox.id="scanResults";card.appendChild(scanBox);
   field(card,"App name / launcher label","qeLabel");
   field(card,"Package name","qePackage");
   field(card,"Version name","qeVersion");
@@ -898,6 +955,57 @@ function reviewEdit(){
     {label:"Cancel"}
   ]);
 }
+
+let scanAdded=0;
+function addScanOp(op,btn){
+  const boxId=op.kind==="permission"?"qePerms":op.kind==="component"?"qeComps":null;
+  if(!boxId||!op.value){toast("This operation cannot be added to Quick Edit");return;}
+  const box=document.getElementById(boxId);
+  if(!box){toast("Open Quick Edit first");return;}
+  let cb=Array.prototype.slice.call(box.querySelectorAll('input[type="checkbox"]'))
+    .find(c=>c.value===op.value);
+  if(!cb){
+    const none=box.querySelector("p.muted");if(none)none.remove();
+    const r=el("label","checkRow");
+    cb=el("input");cb.type="checkbox";cb.value=op.value;cb.dataset.check=boxId;
+    r.appendChild(cb);r.appendChild(el("span",null,op.value));
+    box.appendChild(r);
+  }
+  if(!cb.checked){cb.checked=true;scanAdded++;}
+  btn.disabled=true;btn.textContent="Added";
+  const count=$("#scanAddedCount");
+  if(count)count.textContent=scanAdded+" operation(s) added to Quick Edit - review the exact diff before applying.";
+  toast("Added to Quick Edit: "+op.value);
+}
+window.showScan=function(data){
+  let obj=data;
+  if(typeof data==="string"){try{obj=JSON.parse(data);}catch(e){obj=null;}}
+  goTools("quick");
+  const box=$("#scanResults");if(!box)return;box.replaceChildren();
+  if(!obj){box.appendChild(el("p","muted","Auto-scan returned no data."));return;}
+  scanAdded=0;
+  const countOf=v=>Array.isArray(v)?v.length:(typeof v==="number"?v:0);
+  const ops=Array.isArray(obj.operations)?obj.operations:[];
+  box.appendChild(el("h3",null,"Auto-Scan results"));
+  const stats=el("div","stats");
+  [[ops.length,"Operations"],[countOf(obj.layouts),"Layouts"],[countOf(obj.dexFiles),"DEX files"],
+   [countOf(obj.nativeLibs),"Native libs"],[countOf(obj.assets),"Assets"]]
+   .forEach(x=>{const d=el("div","stat");d.appendChild(el("b",null,String(x[0])));d.appendChild(el("span",null,x[1]));stats.appendChild(d);});
+  box.appendChild(stats);
+  const added=el("p","muted","0 operation(s) added to Quick Edit.");added.id="scanAddedCount";box.appendChild(added);
+  if(!ops.length)box.appendChild(el("p","muted","No operations found in this APK manifest."));
+  ops.slice(0,200).forEach(op=>{
+    const r=el("div","scanOp");
+    const g=el("div","grow");
+    g.appendChild(el("b",null,String(op.title||op.value||"Operation")));
+    const sm=el("small",null,String(op.detail||op.value||""));sm.style.display="block";g.appendChild(sm);
+    r.appendChild(g);
+    const add=el("button","accent","Add to Quick Edit");
+    add.addEventListener("click",()=>addScanOp(op,add));
+    r.appendChild(add);box.appendChild(r);
+  });
+  if(ops.length>200)box.appendChild(el("p","muted","Showing first 200 of "+ops.length+" operations."));
+};
 /* Recipes */
 function loadRecipes(){
   try{return JSON.parse(localStorage.getItem("am_recipes")||"[]");}catch(e){return[];}
@@ -1120,11 +1228,67 @@ function parseLayoutXml(xml){
   if(!doc.documentElement)throw new Error("XML parse error: no root element");
   return doc;
 }
+
+let layoutEntries=[],layoutTarget="visual",currentLayoutEntry="";
+function loadLayouts(target){
+  layoutTarget=target;
+  if(!S.currentApk){toast("Import an APK or open an installed app first - sample layout stays as fallback");return;}
+  nativeCall("layouts");
+}
+function renderLayoutList(){
+  ["layoutListVisual","layoutListLive"].forEach(id=>{
+    const box=document.getElementById(id);if(!box)return;
+    if((id==="layoutListVisual")!==(layoutTarget==="visual"))return;
+    box.replaceChildren();
+    if(!layoutEntries.length){box.appendChild(el("p","muted","No layouts reported for this APK."));return;}
+    const search=el("input");search.placeholder="Search "+layoutEntries.length+" layouts";
+    const list=el("div","layoutList");
+    const draw=()=>{
+      const q=search.value.trim().toLowerCase();list.replaceChildren();
+      const shown=layoutEntries.filter(e=>!q||String(e).toLowerCase().indexOf(q)>=0);
+      shown.slice(0,200).forEach(entry=>{
+        const r=el("button","listRow");
+        r.appendChild(svgIcon("layout"));
+        r.appendChild(el("span","grow ellipsis",String(entry)));
+        r.appendChild(svgIcon("chev"));
+        r.addEventListener("click",()=>{
+          currentLayoutEntry=String(entry);
+          nativeCall("layoutXml",currentLayoutEntry);
+        });
+        list.appendChild(r);
+      });
+      if(shown.length>200)list.appendChild(el("p","muted","Showing first 200 of "+shown.length+" - search to narrow."));
+      if(!shown.length)list.appendChild(el("p","muted","No layouts match."));
+    };
+    search.addEventListener("input",draw);
+    box.appendChild(search);box.appendChild(list);draw();
+  });
+}
+window.showLayouts=function(data){
+  let list=data;
+  if(typeof data==="string"){try{list=JSON.parse(data);}catch(e){list=[];}}
+  layoutEntries=Array.isArray(list)?list:[];
+  renderLayoutList();
+  toast(layoutEntries.length+" layout(s) found in current APK");
+};
+window.showLayoutXml=function(xml){
+  const text=String(xml||"").trim();
+  if(!text){toast("That layout could not be decoded");return;}
+  localStorage.setItem("am_visual",text);
+  const ta=$("#visualXml");if(ta)ta.value=text;
+  renderVisual();renderLive();
+  toast("Loaded "+(currentLayoutEntry||"layout")+" - tap elements to edit; changes queue to Quick Edit review");
+};
 function buildVisual(){
   const p=$("#panel-visual");p.replaceChildren();
   const card=el("div","card");
   card.appendChild(el("h3",null,"Visual layout editor"));
-  card.appendChild(el("p","muted","Paste a text layout XML, render it, tap an element to edit text, background, padding or visibility. Compiled binary layouts inside APKs cannot be safely reconstructed, so those are not edited here."));
+  card.appendChild(el("p","muted","Load a real layout from the current APK, or paste text layout XML as a fallback. Tap an element to edit text, background, padding or visibility; edits queue to Quick Edit review."));
+  const loadRow=el("div","btnrow");
+  const load=el("button","accent","Load from current APK");
+  load.addEventListener("click",()=>loadLayouts("visual"));
+  loadRow.appendChild(load);card.appendChild(loadRow);
+  const layoutBox=el("div");layoutBox.id="layoutListVisual";card.appendChild(layoutBox);
   const ta=el("textarea");ta.id="visualXml";
   ta.value=localStorage.getItem("am_visual")||DEFAULT_LAYOUT;
   card.appendChild(ta);
@@ -1238,7 +1402,12 @@ function buildLive(){
   const p=$("#panel-live");if(!p)return;p.replaceChildren();
   const card=el("div","card");
   card.appendChild(el("h3",null,"Live Preview"));
-  card.appendChild(el("p","muted","Renders the layout XML from the Visual Editor in a phone frame. Tap any element to change its text, color or visibility; changes queue below and apply through Quick Edit review. Compiled binary layouts inside an APK need their XML pasted/imported in the Visual Editor first."));
+  card.appendChild(el("p","muted","Load a real screen layout from the current APK into the phone frame, or use the Visual Editor XML. Tap any element to change its text, color or visibility; changes queue below and apply through Quick Edit review."));
+  const loadRow=el("div","btnrow");
+  const load=el("button","accent","Load from current APK");
+  load.addEventListener("click",()=>loadLayouts("live"));
+  loadRow.appendChild(load);card.appendChild(loadRow);
+  const layoutBox=el("div");layoutBox.id="layoutListLive";card.appendChild(layoutBox);
   const frame=el("div","phoneFrame");frame.id="liveFrame";card.appendChild(frame);
   const q=el("div");q.id="liveQueue";card.appendChild(q);
   const row=el("div","btnrow");
@@ -1420,8 +1589,24 @@ function applyUi(){
   document.body.classList.toggle("dockFloating",u.dockStyle==="floating");
   document.body.classList.toggle("dockMinimal",u.dockStyle==="minimal");
   document.body.classList.toggle("popupSharp",u.popupStyle==="sharp");
+  document.body.classList.toggle("popupGlass",u.popupStyle==="glass");
+  const bgMap={arcs:"a",plain:"d",gradient:"c"};
+  const dockMap={pill:"a",floating:"b",minimal:"c"};
+  const variants={
+    header:u.headerStyle||"a",
+    dock:u.dockVariant||dockMap[u.dockStyle]||"a",
+    pinned:u.pinnedStyle||"a",
+    bg:u.bgStyle||bgMap[u.background]||"a",
+    list:u.listStyle||"a",
+    motion:u.motion||"subtle"
+  };
+  Object.keys(variants).forEach(k=>{
+    ["a","b","c","d","none","subtle","bouncy"].forEach(v=>document.body.classList.remove(k+"-"+v));
+    document.body.classList.add(k+"-"+variants[k]);
+  });
   document.documentElement.classList.toggle("compact",u.density==="compact");
   if(u.density==="compact"){root.setProperty("--pad","11px");root.setProperty("--rowpad","9px");}
+  else if(u.density==="spacious"){root.setProperty("--pad","21px");root.setProperty("--rowpad","18px");}
   else{root.setProperty("--pad","16px");root.setProperty("--rowpad","13px");}
 }
 function setUi(patch){
@@ -1595,11 +1780,98 @@ function renderMore(){
   }));
   s.appendChild(about);
 }
+
+let setupStep=1;
+const SETUP_STEPS=[
+ {title:"Top header style",key:"headerStyle",options:[
+   ["a","Logo + subtitle + circles","AppMechanic logo left, BLACK LABS TECH subtitle, three circular icons right."],
+   ["b","Compact + search pill","Smaller logo, large title, inline search pill."],
+   ["c","Centered header","Centered logo and title with search."],
+   ["d","LinkBin exact","Header card with logo, title, subtitle, search, bell and avatar."]]},
+ {title:"Bottom navigation bar",key:"dockVariant",options:[
+   ["a","Center logo + pill groups","Circular logo between left and right pill groups."],
+   ["b","Floating capsule","Rounded capsule groups with colored active icons."],
+   ["c","Minimal bar","Icons only, transparent groups, smaller center logo."],
+   ["d","Basket","Large raised center logo with WORKSHOP label."]]},
+ {title:"Homepage pinned grid",key:"pinnedStyle",options:[
+   ["a","Squircle tiles","Colorful rounded-square shortcuts in a 4-column grid."],
+   ["b","Circular badges","Round colored badges with labels below."],
+   ["c","Glass glow tiles","Glowing bordered tiles with soft highlight."],
+   ["d","Compact list rows","Two-column shortcut rows with small tiles."]]},
+ {title:"Background & cards",key:"bgStyle",options:[
+   ["a","Warm cream arcs","Cream background with subtle arc lines."],
+   ["b","Geometric pattern","Dots and fine grid over the theme background."],
+   ["c","Gradient mesh","Orange, teal and pink mesh glows."],
+   ["d","Solid","Clean solid theme background, no pattern."]]},
+ {title:"Settings & Account layout",key:"listStyle",options:[
+   ["a","Grouped cards","LinkBin grouped white cards with warm icon tiles."],
+   ["b","Compact pills","Slim pill rows and tighter cards."],
+   ["c","Dark profile + cards","Deep profile gradient with orange-edged cards."],
+   ["d","Spacious sections","Roomier cards and rows with more breathing space."]]}
+];
+function optionCard(letter,name,desc,selected,fn){
+  const b=el("button","optCard"+(selected?" on":""));
+  b.appendChild(el("span","optLetter",letter));
+  b.appendChild(el("b",null,name));
+  b.appendChild(el("small",null,desc));
+  b.addEventListener("click",fn);
+  return b;
+}
+function buildSetupOptions(){
+  const u=uiPrefs();
+  const card=el("div","card");
+  card.appendChild(el("h3",null,"Setup Options"));
+  card.appendChild(el("p","muted","Step "+setupStep+" of 6 - pick an option and it applies live."));
+  if(setupStep<=5){
+    const step=SETUP_STEPS[setupStep-1];
+    card.appendChild(el("label","f",step.title));
+    const grid=el("div","optGrid");
+    step.options.forEach(o=>{
+      grid.appendChild(optionCard(o[0].toUpperCase(),o[1],o[2],(u[step.key]||"a")===o[0],()=>{
+        const patch={};patch[step.key]=o[0];
+        if(step.key==="dockVariant")patch.dockStyle=o[0]==="b"?"floating":o[0]==="c"?"minimal":"pill";
+        if(step.key==="bgStyle")patch.background=o[0]==="d"?"plain":o[0]==="c"?"gradient":"arcs";
+        setUi(patch);renderCustomize();
+      }));
+    });
+    card.appendChild(grid);
+  }else{
+    card.appendChild(el("label","f","Typography, radius, density, motion & popups"));
+    const groups=[
+      ["Font","font",[["system","System"],["serif","Serif"],["rounded","Rounded"],["mono","Mono"]]],
+      ["Corner radius","radiusChoice",[["sharp","Sharp"],["soft","Soft"],["pill","Pill"]]],
+      ["Density","density",[["compact","Compact"],["comfortable","Comfortable"],["spacious","Spacious"]]],
+      ["Motion","motion",[["none","None"],["subtle","Subtle"],["bouncy","Bouncy"]]],
+      ["Popup style","popupStyle",[["rounded","Rounded"],["sharp","Sharp"],["glass","Glass"]]]
+    ];
+    groups.forEach(g=>{
+      card.appendChild(el("label","f",g[0]));
+      const grid=el("div","optGrid");
+      const current=u[g[1]]||(g[1]==="radiusChoice"?"soft":g[1]==="density"?"comfortable":g[1]==="motion"?"subtle":g[1]==="popupStyle"?"rounded":"system");
+      g[2].forEach((o,i)=>{
+        grid.appendChild(optionCard(String.fromCharCode(65+i),o[1],g[0]+": "+o[1],current===o[0],()=>{
+          const patch={};patch[g[1]]=o[0];
+          if(g[1]==="radiusChoice")patch.radius=o[0]==="sharp"?6:o[0]==="pill"?32:20;
+          setUi(patch);renderCustomize();
+        }));
+      });
+      card.appendChild(grid);
+    });
+  }
+  const nav=el("div","btnrow");
+  const back=el("button",null,"Back");back.disabled=setupStep<=1;
+  back.addEventListener("click",()=>{setupStep=Math.max(1,setupStep-1);renderCustomize();});
+  const next=el("button","primary",setupStep>=6?"Done - back to step 1":"Next");
+  next.addEventListener("click",()=>{setupStep=setupStep>=6?1:setupStep+1;renderCustomize();});
+  nav.appendChild(back);nav.appendChild(next);card.appendChild(nav);
+  return card;
+}
 function renderCustomize(){
   const s=$("#customize");if(!s)return;s.replaceChildren();
   const u=uiPrefs();
   s.appendChild(el("h2",null,"Customizations"));
   s.appendChild(el("p","muted","Make every part of AppMechanic your own. Changes apply instantly and persist on this device."));
+  s.appendChild(buildSetupOptions());
 
   const themeCard=el("div","card");
   themeCard.appendChild(el("h3",null,"Themes"));

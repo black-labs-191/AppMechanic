@@ -11,8 +11,8 @@ android {
     applicationId 'com.blacklabs.appmechanic'
     minSdk 26
     targetSdk 35
-    versionCode 3
-    versionName '2.0.0'
+    versionCode 4
+    versionName '2.1.0'
     buildConfigField 'String', 'BUILD_BRANCH', "\"${buildBranch}\""
     buildConfigField 'String', 'BUILD_SHA', "\"${buildSha}\""
     buildConfigField 'String', 'BUILD_TIME', "\"${buildTime}\""
@@ -33,5 +33,20 @@ dependencies {
   implementation 'androidx.core:core:1.13.1'
   implementation 'com.android.tools.build:apksig:8.7.3'
   implementation 'com.android.tools.smali:smali-dexlib2:3.0.10'
+  implementation 'com.google.firebase:firebase-auth:23.1.0'
+  implementation 'androidx.credentials:credentials:1.3.0'
+  implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
+  implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
   testImplementation 'junit:junit:4.13.2'
 }
+
+// Launcher icon = the real AppMechanic logo. The logo ships in assets (already
+// in the repo); copy it into generated resources so @drawable/logo resolves
+// without committing a second binary copy.
+def generatedRes = layout.buildDirectory.dir('generated/logoRes')
+tasks.register('copyLogoIcon', Copy) {
+  from 'src/main/assets/logo.jpg'
+  into generatedRes.map { it.dir('drawable-nodpi') }
+}
+android.sourceSets.main.res.srcDir(generatedRes)
+tasks.named('preBuild') { dependsOn 'copyLogoIcon' }

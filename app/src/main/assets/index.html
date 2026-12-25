@@ -1,2254 +1,1276 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AppMechanic — Black Labs Tech</title>
+<title>AppMechanic</title>
 <style>
 :root{
-  --bg:#fbf6ec; --surface:#ffffff; --surface2:#fffaf0; --text:#14283e; --muted:#6b7280;
-  --accent:#d95a1c; --accent2:#f07b24; --teal:#127c9c; --teal2:#27b6c4; --gold:#f0a22a;
-  --border:#eadfc9; --shadow:0 6px 22px rgba(20,40,62,.10); --radius:20px;
-  --font:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  --nav-bg:rgba(255,255,255,.96);
+  --bg:#0A0F1C;--panel:#121B2E;--panel2:#16223A;--border:rgba(255,255,255,.07);
+  --text:#E6EDF7;--muted:#8CA3BF;--accent:#22D3EE;--orange:#F97316;
+  --grad:linear-gradient(90deg,#F97316,#F43F5E);--input:#0D1526;--pad:16px;--rowpad:13px;
 }
+html.light{--bg:#EEF2F8;--panel:#FFFFFF;--panel2:#F4F7FC;--border:rgba(15,35,70,.12);
+  --text:#12233D;--muted:#5B718E;--input:#EDF2F9}
+html.compact{--pad:11px;--rowpad:9px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{scroll-behavior:smooth}
-body{
-  margin:0;font-family:var(--font);color:var(--text);background:var(--bg);
-  background-image:
-    radial-gradient(circle at 50% 0,transparent 26px,rgba(217,146,60,.10) 27px,transparent 28px),
-    linear-gradient(rgba(233,168,91,.10) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(233,168,91,.10) 1px,transparent 1px);
-  background-size:56px 28px,28px 28px,28px 28px;
-  min-height:100vh;
-}
-button,input,select,textarea{font-family:inherit;font-size:15px;color:var(--text)}
-button{cursor:pointer}
-button:disabled{opacity:.45;cursor:not-allowed}
-a{color:var(--accent);text-decoration:none;font-weight:600}
-h1,h2,h3{margin:0}
-.wave{position:fixed;left:0;bottom:0;width:100%;height:190px;z-index:0;pointer-events:none;opacity:.9}
-main{position:relative;z-index:1;max-width:760px;margin:0 auto}
-section.screen{display:none;padding:18px 16px 132px;animation:fade .35s ease}
-section.screen.on{display:block}
-section.center{text-align:center;padding-top:26px}
-@keyframes fade{from{opacity:0;transform:translateY(8px)}}
-@keyframes drop{from{opacity:0;transform:translateY(-70px) scale(.5) rotate(-10deg)}}
-@keyframes floaty{50%{transform:translateY(-9px)}}
-@keyframes pop{from{opacity:0;transform:scale(.4)}}
-@keyframes loadbar{from{width:2%}to{width:100%}}
-@keyframes spin{to{transform:rotate(360deg)}}
-
-/* ---------- branding ---------- */
-.logo{width:230px;height:230px;margin:0 auto;animation:drop .9s cubic-bezier(.2,1.6,.4,1) both,floaty 3.4s 1.1s ease-in-out infinite}
-.logo img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
-.logo.sm{width:150px;height:150px}
-.brand-title{font-size:42px;font-weight:800;letter-spacing:-.5px;margin-top:4px}
-.brand-sub{color:var(--accent);letter-spacing:6px;font-weight:700;font-size:15px;margin:5px 0 18px;text-transform:uppercase}
-.pills{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:560px;margin:0 auto}
-.pills span{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;background:var(--surface);border-radius:22px;
-  font-size:13px;font-weight:600;box-shadow:0 3px 10px rgba(20,40,62,.10);animation:pop .5s both}
-.pills svg{width:15px;height:15px;flex:none}
-.badge{display:inline-block;margin-top:18px;padding:10px 24px;border-radius:30px;background:#14283e;color:#fff;
-  border:2px solid var(--accent2);font-weight:800;letter-spacing:2px;font-size:13px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin:16px 0;box-shadow:var(--shadow)}
-.card.glow{border:2px solid #f3c795;box-shadow:0 0 22px rgba(39,182,196,.28),var(--shadow);background:linear-gradient(180deg,var(--surface),var(--surface2))}
-.glass{background:rgba(255,255,255,.72);backdrop-filter:blur(8px)}
-.loadrow{display:flex;align-items:center;gap:14px;text-align:left}
-.loadrow .grow{flex:1}
-.loadrow b{font-size:17px}
-.muted{color:var(--muted);font-size:13.5px}
-.bar{height:9px;background:#e8e4da;border-radius:9px;overflow:hidden;margin-top:10px}
-.bar i{display:block;height:100%;width:2%;border-radius:9px;background:linear-gradient(90deg,var(--teal),var(--teal2),var(--gold),var(--accent2))}
-.bar.anim i{animation:loadbar 2.8s ease-in-out both}
-
-/* ---------- forms & buttons ---------- */
-.field{position:relative;margin:10px 0}
-.field input,.field select,.field textarea{width:100%;padding:14px 44px 14px 44px;border:1px solid #ddd6c6;border-radius:15px;background:var(--surface);outline:none}
-.field textarea{padding:14px;min-height:120px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.5}
-.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--teal2);box-shadow:0 0 0 3px rgba(39,182,196,.22)}
-.field .fic{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:19px;height:19px;color:var(--muted);pointer-events:none}
-.field .eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;padding:7px;color:var(--muted)}
-.field .eye svg{width:20px;height:20px;display:block}
-label.lbl{display:block;text-align:left;font-size:12.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin:14px 0 2px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px 16px;margin:6px 0;
-  border:1px solid #ddd6c6;border-radius:15px;background:var(--surface);font-weight:700;box-shadow:0 2px 8px rgba(20,40,62,.06)}
-.btn svg{width:18px;height:18px;flex:none}
-.btn.go{background:linear-gradient(90deg,#e8581c,#d94a12);color:#fff;border:0}
-.btn.teal{background:linear-gradient(90deg,var(--teal),var(--teal2));color:#fff;border:0}
-.btn.dark{background:#14283e;color:#fff;border:0}
-.btn.ghost{box-shadow:none}
-.btn.pill{border-radius:30px}
-.btn.small{width:auto;padding:9px 14px;font-size:13.5px;border-radius:12px}
-.btn.danger{color:#b3261e;border-color:#f0c4c0}
-.btnrow{display:flex;gap:10px}.btnrow .btn{flex:1}
-.or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;margin:14px 0 4px}
-.or::before,.or::after{content:"";flex:1;height:1px;background:#e2dac8}
-.links{display:flex;justify-content:space-between;margin-top:10px;font-size:14px}
-.msg{display:none;text-align:left;padding:12px 14px;border-radius:14px;font-size:13.5px;margin:12px 0;line-height:1.5}
-.msg.on{display:block}
-.msg.warn{background:#fff4e0;border:1px solid #f0c987;color:#7a4a08}
-.msg.err{background:#fdecea;border:1px solid #f0b8b3;color:#7c1d16}
-.msg.ok{background:#e6f6ec;border:1px solid #a9dcbb;color:#14532d}
-.msg.info{background:#e8f4f8;border:1px solid #a8d4e4;color:#0d4a5f}
-
-/* ---------- home header ---------- */
-.hdr{display:flex;align-items:center;gap:11px;margin-bottom:14px}
-.hdr img.logoimg{width:54px;height:54px;object-fit:contain;mix-blend-mode:multiply;border-radius:14px}
-.hdr .ttl{flex:1;min-width:0}
-.hdr .ttl b{font-size:25px;letter-spacing:-.4px;display:block;line-height:1.05}
-.hdr .ttl span{color:var(--accent);letter-spacing:3.5px;font-size:10.5px;font-weight:800;text-transform:uppercase}
-.iconbtn{width:46px;height:46px;flex:none;border-radius:50%;border:1px solid var(--border);background:var(--surface);
-  display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(20,40,62,.10);position:relative}
-.iconbtn svg{width:21px;height:21px}
-.iconbtn .dot{position:absolute;top:9px;right:11px;width:9px;height:9px;border-radius:50%;background:var(--accent2);border:2px solid var(--surface)}
-.avatar{width:46px;height:46px;flex:none;border-radius:50%;overflow:hidden;border:2px solid var(--surface);box-shadow:0 3px 10px rgba(20,40,62,.18);padding:0;background:#dcebf2}
-.avatar img{width:100%;height:100%;object-fit:cover}
-.searchbar{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);
-  border-radius:30px;padding:5px 8px 5px 18px;box-shadow:var(--shadow)}
-.searchbar svg{width:20px;height:20px;color:var(--muted);flex:none}
-.searchbar input{flex:1;border:0;outline:none;background:none;padding:11px 0;min-width:0}
-.searchbar .mic{border:0;background:none;padding:8px;color:var(--muted)}
-.searchbar .mic svg{width:19px;height:19px;display:block}
-.secttl{display:flex;align-items:baseline;justify-content:space-between;margin:22px 2px 12px}
-.secttl h2{font-size:21px}
-.secttl button{background:none;border:0;color:#9a6a12;font-weight:700;font-size:14px}
-.pin-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px}
-.pin{background:none;border:0;padding:0;text-align:center}
-.pin .sq{width:64px;height:64px;margin:0 auto 7px;border-radius:21px;display:flex;align-items:center;justify-content:center;
-  color:#fff;box-shadow:0 8px 18px rgba(20,40,62,.20)}
-.pin .sq svg{width:29px;height:29px}
-.pin span{font-size:13px;font-weight:600}
-.chips{display:flex;gap:9px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}
-.chips::-webkit-scrollbar{display:none}
-.chip{flex:none;padding:10px 17px;border-radius:24px;border:1.5px solid var(--border);background:var(--surface);font-weight:600;font-size:13.5px}
-.chip.on{background:#8a6408;color:#fff;border-color:#8a6408}
-.ws-card h3{font-size:19px}
-.ws-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
-.ws-cell{text-align:center;background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:12px 4px}
-.ws-cell .ic{width:42px;height:42px;margin:0 auto 6px;border-radius:13px;display:flex;align-items:center;justify-content:center;color:#fff}
-.ws-cell .ic svg{width:21px;height:21px}
-.ws-cell b{display:block;font-size:18px}
-.ws-cell span{font-size:12px;color:var(--muted)}
-.feat-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
-.feat{text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
-.feat .ic{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#fff;margin-bottom:10px}
-.feat .ic svg{width:23px;height:23px}
-.feat b{font-size:16px;display:block;margin-bottom:3px}
-.feat span{font-size:12.5px;color:var(--muted);line-height:1.45;display:block}
-.feat .tag{display:inline-block;margin-top:9px;font-size:11px;font-weight:700;color:var(--teal);background:#e8f4f8;border-radius:12px;padding:3px 9px}
-
-/* ---------- lists / rows ---------- */
-.row{display:flex;align-items:center;gap:13px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--border);
-  border-radius:18px;padding:14px 16px;margin:9px 0;box-shadow:0 2px 9px rgba(20,40,62,.05)}
-.row .tile{width:48px;height:48px;flex:none;border-radius:15px;display:flex;align-items:center;justify-content:center;color:#fff}
-.row .tile svg{width:23px;height:23px}
-.row .tile.warm{background:#f7ecd4;color:#9a6a12}
-.row .grow{flex:1;min-width:0}
-.row b{display:block;font-size:15.5px;overflow-wrap:anywhere}
-.row small{color:var(--muted);font-size:12.5px;overflow-wrap:anywhere;display:block;margin-top:1px}
-.row .chev{color:#b6ab93;flex:none}.row .chev svg{width:18px;height:18px;display:block}
-.row img.thumb{width:48px;height:48px;border-radius:13px;object-fit:contain;background:var(--surface2)}
-.group{font-size:12px;font-weight:800;letter-spacing:1.6px;color:var(--muted);text-transform:uppercase;margin:24px 2px 4px}
-.empty{text-align:center;color:var(--muted);padding:34px 18px;background:var(--surface);border:1.5px dashed var(--border);border-radius:var(--radius);margin:14px 0;line-height:1.6}
-.empty svg{width:40px;height:40px;color:#cbbd9d;margin-bottom:8px}
-pre.out{text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;background:#10202f;color:#d7ecf5;border-radius:16px;
-  padding:15px;font-size:12.5px;line-height:1.6;max-height:52vh;overflow:auto;font-family:ui-monospace,Menlo,Consolas,monospace}
-pre.diff{background:#fdfaf2;color:var(--text);border:1px solid var(--border)}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;font-size:14px;margin-top:10px}
-.kv dt{color:var(--muted);font-weight:600}.kv dd{margin:0;font-weight:600;overflow-wrap:anywhere}
-.checkline{display:flex;gap:11px;align-items:flex-start;text-align:left;background:#fff8ea;border:1px solid #f0d9a8;
-  border-radius:15px;padding:13px 14px;margin:14px 0;font-size:14px;line-height:1.5;cursor:pointer}
-.checkline input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--accent)}
-.picklist{max-height:210px;overflow:auto;border:1px solid var(--border);border-radius:15px;padding:6px;background:var(--surface2)}
-.picklist label{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:11px;font-size:13.5px;cursor:pointer;overflow-wrap:anywhere}
-.picklist label:hover{background:var(--surface)}
-.picklist input{width:18px;height:18px;accent-color:#b3261e;flex:none}
-.switchrow{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid var(--border)}
-.switchrow:last-child{border-bottom:0}
-.switchrow .grow{flex:1}.switchrow b{font-size:14.5px;display:block}.switchrow small{color:var(--muted);font-size:12.5px}
-.sw{position:relative;width:50px;height:29px;flex:none}
-.sw input{opacity:0;width:100%;height:100%;position:absolute;margin:0;cursor:pointer;z-index:2}
-.sw i{position:absolute;inset:0;background:#d8d0bd;border-radius:20px;transition:.2s}
-.sw i::after{content:"";position:absolute;left:3px;top:3px;width:23px;height:23px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:.2s}
-.sw input:checked + i{background:var(--teal)}
-.sw input:checked + i::after{transform:translateX(21px)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
-@media(max-width:520px){.grid2{grid-template-columns:1fr 1fr}.brand-title{font-size:36px}.logo{width:195px;height:195px}}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.45}
+body{padding-bottom:110px}
+h1{font-size:26px;margin:0;letter-spacing:-.5px}
+h2{font-size:19px;margin:0 0 4px;letter-spacing:-.3px}
+h3{font-size:15px;margin:0 0 6px}
+p{margin:6px 0}
+small,.muted{color:var(--muted);font-size:13px}
+button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--border);
+  border-radius:12px;padding:11px 14px;cursor:pointer}
+button:active{opacity:.75}
+button.primary{background:var(--grad);border:0;color:#fff;font-weight:700}
+button.accent{background:var(--accent);border:0;color:#04222B;font-weight:700}
+button.ghost{background:transparent}
+button:disabled{opacity:.4}
+input,textarea,select{font:inherit;color:var(--text);background:var(--input);
+  border:1px solid var(--border);border-radius:12px;padding:11px 12px;width:100%}
+textarea{min-height:110px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+label.f{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}
+section{display:none;padding:14px var(--pad) 10px;max-width:760px;margin:0 auto}
+section.active{display:block}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:16px;
+  padding:var(--pad);margin:12px 0}
+.row{display:flex;align-items:center;gap:12px}
+.grow{flex:1;min-width:0}
+.ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.btnrow button{flex:1;min-width:130px}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;border:1px solid var(--border);
+  background:var(--panel2);font-size:12px;color:var(--muted)}
+.chip.on{color:#04222B;background:var(--accent);border-color:transparent;font-weight:700}
+.logoTile{width:52px;height:52px;border-radius:14px;background:#F5EFE3;overflow:hidden;flex:none}
+.logoTile img{width:100%;height:100%;object-fit:cover;display:block}
+.logoTile.big{width:118px;height:118px;border-radius:28px;margin:0 auto;
+  box-shadow:0 0 44px rgba(34,211,238,.28)}
+svg.ic{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round}
+/* top bar */
+#topbar{display:none;align-items:center;gap:12px;padding:14px var(--pad) 4px;
+  max-width:760px;margin:0 auto}
+#topbar.on{display:flex}
+#topbar .logoTile{width:44px;height:44px;border-radius:12px}
+.brand{font-size:19px;font-weight:800;letter-spacing:-.4px;line-height:1.15}
+.brandSub{font-size:10px;letter-spacing:3px;color:var(--orange);font-weight:700}
+/* splash / login */
+.centerWrap{max-width:440px;margin:0 auto;padding:8vh 6px 0;text-align:center}
+.centerWrap h1{margin-top:18px;font-size:32px}
+.kicker{letter-spacing:4px;color:var(--orange);font-weight:700;font-size:12px;margin-top:4px}
+.progressTrack{height:5px;border-radius:99px;background:var(--panel2);margin:30px 0 10px;overflow:hidden}
+.progressFill{height:100%;width:0;border-radius:99px;
+  background:linear-gradient(90deg,var(--accent),var(--orange));transition:width 1.45s ease}
+.loginCard{text-align:left;margin-top:22px}
+.orRow{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;margin:14px 0}
+.orRow:before,.orRow:after{content:"";flex:1;height:1px;background:var(--border)}
+.pwWrap{position:relative}
+.pwWrap button{position:absolute;right:4px;top:4px;border:0;background:transparent;padding:7px 10px;color:var(--muted)}
+.linkRow{display:flex;justify-content:space-between;margin-top:12px}
+.linkRow button{border:0;background:transparent;color:var(--accent);padding:4px 0}
+.gBtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;font-weight:600}
+.gMark{font-weight:800;font-size:18px;color:#4285F4}
+/* home */
+.hero{border-color:rgba(34,211,238,.25)}
+.heroName{font-size:21px;font-weight:800;letter-spacing:-.3px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+.stat{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:12px 6px;text-align:center}
+.stat b{display:block;font-size:20px}
+.stat span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.tool{text-align:left;padding:15px 14px;border-radius:16px;background:var(--panel)}
+.tool svg.ic{color:var(--accent);width:26px;height:26px}
+.tool b{display:block;margin:9px 0 2px;font-size:15px}
+.tool small{display:block}
+/* lists */
+.listRow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+  padding:var(--rowpad) 14px;margin:8px 0;background:var(--panel);border-radius:14px}
+.listRow svg.ic{color:var(--accent)}
+.checkBox{max-height:220px;overflow-y:auto;border:1px solid var(--border);
+  border-radius:12px;padding:6px 10px;background:var(--input);margin-top:6px}
+.checkRow{display:flex;gap:10px;align-items:flex-start;padding:7px 2px;font-size:13px;word-break:break-all}
+.checkRow input{width:auto;margin-top:2px;flex:none}
+.switchRow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.switchRow:last-child{border-bottom:0}
+.switchRow input{width:20px;height:20px;flex:none;accent-color:var(--orange)}
+pre.out{background:var(--input);border:1px solid var(--border);border-radius:12px;
+  padding:12px;white-space:pre-wrap;word-break:break-word;font-size:12.5px;max-height:55vh;overflow-y:auto}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
+.tabs button{flex:none;border-radius:999px;padding:8px 15px}
+.tabs button.on{background:var(--accent);color:#04222B;border-color:transparent;font-weight:700}
+.panel{display:none}
+.panel.active{display:block}
+/* icons */
+.iconGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.iconCell{background:var(--panel);border:1px solid var(--border);border-radius:14px;
+  padding:10px 4px 8px;text-align:center}
+.iconCell img{width:52px;height:52px;object-fit:contain}
+.iconCell small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.iconCell.sel{border-color:var(--orange)}
+/* dock */
+#dock{display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:40;
+  background:#0E1729;border:1px solid var(--border);border-radius:24px;
+  padding:8px 10px;max-width:560px;margin:0 auto}
+html.light #dock{background:#FFFFFF}
+#dock.on{display:flex;align-items:flex-end}
+.dockBtn{flex:1;border:0;background:transparent;color:var(--muted);padding:6px 0 4px;
+  display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;border-radius:16px}
+.dockBtn .dot{width:5px;height:5px;border-radius:99px;background:transparent}
+.dockBtn.on{color:var(--accent)}
+.dockBtn.on .dot{background:var(--accent)}
+#dockCenter{flex:none;width:58px;height:58px;border-radius:50%;border:0;color:#fff;
+  background:var(--grad);display:flex;align-items:center;justify-content:center;
+  margin:-26px 6px 2px;box-shadow:0 6px 18px rgba(249,115,22,.4)}
+#dockCenter svg.ic{width:27px;height:27px}
+/* modal / toast / progress */
+#modalWrap{display:none;position:fixed;inset:0;z-index:60;background:rgba(4,8,16,.72);
+  padding:18px;overflow-y:auto}
+#modalWrap.on{display:block}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:18px;
+  max-width:560px;margin:6vh auto;padding:18px;animation:fade .18s ease}
+@keyframes fade{from{opacity:0}}
+.modal .btnrow button{flex:1}
+#toast{display:none;position:fixed;left:16px;right:16px;bottom:104px;z-index:70;
+  background:#1B2A47;color:#E6EDF7;border:1px solid var(--border);border-radius:14px;
+  padding:13px 15px;max-width:560px;margin:0 auto;font-size:14px}
+#toast.on{display:block}
+#topProgress{display:none;position:fixed;top:0;left:0;right:0;z-index:80;background:#0E1729}
+#topProgress.on{display:block}
+#topProgressBar{height:4px;width:0;background:linear-gradient(90deg,var(--accent),var(--orange))}
+#topProgressLabel{font-size:12px;color:#C7D6EA;padding:5px 14px}
+.phoneFrame{border:2px solid var(--border);border-radius:26px;padding:12px;min-height:300px;background:var(--input)}
+.vBox{border:1px dashed rgba(34,211,238,.5);border-radius:10px;padding:8px;margin:6px 0;cursor:pointer}
+.vBox small{color:var(--accent)}
+.chatMsg{padding:10px 12px;border-radius:14px;margin:8px 0;background:var(--panel2);white-space:pre-wrap;word-break:break-word}
+.chatMsg.me{background:#123B4A}
+html.light .chatMsg.me{background:#D8F2FA}
+.swatchRow{display:flex;gap:10px;margin:10px 0}
+.swatch{width:38px;height:38px;border-radius:50%;border:2px solid transparent;padding:0}
+.swatch.on{border-color:var(--text)}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:5px 12px;font-size:14px;margin:10px 0}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;word-break:break-all}
 </style>
 </head>
 <body>
-<svg class="wave" viewBox="0 0 400 190" preserveAspectRatio="none" aria-hidden="true">
-  <path fill="#f0a22a" opacity=".55" d="M0 78C110 38 220 168 400 58V190H0Z"/>
-  <path fill="#1f5f7a" opacity=".8" d="M0 104C130 68 240 188 400 88V190H0Z"/>
-  <path fill="#fbf6ec" d="M0 132C140 100 250 198 400 120V190H0Z"/>
-</svg>
-<main id="app"></main>
-<style>
-/* ---------- tabs / sub-panels ---------- */
-.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none}
-.tabs::-webkit-scrollbar{display:none}
-.tab{flex:none;padding:10px 16px;border-radius:22px;border:1.5px solid var(--border);background:var(--surface);font-weight:700;font-size:13.5px}
-.tab.on{background:var(--text);color:#fff;border-color:var(--text)}
-.panel{display:none}.panel.on{display:block;animation:fade .3s ease}
-.pagehead{display:flex;align-items:center;gap:12px;margin-bottom:8px}
-.pagehead h2{font-size:27px;flex:1}
-.pagehead .back{width:42px;height:42px;border-radius:50%;border:1px solid var(--border);background:var(--surface);
-  display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(20,40,62,.10)}
-.pagehead .back svg{width:19px;height:19px}
-.subhead{color:var(--muted);font-size:13.5px;margin:-2px 2px 12px}
 
-/* ---------- icon grid ---------- */
-.icon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:12px;margin-top:12px}
-.icon-cell{background:var(--surface);border:2px solid var(--border);border-radius:18px;padding:12px 6px 9px;text-align:center}
-.icon-cell.sel{border-color:var(--accent);box-shadow:0 0 0 3px rgba(217,90,28,.22)}
-.icon-cell img{width:52px;height:52px;object-fit:contain}
-.icon-cell .ph{width:52px;height:52px;margin:0 auto;border-radius:14px;background:linear-gradient(135deg,var(--teal2),var(--gold))}
-.icon-cell span{display:block;font-size:11px;font-weight:600;margin-top:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.icon-cell small{display:block;font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.selicon{display:flex;align-items:center;gap:13px;background:var(--surface2);border:1.5px dashed #e5cf9f;border-radius:16px;padding:12px 14px;margin:8px 0}
-.selicon img{width:48px;height:48px;object-fit:contain}
-.selicon .grow{flex:1;min-width:0}.selicon b{display:block;overflow-wrap:anywhere}.selicon small{color:var(--muted)}
+<div id="topProgress"><div id="topProgressBar"></div><div id="topProgressLabel"></div></div>
 
-/* ---------- account / settings ---------- */
-.profile-card{background:linear-gradient(135deg,#0d2b3d,#0f5a52);color:#fff;border-radius:26px;padding:22px;box-shadow:var(--shadow);margin:14px 0}
-.profile-card .top{display:flex;gap:15px;align-items:center}
-.profile-card .pav{width:72px;height:72px;border-radius:50%;overflow:hidden;border:3px solid rgba(255,255,255,.5);flex:none;background:#dcebf2}
-.profile-card .pav img{width:100%;height:100%;object-fit:cover}
-.profile-card .kicker{color:#7fe3d4;font-size:11px;font-weight:800;letter-spacing:2.4px}
-.profile-card h3{font-size:24px;margin:3px 0}
-.profile-card .sub{color:#cfe6e2;font-size:13.5px;overflow-wrap:anywhere}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:rgba(255,255,255,.13);border-radius:18px;padding:14px 6px;margin-top:18px;text-align:center}
-.stats b{font-size:20px;display:block}.stats span{font-size:12px;color:#cfe6e2}
-.profile-card .acts{display:flex;justify-content:space-between;margin-top:16px}
-.profile-card .acts button{background:none;border:0;color:#fff;font-weight:700;font-size:14px;padding:4px 2px}
-.profile-card .acts button:last-child{color:#7fe3d4}
-.banner{display:flex;align-items:center;gap:14px;background:#f1e8cf;border:1px solid var(--border);border-radius:24px;padding:16px;margin:14px 0;width:100%;text-align:left}
-.banner .pav{width:60px;height:60px;border-radius:50%;overflow:hidden;flex:none;background:#dcebf2}
-.banner .pav img{width:100%;height:100%;object-fit:cover}
-.banner .grow{flex:1;min-width:0}.banner b{font-size:19px;display:block}.banner small{color:#6d5c33;overflow-wrap:anywhere}
+<header id="topbar">
+  <div class="logoTile"><img src="logo.jpg" alt="AppMechanic logo"></div>
+  <div class="grow">
+    <div class="brand">AppMechanic</div>
+    <div class="brandSub">BLACK LABS TECH</div>
+  </div>
+  <span class="chip" id="statusChip">Guest</span>
+</header>
 
-/* ---------- customizations ---------- */
-.theme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:11px;margin:12px 0}
-.theme-cell{border:2.5px solid var(--border);border-radius:18px;padding:10px;background:var(--surface);text-align:left}
-.theme-cell.on{border-color:var(--accent);box-shadow:0 0 0 3px rgba(217,90,28,.2)}
-.theme-cell .swatch{height:46px;border-radius:12px;margin-bottom:8px;border:1px solid rgba(0,0,0,.08)}
-.theme-cell b{font-size:13.5px}
-.colorrow{display:flex;align-items:center;gap:13px;padding:11px 2px;border-bottom:1px solid var(--border)}
-.colorrow:last-child{border-bottom:0}
-.colorrow .grow{flex:1}.colorrow b{display:block;font-size:14.5px}.colorrow small{color:var(--muted);font-size:12.5px}
-.colorrow input[type=color]{width:52px;height:40px;border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:3px}
-.seg{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
-.seg button{padding:10px 15px;border-radius:20px;border:1.5px solid var(--border);background:var(--surface);font-weight:600;font-size:13.5px}
-.seg button.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+<section id="splash">
+  <div class="centerWrap">
+    <div class="logoTile big"><img src="logo.jpg" alt="AppMechanic logo"></div>
+    <h1>AppMechanic</h1>
+    <div class="kicker">BLACK LABS TECH</div>
+    <div class="progressTrack"><div class="progressFill" id="splashBar"></div></div>
+    <p class="muted">Preparing your APK workshop</p>
+  </div>
+</section>
 
-/* ---------- visual editor ---------- */
-.phone{width:min(320px,92%);margin:14px auto;border:11px solid #1b2b3a;border-radius:38px;background:#fff;min-height:420px;
-  padding:14px;box-shadow:0 16px 36px rgba(20,40,62,.25);overflow:hidden}
-.phone .notch{width:96px;height:20px;background:#1b2b3a;border-radius:0 0 13px 13px;margin:-14px auto 12px}
-.ve-box{border:1.5px dashed #b9c9d6;border-radius:12px;padding:10px;margin:7px 0;cursor:pointer;background:#fbfdfe}
-.ve-box.sel{border:2px solid var(--accent);background:#fff6ec}
-.ve-box .ve-tag{font-size:10px;font-weight:800;letter-spacing:1px;color:var(--teal);text-transform:uppercase}
-.ve-box .ve-text{font-size:14px;margin-top:2px;overflow-wrap:anywhere}
+<section id="login">
+  <div class="centerWrap">
+    <div class="logoTile big"><img src="logo.jpg" alt="AppMechanic logo"></div>
+    <h1>AppMechanic</h1>
+    <div class="kicker">BLACK LABS TECH</div>
+    <div class="card loginCard">
+      <h2>Welcome to AppMechanic</h2>
+      <p class="muted">Sign in to back up projects and sync your studio, or continue as guest — the full workshop works on-device.</p>
+      <div style="height:10px"></div>
+      <button class="gBtn" id="googleBtn"><span class="gMark">G</span> Sign in with Google</button>
+      <div class="orRow">or use email</div>
+      <label class="f" for="loginEmail">Email</label>
+      <input id="loginEmail" type="email" autocomplete="email" placeholder="you@example.com">
+      <label class="f" for="loginPw">Password</label>
+      <div class="pwWrap">
+        <input id="loginPw" type="password" autocomplete="current-password" placeholder="Password">
+        <button type="button" id="pwToggle" aria-label="Show password">Show</button>
+      </div>
+      <div style="height:14px"></div>
+      <button class="primary" id="loginBtn" style="width:100%">Log in</button>
+      <div class="linkRow">
+        <button id="createBtn">Create an account</button>
+        <button id="forgotBtn">Forgot password</button>
+      </div>
+    </div>
+    <button id="guestBtn" style="width:100%;border-radius:999px;padding:14px">Not now — Continue as guest</button>
+    <p class="muted" style="margin-top:14px">Your projects and APK files always stay secure on this device.</p>
+  </div>
+</section>
 
-/* ---------- AI chat ---------- */
-.chatlog{display:flex;flex-direction:column;gap:10px;margin:14px 0}
-.bubble{max-width:88%;padding:12px 15px;border-radius:19px;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
-.bubble.me{align-self:flex-end;background:linear-gradient(90deg,#e8581c,#d94a12);color:#fff;border-bottom-right-radius:6px}
-.bubble.ai{align-self:flex-start;background:var(--surface);border:1px solid var(--border);border-bottom-left-radius:6px}
-.bubble.sys{align-self:center;background:#e8f4f8;color:#0d4a5f;font-size:12.5px;text-align:center}
-.chatbar{display:flex;gap:9px;align-items:flex-end}
-.chatbar .field{flex:1;margin:0}
-.chatbar .field textarea{min-height:52px;max-height:130px;padding:14px}
-.chatbar .send{width:52px;height:52px;flex:none;border-radius:50%;border:0;background:linear-gradient(135deg,var(--accent2),var(--accent));
-  color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(217,90,28,.4)}
-.chatbar .send svg{width:22px;height:22px}
+<section id="home"></section>
+<section id="apps"></section>
+<section id="projects"></section>
+<section id="tools"></section>
+<section id="icons"></section>
+<section id="more"></section>
 
-/* ---------- bottom nav ---------- */
-nav#bottomnav{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));z-index:40;
-  display:none;justify-content:center;pointer-events:none;padding:0 10px}
-nav#bottomnav.on{display:flex}
-.navwrap{display:flex;align-items:flex-end;gap:8px;pointer-events:auto;max-width:640px;width:100%;justify-content:center}
-.navgroup{display:flex;background:var(--nav-bg);border:1px solid var(--border);border-radius:30px;padding:6px;
-  box-shadow:0 10px 28px rgba(20,40,62,.18);flex:1;max-width:250px}
-.navgroup button{flex:1;border:0;background:none;border-radius:24px;padding:7px 2px 6px;font-size:11.5px;font-weight:700;color:var(--muted)}
-.navgroup button svg{width:20px;height:20px;display:block;margin:0 auto 2px}
-.navgroup button.on{background:#f7ecd4;color:#8a5a08}
-.centerbtn{width:72px;height:72px;flex:none;border-radius:50%;border:4px solid var(--accent2);background:var(--surface);
-  overflow:hidden;padding:0;box-shadow:0 10px 24px rgba(20,40,62,.30);margin-bottom:2px}
-.centerbtn img{width:100%;height:100%;object-fit:cover}
-body.bar-flat nav#bottomnav{bottom:0;padding:0}
-body.bar-flat .navwrap{max-width:none;background:var(--nav-bg);border-top:1px solid var(--border);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
-body.bar-flat .navgroup{box-shadow:none;border:0;background:none}
-body.bar-float .navgroup{border-radius:20px}
-body.bar-float .centerbtn{border-radius:24px}
-#quickmenu{position:fixed;left:50%;transform:translateX(-50%) translateY(14px);bottom:calc(104px + env(safe-area-inset-bottom));
-  z-index:41;width:min(340px,calc(100% - 40px));opacity:0;pointer-events:none;transition:.22s ease}
-#quickmenu.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
-#quickmenu .card{margin:0;border-radius:24px}
+<nav id="dock"></nav>
+<div id="modalWrap"><div class="modal" id="modalBox"></div></div>
+<div id="toast"></div>
 
-/* ---------- modal / toast / progress ---------- */
-#overlay{position:fixed;inset:0;background:rgba(16,32,47,.55);z-index:60;display:none;align-items:flex-end;justify-content:center}
-#overlay.on{display:flex}
-.sheet{background:var(--bg);width:min(640px,100%);max-height:88vh;overflow:auto;border-radius:28px 28px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));
-  animation:sheetup .3s ease}
-@keyframes sheetup{from{transform:translateY(60px);opacity:0}}
-.sheet h3{font-size:20px;margin-bottom:6px}
-#toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(112px + env(safe-area-inset-bottom));
-  z-index:70;background:#14283e;color:#fff;padding:13px 20px;border-radius:26px;font-size:14px;font-weight:600;
-  box-shadow:0 12px 30px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:.25s;max-width:calc(100% - 40px);text-align:center}
-#toast.on{opacity:1;transform:translateX(-50%)}
-#progresswrap{position:fixed;inset:0;background:rgba(16,32,47,.55);z-index:65;display:none;align-items:center;justify-content:center;padding:24px}
-#progresswrap.on{display:flex}
-.progresscard{background:var(--surface);border-radius:26px;padding:26px 24px;width:min(420px,100%);text-align:center;box-shadow:var(--shadow)}
-.progresscard .spin{width:46px;height:46px;margin:0 auto 14px;border-radius:50%;border:5px solid #f3e2c8;border-top-color:var(--accent);animation:spin .8s linear infinite}
-.progresscard b{font-size:16.5px}
-.progresscard .bar i{transition:width .25s ease}
-.dexrow .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
-.hist{font-size:13.5px;line-height:1.9;color:var(--muted)}
-.hist div{border-bottom:1px solid var(--border);padding:5px 2px;overflow-wrap:anywhere}
-</style>
 <script>
 "use strict";
-/* ================= helpers ================= */
 const $=s=>document.querySelector(s);
-const $$=s=>Array.from(document.querySelectorAll(s));
-function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
-function svgIcon(name){
-  const P={
-    wrench:'<path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/>',
-    puzzle:'<path d="M10 3a2 2 0 0 1 4 0v2h5a2 2 0 0 1 2 2v5h-2a2 2 0 1 0 0 4h2v5a2 2 0 0 1-2 2h-5v-2a2 2 0 1 0-4 0v2H5a2 2 0 0 1-2-2v-5h2a2 2 0 1 0 0-4H3V7a2 2 0 0 1 2-2h5V3z" transform="scale(.92) translate(1 1)"/>',
-    phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.8h3" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>',
-    palette:'<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.9 0-.8-.6-1.3-.6-2.1 0-.9.7-1.5 1.7-1.5H17a4.5 4.5 0 0 0 4.5-4.5C21.5 6.4 17.2 3 12 3z"/><circle cx="7.5" cy="10.5" r="1.4" fill="#fff"/><circle cx="12" cy="7.5" r="1.4" fill="#fff"/><circle cx="16.5" cy="10.5" r="1.4" fill="#fff"/>',
-    bot:'<rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="3.4" r="1.6"/><circle cx="9" cy="13" r="1.5" fill="#fff"/><circle cx="15" cy="13" r="1.5" fill="#fff"/><path d="M9.5 16.5h5" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>',
-    tools:'<path d="M13.5 4.5a4 4 0 0 0-5.3 5L3 14.7V21h6.3l5.2-5.2a4 4 0 0 0 5-5.3l-3 3-2.5-.5-.5-2.5 3-3a4 4 0 0 0-3-3z" transform="scale(.95)"/><path d="M16.5 3.5l4 4-7.5 7.5-4-4z" opacity=".55"/>',
-    lock:'<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="15.5" r="1.8" fill="#fff"/>',
-    image:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.8" fill="#fff"/><path d="M21 16.5l-5-5L7 20.5h14z" fill="#fff" opacity=".85"/>',
-    cloud:'<path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18.2 11 3.8 3.8 0 0 1 17.5 18.5z"/>',
-    search:'<path d="M10.5 3a7.5 7.5 0 1 0 4.6 13.3l5 5 1.9-1.9-5-5A7.5 7.5 0 0 0 10.5 3zm0 2.5a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/>',
-    bell:'<path d="M12 3a6 6 0 0 1 6 6c0 4 1.2 5.6 2.4 7H3.6C4.8 14.6 6 13 6 9a6 6 0 0 1 6-6zm-2.6 15a2.7 2.7 0 0 0 5.2 0z"/>',
-    mic:'<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0h-2.2a4.3 4.3 0 0 1-8.6 0zM11 17.6V21h2v-3.4z"/>',
-    plus:'<path d="M10.8 4h2.4v6.8H20v2.4h-6.8V20h-2.4v-6.8H4v-2.4h6.8z"/>',
-    grid:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
-    folder:'<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h5l2 2.5h8A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>',
-    home:'<path d="M12 3l9 8h-2.5v9h-5v-6h-3v6h-5v-9H3z"/>',
-    gear:'<path d="M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5zm9 3.5l2 1.2-2 3.4-2.3-.7a8 8 0 0 1-1.7 1L16.6 19H13l-.4-2.6a8 8 0 0 1-1.7-1l-2.3.7-2-3.4 2-1.2a8 8 0 0 1 0-2L6.6 8.3l2-3.4 2.3.7a8 8 0 0 1 1.7-1L13 2h3.6l.4 2.6a8 8 0 0 1 1.7 1l2.3-.7 2 3.4-2 1.2a8 8 0 0 1 0 2z" transform="scale(.92) translate(1 1)"/>',
-    mail:'<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M4 7l8 6 8-6" fill="none" stroke="#fff" stroke-width="2"/>',
-    eye:'<path d="M12 5C6 5 2.4 9.6 1.5 12 2.4 14.4 6 19 12 19s9.6-4.6 10.5-7C21.6 9.6 18 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-6.2a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z"/>',
-    chev:'<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
-    back:'<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
-    user:'<circle cx="12" cy="8" r="4"/><path d="M4 20.5c.8-3.8 4-5.5 8-5.5s7.2 1.7 8 5.5z"/>',
-    shield:'<path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/>',
-    key:'<circle cx="8" cy="15.5" r="4.5"/><path d="M11.2 12.3L20 3.5l2.5 2.5-3 3 2.5 2.5-2.5 2.5-3-3-3.3 3.3z" transform="scale(.92)"/>',
-    download:'<path d="M11 3h2v10.2l3.6-3.6L18 11l-6 6-6-6 1.4-1.4L11 13.2zM4.5 19h15v2h-15z"/>',
-    upload:'<path d="M11 13.8V3h2v10.8l3.6-3.6L18 12l-6 6-6-6 1.4-1.4z" transform="rotate(180 12 12)"/><path d="M4.5 19h15v2h-15z"/>',
-    swap:'<path d="M7 4L3.5 7.5 7 11V8.2h9V5.8H7zM17 13l3.5 3.5L17 20v-2.8H8v-2.4h9z"/>',
-    file:'<path d="M6 2.5h8L19 7.5v14H6z"/><path d="M13.5 2.5v5.5H19z" fill="#fff" opacity=".7"/>',
-    sun:'<circle cx="12" cy="12" r="4.2"/><path d="M11 2.5h2v3h-2zM11 18.5h2v3h-2zM2.5 11h3v2h-3zM18.5 11h3v2h-3zM5 4.6l1.4-1.4 2.1 2.1-1.4 1.4zM15.5 17.7l2.1 2.1-1.4 1.4-2.1-2.1zM17.6 3.2L19 4.6l-2.1 2.1-1.4-1.4zM6.9 15.5l1.4 1.4-2.1 2.1L4.8 17.6z"/>',
-    send:'<path d="M3 11.5L21 3l-6.5 18-3.8-7.2zM11.8 12.4l2.3 4.4 3.4-9.6z" fill-rule="evenodd"/>',
-    code:'<path d="M8.5 6.5L3 12l5.5 5.5 1.8-1.8L6.6 12l3.7-3.7zM15.5 6.5L21 12l-5.5 5.5-1.8-1.8 3.7-3.7-3.7-3.7z"/>',
-    doc:'<path d="M6 2.5h8L19 7.5v14H6z"/><path d="M9 12h6M9 15.5h6M9 8.5h3" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>',
-    chart:'<path d="M4 20V10h3.5v10zM10.2 20V4h3.5v16zM16.5 20v-7H20v7z"/>',
-    layers:'<path d="M12 3l10 5-10 5L2 8z"/><path d="M2.8 12.5L12 17l9.2-4.5 1.3 2.5L12 20.5 1.5 15z" opacity=".65"/>',
-    broom:'<path d="M14.5 2.5l2.5 2.5-5.5 5.5-2.5-2.5zM8 9.5l6.5 6.5c-1 2.8-3.5 4.5-7 5l-1-3-2.5 1.5L2.5 16c.5-3.5 2.2-6 5.5-6.5z"/>',
-    bolt:'<path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5z"/>',
-    refresh:'<path d="M12 4a8 8 0 0 1 7.4 5H16l4.5 4.5L25 9h-3.2A10 10 0 1 0 22 15h-2.2A8 8 0 1 1 12 4z" transform="scale(.88) translate(1 1)"/>',
-    trash:'<path d="M9 3.5h6l1 2h4.5v2h-17v-2H8zM5.5 9.5h13L17.5 21h-11z"/>',
-    copy:'<rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5v-3A2 2 0 0 0 13.5 3.5h-8A2 2 0 0 0 3.5 5.5v8a2 2 0 0 0 2 2h3z"/>',
-    save:'<path d="M5 3h11l5 5v13H5z"/><rect x="8" y="3" width="8" height="6" fill="#fff" opacity=".8"/><rect x="8" y="14" width="8" height="7" fill="#fff" opacity=".8"/>',
-    play:'<path d="M7 4.5l13 7.5-13 7.5z"/>',
-    check:'<path d="M9.5 16.2L4.8 11.5 3 13.3l6.5 6.5L21 8.3 19.2 6.5z"/>',
-    x:'<path d="M6.4 5L12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4L12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z"/>',
-    tag:'<path d="M3.5 3.5H12L20.5 12 12 20.5 3.5 12z"/><circle cx="8" cy="8" r="1.8" fill="#fff"/>',
-    info:'<circle cx="12" cy="12" r="9.5"/><rect x="11" y="10.5" width="2" height="6.5" fill="#fff"/><circle cx="12" cy="7.4" r="1.4" fill="#fff"/>',
-    chip:'<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 2.5h2V7h-2zM14 2.5h2V7h-2zM10 17h2v4.5h-2zM14 17h2v4.5h-2zM2.5 10H7v2H2.5zM2.5 14H7v2H2.5zM17 10h4.5v2H17zM17 14h4.5v2H17z"/>'
-  };
-  const s=document.createElementNS("http://www.w3.org/2000/svg","svg");
-  s.setAttribute("viewBox","0 0 24 24");s.setAttribute("fill","currentColor");s.setAttribute("aria-hidden","true");
-  s.innerHTML=P[name]||P.grid; /* static icon paths only, never user data */
-  return s;
-}
-function googleG(){
-  const s=document.createElementNS("http://www.w3.org/2000/svg","svg");
-  s.setAttribute("viewBox","0 0 48 48");s.setAttribute("width","20");s.setAttribute("height","20");s.setAttribute("aria-hidden","true");
-  s.innerHTML='<path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/>'
-    +'<path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>'
-    +'<path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/>'
-    +'<path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/>';
-  return s;
-}
-function hasNative(){return typeof Native!=="undefined"&&Native!==null}
+const hasNative=()=>typeof Native!=="undefined";
 function nativeCall(name){
   const args=Array.prototype.slice.call(arguments,1);
-  if(!hasNative()||typeof Native[name]!=="function"){
-    toast("Native bridge unavailable in browser preview");return null;
-  }
-  try{return Native[name].apply(Native,args)}
-  catch(e){fail(String(e&&e.message||e));return null}
+  if(!hasNative()||typeof Native[name]!=="function"){toast("Native bridge unavailable in browser preview");return null;}
+  try{return Native[name].apply(Native,args);}catch(e){toast(String(e));return null;}
 }
-function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
-function storeJSON(k,fb){try{const v=localStorage.getItem(k);return v?JSON.parse(v):fb}catch(e){return fb}}
-
-/* ================= state ================= */
-let S={
-  counts:{apks:0,projects:0,patches:0,icons:0,backups:0,builds:0},
-  projects:[],history:[],build:{version:"",branch:"",sha:"",time:""},
-  packs:[],currentApk:null,hasSigned:false
+function el(tag,cls,text){
+  const n=document.createElement(tag);
+  if(cls)n.className=cls;
+  if(text!=null)n.textContent=text;
+  return n;
+}
+const ICONS={
+  home:'<path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/>',
+  phone:'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+  wrench:'<path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/>',
+  dots:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  edit:'<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M13.5 6.5l3 3"/>',
+  puzzle:'<path d="M9 4h4v3a2 2 0 1 0 4 0h3v4h-3a2 2 0 1 0 0 4h3v5h-4v-3a2 2 0 1 0-4 0v3H8v-5H5v-4h3a2 2 0 1 0 0-4H5V4h4z"/>',
+  code:'<path d="M8 6 3 12l5 6M16 6l5 6-5 6"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/>',
+  grid:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  layout:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/>',
+  bot:'<rect x="5" y="9" width="14" height="10" rx="2"/><path d="M12 9V5M8 5h8"/><circle cx="9.5" cy="14" r=".6"/><circle cx="14.5" cy="14" r=".6"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  cloud:'<path d="M7 18a4 4 0 1 1 .6-7.96A5.5 5.5 0 0 1 18.3 12 3.5 3.5 0 0 1 17.5 18z"/>',
+  palette:'<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="15.5" cy="10" r="1"/>',
+  download:'<path d="M12 4v11m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/>',
+  upload:'<path d="M12 15V4m0 0 4 4m-4-4L8 8"/><path d="M4 19h16"/>',
+  shield:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/>',
+  chev:'<path d="m9 5 7 7-7 7"/>',
+  eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  box:'<path d="M12 3 4 7v10l8 4 8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
 };
-let allApps=[],allIcons=[],selectedIcon=null,selectedDex=null,currentScreen="splash",toolsTab="quick";
-function session(){return storeJSON("am_session",null)}
-function displayName(){const s=session();return (s&&s.name)||"Guest"}
-function displayEmail(){const s=session();return (s&&s.email)||"Local guest studio"}
-
-/* ================= toast / modal / progress ================= */
-let toastTimer=null;
-function toast(text){
-  let t=$("#toast");
-  if(!t){t=el("div");t.id="toast";document.body.appendChild(t)}
-  t.textContent=text;t.classList.add("on");
-  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("on"),3200);
+function svgIcon(name){
+  const s=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  s.setAttribute("viewBox","0 0 24 24");s.setAttribute("class","ic");
+  s.innerHTML=ICONS[name]||ICONS.box;
+  return s;
 }
-function closeModal(){const o=$("#overlay");if(o)o.classList.remove("on")}
+let toastTimer=null;
+function toast(msg){
+  const t=$("#toast");t.textContent=String(msg);t.className="on";
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.className="";},4200);
+}
+window.fail=function(msg){hideProgress();toast(msg);};
+window.showResult=function(msg){hideProgress();toast(msg);refreshState();};
+window.progress=function(pct,label){
+  const w=$("#topProgress");w.className="on";
+  $("#topProgressBar").style.width=Math.max(0,Math.min(100,pct))+"%";
+  $("#topProgressLabel").textContent=label||"Working";
+  if(pct>=100)setTimeout(hideProgress,600);
+};
+function hideProgress(){$("#topProgress").className="";}
+/* modal */
+let modalOpen=false;
 function openModal(title,bodyNode,buttons){
-  let o=$("#overlay");
-  if(!o){o=el("div");o.id="overlay";o.addEventListener("click",e=>{if(e.target===o)closeModal()});document.body.appendChild(o)}
-  o.replaceChildren();
-  const sheet=el("div","sheet");
-  sheet.appendChild(el("h3",null,title));
-  if(bodyNode)sheet.appendChild(bodyNode);
-  const row=el("div","btnrow");row.style.marginTop="14px";
+  const box=$("#modalBox");box.replaceChildren();
+  box.appendChild(el("h2",null,title));
+  if(bodyNode)box.appendChild(bodyNode);
+  const row=el("div","btnrow");
   (buttons||[{label:"Close"}]).forEach(b=>{
-    const btn=el("button","btn "+(b.cls||"ghost"),b.label);
-    if(b.id)btn.id=b.id;
-    if(b.disabled)btn.disabled=true;
-    btn.addEventListener("click",()=>{if(b.onClick)b.onClick();if(!b.keepOpen)closeModal()});
+    const btn=el("button",b.cls||"",b.label);
+    btn.addEventListener("click",()=>{if(b.onClick)b.onClick();if(!b.keep)closeModal();});
     row.appendChild(btn);
   });
-  sheet.appendChild(row);o.appendChild(sheet);o.classList.add("on");
-  return sheet;
+  box.appendChild(row);
+  $("#modalWrap").className="on";modalOpen=true;
 }
-function showTextModal(title,text,cls){
-  const pre=el("pre","out "+(cls||""));pre.textContent=text==null?"":String(text);
-  openModal(title,pre,[{label:"Close",cls:"go"}]);
-}
-window.progress=function(pct,label){
-  let w=$("#progresswrap");
-  if(!w){
-    w=el("div");w.id="progresswrap";
-    const c=el("div","progresscard");
-    c.appendChild(el("div","spin"));
-    const b=el("b",null,"Working...");b.id="progressLabel";c.appendChild(b);
-    const bar=el("div","bar");const fill=el("i");fill.id="progressFill";bar.appendChild(fill);c.appendChild(bar);
-    const p=el("p","muted","");p.id="progressPct";c.appendChild(p);
-    w.appendChild(c);document.body.appendChild(w);
+function closeModal(){$("#modalWrap").className="";modalOpen=false;}
+$("#modalWrap").addEventListener("click",e=>{if(e.target.id==="modalWrap")closeModal();});
+/* state */
+let S={counts:{},projects:[],history:[],build:{},packs:[],currentApk:null,hasSigned:false};
+let session=null;
+try{session=JSON.parse(localStorage.getItem("am_session")||"null");}catch(e){session=null;}
+let selectedIcon=null; /* {pack,entry,name} */
+function refreshState(){
+  if(hasNative()){
+    try{S=JSON.parse(Native.state());}catch(e){}
   }
-  const n=Math.max(0,Math.min(100,Number(pct)||0));
-  $("#progressLabel").textContent=label||"Working...";
-  $("#progressFill").style.width=n+"%";
-  $("#progressPct").textContent=Math.round(n)+"%";
-  w.classList.toggle("on",n<100);
-  if(n>=100)setTimeout(()=>w.classList.remove("on"),450);
-};
-window.fail=function(msg){
-  progress(100,"");
-  const w=$("#progresswrap");if(w)w.classList.remove("on");
-  const body=el("div");
-  const m=el("div","msg err on");m.textContent=String(msg==null?"Something went wrong.":msg);body.appendChild(m);
-  openModal("Something went wrong",body,[{label:"OK",cls:"go"}]);
-};
-window.showResult=function(text){
-  progress(100,"Done");
-  const w=$("#progresswrap");if(w)w.classList.remove("on");
-  showTextModal("Result",text);
-  refreshState();
-};
-
-/* ================= theme ================= */
-const THEMES={
-  Light:{bg:"#fbf6ec",surface:"#ffffff",surface2:"#fffaf0",text:"#14283e",muted:"#6b7280",accent:"#d95a1c",teal:"#127c9c",border:"#eadfc9",nav:"rgba(255,255,255,.96)",sw:"linear-gradient(135deg,#fbf6ec,#f0a22a)"},
-  Dark:{bg:"#141a22",surface:"#1e2733",surface2:"#232f3e",text:"#eef3f8",muted:"#9fb0c0",accent:"#f07b24",teal:"#27b6c4",border:"#33414f",nav:"rgba(30,39,51,.96)",sw:"linear-gradient(135deg,#141a22,#33414f)"},
-  AMOLED:{bg:"#000000",surface:"#0d0d0f",surface2:"#141416",text:"#f5f5f5",muted:"#9a9a9a",accent:"#ff7a1a",teal:"#19c2d8",border:"#26262a",nav:"rgba(13,13,15,.97)",sw:"linear-gradient(135deg,#000,#26262a)"},
-  Aurora:{bg:"#e9f7f1",surface:"#ffffff",surface2:"#f2fbf6",text:"#10352e",muted:"#5d7a72",accent:"#0e9f6e",teal:"#7c5cd6",border:"#cdeadd",nav:"rgba(255,255,255,.95)",sw:"linear-gradient(135deg,#7fe3d4,#7c5cd6)"},
-  Candy:{bg:"#fff0f6",surface:"#ffffff",surface2:"#fff7fb",text:"#4a1530",muted:"#9a6a80",accent:"#e6498c",teal:"#38b6c9",border:"#f6d3e2",nav:"rgba(255,255,255,.95)",sw:"linear-gradient(135deg,#ffb3d1,#8be3f0)"},
-  Midnight:{bg:"#0d1226",surface:"#171f3d",surface2:"#1d2750",text:"#e8ecff",muted:"#9aa6d6",accent:"#ffb020",teal:"#4d7cff",border:"#2c3866",nav:"rgba(23,31,61,.96)",sw:"linear-gradient(135deg,#0d1226,#4d7cff)"},
-  Ocean:{bg:"#e8f4f8",surface:"#ffffff",surface2:"#f2fafc",text:"#0b3040",muted:"#5b7d8c",accent:"#f07b24",teal:"#127c9c",border:"#c4e0ea",nav:"rgba(255,255,255,.95)",sw:"linear-gradient(135deg,#27b6c4,#127c9c)"},
-  Sunset:{bg:"#fff3e6",surface:"#ffffff",surface2:"#fffaf2",text:"#40200f",muted:"#96755c",accent:"#d94a12",teal:"#b3541e",border:"#f2d8ba",nav:"rgba(255,255,255,.95)",sw:"linear-gradient(135deg,#f0a22a,#d94a12)"},
-  Neon:{bg:"#0a0f14",surface:"#101a22",surface2:"#14222e",text:"#e6fff5",muted:"#7fa8a0",accent:"#39ff88",teal:"#00d5ff",border:"#1e3a44",nav:"rgba(16,26,34,.96)",sw:"linear-gradient(135deg,#39ff88,#00d5ff)"},
-  Glass:{bg:"#eef2f5",surface:"rgba(255,255,255,.78)",surface2:"rgba(255,255,255,.6)",text:"#1b2b3a",muted:"#63707c",accent:"#d95a1c",teal:"#127c9c",border:"rgba(180,200,214,.7)",nav:"rgba(255,255,255,.82)",sw:"linear-gradient(135deg,#ffffff,#bcd6e4)"},
-  Minimal:{bg:"#fafafa",surface:"#ffffff",surface2:"#f5f5f5",text:"#1a1a1a",muted:"#777777",accent:"#1a1a1a",teal:"#555555",border:"#e4e4e4",nav:"rgba(255,255,255,.97)",sw:"linear-gradient(135deg,#ffffff,#d9d9d9)"}
-};
-const FONTS={
-  System:'-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif',
-  Rounded:'ui-rounded,"SF Pro Rounded","Segoe UI",Roboto,sans-serif',
-  Serif:'Georgia,"Times New Roman",serif',
-  Mono:'ui-monospace,Menlo,Consolas,monospace'
-};
-function themeState(){return Object.assign({preset:"Light",accent:"",bg:"",text:"",font:"System",bar:"pill"},storeJSON("am_theme",{}))}
-function applyTheme(){
-  const t=themeState(),p=THEMES[t.preset]||THEMES.Light,r=document.documentElement.style;
-  r.setProperty("--bg",t.bg||p.bg);r.setProperty("--surface",p.surface);r.setProperty("--surface2",p.surface2);
-  r.setProperty("--text",t.text||p.text);r.setProperty("--muted",p.muted);
-  r.setProperty("--accent",t.accent||p.accent);r.setProperty("--teal",p.teal);
-  r.setProperty("--border",p.border);r.setProperty("--nav-bg",p.nav);
-  r.setProperty("--font",FONTS[t.font]||FONTS.System);
-  document.documentElement.setAttribute("data-theme",t.preset.toLowerCase());
-  document.body.classList.remove("bar-pill","bar-float","bar-flat");
-  document.body.classList.add("bar-"+(t.bar||"pill"));
+  renderChrome();renderHome();renderProjects();renderIconsHead();renderMore();
+  if(toolsBuilt)fillQuickEdit(false);
 }
-function saveTheme(patch){const t=Object.assign(themeState(),patch);store("am_theme",JSON.stringify(t));applyTheme();return t}
-</script>
-<script>
-/* ================= shared builders ================= */
-const FEATURES=[
-  ["Quick Edit","wrench","#d95a1c","tools:quick"],["APK Patches","puzzle","#127c9c","tools:recipes"],
-  ["Installed Apps","phone","#2e7d5b","apps"],["Visual Editor","palette","#c24a7c","tools:visual"],
-  ["AI Assistant","bot","#6a5acd","ai"],["APK Tools","tools","#b3541e","tools:inspect"],
-  ["Build & Sign","lock","#8a6408","settings"],["Icon Packs","image","#1f8a9c","icons"],
-  ["Backup & Restore","cloud","#3d6fb4","settings"]
-];
-function logoImg(cls){const i=el("img",cls||"");i.src="logo.jpg";i.alt="AppMechanic logo";return i}
-function brandBlock(small){
-  const wrap=el("div");
-  const logo=el("div","logo"+(small?" sm":""));logo.appendChild(logoImg());wrap.appendChild(logo);
-  wrap.appendChild(el("h1","brand-title","AppMechanic"));
-  wrap.appendChild(el("div","brand-sub","Black Labs Tech"));
-  const pills=el("div","pills");
-  FEATURES.forEach(function(f,i){
-    const s=el("span");s.style.animationDelay=(0.55+i*0.11)+"s";
-    const ic=svgIcon(f[1]);ic.style.color=f[2];s.appendChild(ic);
-    s.appendChild(document.createTextNode(f[0]));
-    pills.appendChild(s);
-  });
-  wrap.appendChild(pills);
-  return wrap;
+window.refreshState=refreshState;
+function renderChrome(){
+  const chip=$("#statusChip");
+  if(session&&(session.name||session.email))chip.textContent=session.name||session.email;
+  else if(S.currentApk)chip.textContent=S.currentApk.name;
+  else chip.textContent="Guest";
 }
-function badge(){return el("div","badge","BLACK LABS TECH")}
-function field(id,type,placeholder,iconName,value){
-  const f=el("div","field");
-  if(iconName){const ic=svgIcon(iconName);ic.setAttribute("class","fic");f.appendChild(ic)}
-  const inp=el("input");inp.id=id;inp.type=type||"text";inp.placeholder=placeholder||"";
-  if(value!=null)inp.value=value;
-  inp.setAttribute("autocomplete","off");
-  f.appendChild(inp);
-  return f;
-}
-function labeledField(labelText,fieldNode){
-  const wrap=el("div");
-  wrap.appendChild(el("label","lbl",labelText));
-  wrap.appendChild(fieldNode);
-  return wrap;
-}
-function btn(label,cls,iconName,onClick){
-  const b=el("button","btn "+(cls||""),null);
-  if(iconName)b.appendChild(svgIcon(iconName));
-  b.appendChild(document.createTextNode(label));
-  if(onClick)b.addEventListener("click",onClick);
-  return b;
-}
-function rowItem(iconName,color,title,sub,onClick,warm){
-  const r=el("button","row");
-  const tile=el("div","tile"+(warm?" warm":""));
-  if(!warm&&color)tile.style.background=color;
-  tile.appendChild(svgIcon(iconName));r.appendChild(tile);
-  const g=el("div","grow");g.appendChild(el("b",null,title));
-  if(sub)g.appendChild(el("small",null,sub));
-  r.appendChild(g);
-  const ch=el("span","chev");ch.appendChild(svgIcon("chev"));r.appendChild(ch);
-  if(onClick)r.addEventListener("click",onClick);
-  return r;
-}
-function pageHead(title,sub,backTo){
-  const wrap=el("div");
-  const h=el("div","pagehead");
-  if(backTo){
-    const b=el("button","back");b.setAttribute("aria-label","Back");b.appendChild(svgIcon("back"));
-    b.addEventListener("click",()=>show(backTo));h.appendChild(b);
-  }
-  h.appendChild(el("h2",null,title));
-  wrap.appendChild(h);
-  if(sub)wrap.appendChild(el("p","subhead",sub));
-  return wrap;
-}
-function emptyBox(iconName,text){
-  const e=el("div","empty");e.appendChild(svgIcon(iconName));
-  e.appendChild(el("div",null,text));return e;
-}
-
-/* ================= navigation ================= */
-const NAV_SCREENS=["home","apps","projects","tools","icons","settings","account","custom","ai"];
+/* navigation */
+let current="splash";
 function show(id){
-  if(id.indexOf("tools:")===0){toolsTab=id.slice(6);id="tools"}
-  currentScreen=id;
-  $$("section.screen").forEach(s=>s.classList.toggle("on",s.id==="screen-"+id));
-  const nav=$("#bottomnav");
-  if(nav)nav.classList.toggle("on",NAV_SCREENS.indexOf(id)>=0);
-  $$("#bottomnav [data-nav]").forEach(b=>{
-    const target=b.getAttribute("data-nav");
-    b.classList.toggle("on",target===id||(id==="account"&&target==="settings")||(id==="custom"&&target==="settings")||(id==="ai"&&target==="tools"));
+  current=id;
+  document.querySelectorAll("section").forEach(s=>s.classList.toggle("active",s.id===id));
+  const inApp=["home","apps","projects","tools","icons","more"].indexOf(id)>=0;
+  $("#topbar").className=inApp?"on":"";
+  $("#dock").className=inApp?"on":"";
+  document.querySelectorAll(".dockBtn").forEach(b=>{
+    b.classList.toggle("on",b.dataset.screen===id);
   });
-  const qm=$("#quickmenu");if(qm)qm.classList.remove("on");
   window.scrollTo(0,0);
   if(id==="apps")loadApps();
-  if(id==="icons")loadIcons(currentIconQuery());
-  if(id==="tools")setToolsTab(toolsTab);
-  if(id==="home"||id==="projects"||id==="settings"||id==="account")refreshState();
+  if(id==="tools"&&!toolsBuilt)buildTools();
+  if(id==="icons")searchIcons();
 }
-function enterStudio(guest){
-  if(guest&&!session())store("am_session",JSON.stringify({mode:"guest",name:"Guest",email:""}));
-  refreshState();show("home");
-  toast(guest?"Welcome to your local studio":"Welcome back");
-}
-
-/* ================= splash ================= */
-function buildSplash(){
-  const s=el("section","screen center on");s.id="screen-splash";
-  s.appendChild(brandBlock(false));
-  const card=el("div","card glow glass");
-  const row=el("div","loadrow");
-  const ic=svgIcon("tools");ic.style.width="42px";ic.style.height="42px";ic.style.color="#d95a1c";ic.style.flex="none";
-  row.appendChild(ic);
-  const g=el("div","grow");
-  g.appendChild(el("b",null,"Preparing your APK workshop..."));
-  g.appendChild(el("div","muted","Loading tools, patches & customizations"));
-  const bar=el("div","bar anim");bar.appendChild(el("i"));g.appendChild(bar);
-  row.appendChild(g);
-  const apk=svgIcon("file");apk.style.width="38px";apk.style.height="38px";apk.style.color="#127c9c";apk.style.flex="none";
-  row.appendChild(apk);
-  card.appendChild(row);s.appendChild(card);
-  s.appendChild(badge());
-  return s;
-}
-
-/* ================= login ================= */
-function firebaseNotice(box){
-  box.className="msg warn on";
-  box.textContent="Online sign-in is not available in this build: no Firebase configuration (google-services.json) was included, so Google and email login cannot complete. Nothing was signed in. Guest / local mode below works fully — your projects and APK files stay on this device.";
-}
-function buildLogin(){
-  const s=el("section","screen center");s.id="screen-login";
-  s.appendChild(brandBlock(true));
-  const card=el("div","card glow");
-  card.appendChild(el("h2",null,"Welcome to AppMechanic"));
-  const sub=el("p","muted","Sign in to backup projects, sync patches, and access your studio.");
-  sub.style.margin="7px 0 14px";card.appendChild(sub);
-  const notice=el("div","msg");notice.id="loginNotice";card.appendChild(notice);
-
-  const gBtn=el("button","btn");
-  gBtn.appendChild(googleG());
-  gBtn.appendChild(document.createTextNode("Sign in with Google"));
-  gBtn.addEventListener("click",()=>firebaseNotice(notice));
-  card.appendChild(gBtn);
-
-  card.appendChild(el("div","or","or use email"));
-  card.appendChild(field("loginEmail","email","Email","mail"));
-  const pwField=field("loginPassword","password","Password","lock");
-  const eye=el("button","eye");eye.type="button";eye.setAttribute("aria-label","Show password");
-  eye.appendChild(svgIcon("eye"));
-  eye.addEventListener("click",()=>{
-    const inp=$("#loginPassword");
-    inp.type=inp.type==="password"?"text":"password";
+window.__back=function(){
+  if(modalOpen){closeModal();return;}
+  if(current!=="home"&&current!=="login"&&current!=="splash")show("home");
+};
+function buildDock(){
+  const dock=$("#dock");dock.replaceChildren();
+  [["home","Home","home"],["apps","Apps","phone"]].forEach(x=>{
+    const b=el("button","dockBtn");b.dataset.screen=x[0];
+    b.appendChild(svgIcon(x[2]));b.appendChild(el("span",null,x[1]));b.appendChild(el("span","dot"));
+    b.addEventListener("click",()=>show(x[0]));dock.appendChild(b);
   });
-  pwField.appendChild(eye);
-  card.appendChild(pwField);
-
-  const loginBtn=btn("Log in","go",null,()=>{
-    const email=($("#loginEmail").value||"").trim();
-    if(!email||!$("#loginPassword").value){
-      notice.className="msg err on";
-      notice.textContent="Enter your email and password first — or continue as guest to use the full local studio.";
-      return;
-    }
-    firebaseNotice(notice);
+  const c=el("button");c.id="dockCenter";c.setAttribute("aria-label","Quick actions");
+  c.appendChild(svgIcon("wrench"));
+  c.addEventListener("click",()=>{
+    const body=el("div");
+    body.appendChild(el("p","muted","Start something in the workshop."));
+    openModal("Quick actions",body,[
+      {label:"Import APK",cls:"primary",onClick:()=>nativeCall("pickApk")},
+      {label:"Import icon pack",onClick:()=>nativeCall("pickPack")},
+      {label:"Save project",onClick:()=>show("projects")},
+      {label:"Cancel"}
+    ]);
   });
-  card.appendChild(loginBtn);
-
-  const links=el("div","links");
-  const create=el("a",null,"Create an account");create.href="#";
-  create.addEventListener("click",e=>{e.preventDefault();firebaseNotice(notice)});
-  const forgot=el("a",null,"Forgot password");forgot.href="#";
-  forgot.addEventListener("click",e=>{e.preventDefault();firebaseNotice(notice)});
-  links.appendChild(create);links.appendChild(forgot);
-  card.appendChild(links);
-  s.appendChild(card);
-
-  s.appendChild(btn("Not now or Continue as guest","pill ghost",null,()=>enterStudio(true)));
-  const foot=el("p","muted","Your projects and APK files always stay secure on this device.");
-  foot.style.marginTop="14px";s.appendChild(foot);
-  s.appendChild(badge());
-  return s;
+  dock.appendChild(c);
+  [["tools","Tools","wrench"],["more","More","dots"]].forEach(x=>{
+    const b=el("button","dockBtn");b.dataset.screen=x[0];
+    b.appendChild(svgIcon(x[2]));b.appendChild(el("span",null,x[1]));b.appendChild(el("span","dot"));
+    b.addEventListener("click",()=>show(x[0]));dock.appendChild(b);
+  });
 }
-
-/* ================= home ================= */
-const PINNED=[
-  ["Add APK","plus","#e8581c",()=>nativeCall("pickApk")],
-  ["Quick Edit","wrench","#127c9c",()=>show("tools:quick")],
-  ["Patches","puzzle","#2e9e6b",()=>show("tools:recipes")],
-  ["Icons","image","#3d6fb4",()=>show("icons")],
-  ["Inspector","search","#8a6408",()=>show("tools:inspect")],
-  ["Projects","folder","#c24a7c",()=>show("projects")],
-  ["Backup","cloud","#6a5acd",()=>show("settings")],
-  ["Themes","sun","#e6498c",()=>show("custom")]
-];
-const FILTERS=["All","APKs","Projects","Patches","Icons","Backups","Builds"];
-let homeFilter="All";
-function buildHome(){
-  const s=el("section","screen");s.id="screen-home";
-
-  const hdr=el("div","hdr");
-  hdr.appendChild(logoImg("logoimg"));
-  const ttl=el("div","ttl");
-  ttl.appendChild(el("b",null,"AppMechanic"));
-  ttl.appendChild(el("span",null,"Black Labs Tech"));
-  hdr.appendChild(ttl);
-  const searchBtn=el("button","iconbtn");searchBtn.setAttribute("aria-label","Search");
-  searchBtn.appendChild(svgIcon("search"));
-  searchBtn.addEventListener("click",()=>{const i=$("#homeSearch");if(i)i.focus()});
-  hdr.appendChild(searchBtn);
-  const bell=el("button","iconbtn");bell.setAttribute("aria-label","Notifications");
-  bell.appendChild(svgIcon("bell"));bell.appendChild(el("span","dot"));
-  bell.addEventListener("click",()=>showHistory());
-  hdr.appendChild(bell);
-  const av=el("button","avatar");av.setAttribute("aria-label","Account");
-  av.appendChild(logoImg());av.addEventListener("click",()=>show("account"));
-  hdr.appendChild(av);
-  s.appendChild(hdr);
-
-  const sb=el("div","searchbar");
-  sb.appendChild(svgIcon("search"));
-  const inp=el("input");inp.id="homeSearch";inp.placeholder="Search apps, APKs, patches, icons...";
-  inp.addEventListener("keydown",e=>{
-    if(e.key!=="Enter")return;
-    const q=inp.value.trim();if(!q)return;
-    const iq=$("#iconQuery");if(iq)iq.value=q;
-    show("icons");
-  });
-  sb.appendChild(inp);
-  const mic=el("button","mic");mic.setAttribute("aria-label","Voice search");mic.appendChild(svgIcon("mic"));
-  mic.addEventListener("click",()=>toast("Voice search is not available in this build"));
-  sb.appendChild(mic);
-  s.appendChild(sb);
-
-  const pinnedHead=el("div","secttl");
-  pinnedHead.appendChild(el("h2",null,"Pinned"));
-  const edit=el("button",null,"Edit");
-  edit.addEventListener("click",()=>show("custom"));
-  pinnedHead.appendChild(edit);
-  s.appendChild(pinnedHead);
-
-  const pinGrid=el("div","pin-grid");
-  PINNED.forEach(function(p){
-    const b=el("button","pin");
-    const sq=el("div","sq");sq.style.background=p[2];sq.appendChild(svgIcon(p[1]));
-    b.appendChild(sq);b.appendChild(el("span",null,p[0]));
-    b.addEventListener("click",p[3]);
-    pinGrid.appendChild(b);
-  });
-  s.appendChild(pinGrid);
-
-  const chips=el("div","chips");chips.id="homeChips";
-  FILTERS.forEach(function(f){
-    const c=el("button","chip"+(f===homeFilter?" on":""),f+" ("+filterCount(f)+")");
-    c.setAttribute("data-filter",f);
-    c.addEventListener("click",()=>{homeFilter=f;renderHomeDynamic()});
-    chips.appendChild(c);
-  });
-  s.appendChild(chips);
-
-  const ws=el("div","card ws-card");ws.id="workspaceCard";s.appendChild(ws);
-
-  const featHead=el("div","secttl");featHead.appendChild(el("h2",null,"Workshop"));
-  s.appendChild(featHead);
-  const featGrid=el("div","feat-grid");featGrid.id="featureGrid";
-  const blurbs={
-    "Quick Edit":"Rename, reversion, re-icon and edit manifest values with an exact diff.",
-    "APK Patches":"Your own patch recipes for APKs you own, applied with approval.",
-    "Installed Apps":"Browse apps on this device and inspect their packages.",
-    "Visual Editor":"Preview and tweak layout XML in a phone frame.",
-    "AI Assistant":"Project-aware help from your own AI endpoint.",
-    "APK Tools":"Inspector, DEX browser and signing tools.",
-    "Build & Sign":"Repack, zipalign, sign and verify, then export or install.",
-    "Icon Packs":"Search imported icon packs and apply icons to APKs.",
-    "Backup & Restore":"Encrypted local backups of projects and settings."
-  };
-  FEATURES.forEach(function(f){
-    const b=el("button","feat");
-    const ic=el("div","ic");ic.style.background=f[2];ic.appendChild(svgIcon(f[1]));b.appendChild(ic);
-    b.appendChild(el("b",null,f[0]));
-    b.appendChild(el("span",null,blurbs[f[0]]||""));
-    b.appendChild(el("span","tag","Open"));
-    b.addEventListener("click",()=>show(f[3]));
-    featGrid.appendChild(b);
-  });
-  s.appendChild(featGrid);
-
-  const cur=el("div");cur.id="currentApkCard";s.appendChild(cur);
-  return s;
+/* ---------- HOME ---------- */
+function toolCard(icon,title,sub,fn){
+  const b=el("button","tool");
+  b.appendChild(svgIcon(icon));
+  b.appendChild(el("b",null,title));
+  b.appendChild(el("small",null,sub));
+  b.addEventListener("click",fn);
+  return b;
 }
-function filterCount(f){
-  const c=S.counts||{};
-  return {All:(c.apks||0)+(c.projects||0)+(c.patches||0)+(c.icons||0)+(c.backups||0)+(c.builds||0),
-    APKs:c.apks||0,Projects:c.projects||0,Patches:c.patches||0,Icons:c.icons||0,
-    Backups:c.backups||0,Builds:c.builds||0}[f]||0;
-}
-function renderHomeDynamic(){
-  $$("#homeChips .chip").forEach(c=>{
-    const f=c.getAttribute("data-filter");
-    c.classList.toggle("on",f===homeFilter);
-    c.textContent=f+" ("+filterCount(f)+")";
-  });
-  const ws=$("#workspaceCard");
-  if(ws){
-    ws.replaceChildren();
-    ws.appendChild(el("h3",null,"My Workspace"));
-    ws.appendChild(el("div","muted","Live counts from this device. Tap a tile to open it."));
-    const grid=el("div","ws-grid");
-    const cells=[
-      ["APKs","file","#e8581c",S.counts.apks,()=>nativeCall("pickApk")],
-      ["Projects","folder","#c24a7c",S.counts.projects,()=>show("projects")],
-      ["Patches","puzzle","#2e9e6b",S.counts.patches,()=>show("tools:recipes")],
-      ["Icons","image","#3d6fb4",S.counts.icons,()=>show("icons")],
-      ["Backups","cloud","#6a5acd",S.counts.backups,()=>show("settings")],
-      ["Builds","lock","#8a6408",S.counts.builds,()=>show("settings")]
-    ];
-    cells.forEach(function(c){
-      const cell=el("button","ws-cell");cell.style.border="1px solid var(--border)";cell.style.cursor="pointer";
-      const ic=el("div","ic");ic.style.background=c[2];ic.appendChild(svgIcon(c[1]));cell.appendChild(ic);
-      cell.appendChild(el("b",null,String(c[3]==null?0:c[3])));
-      cell.appendChild(el("span",null,c[0]));
-      cell.addEventListener("click",c[4]);
-      grid.appendChild(cell);
-    });
-    ws.appendChild(grid);
-  }
-  const cur=$("#currentApkCard");
-  if(cur){
-    cur.replaceChildren();
-    if(S.currentApk){
-      const card=el("div","card glow");
-      card.appendChild(el("h3",null,"Current APK"));
-      card.appendChild(apkSummary(S.currentApk));
-      const row=el("div","btnrow");
-      row.appendChild(btn("Quick Edit","go","wrench",()=>show("tools:quick")));
-      row.appendChild(btn("Inspect","","search",()=>show("tools:inspect")));
-      card.appendChild(row);
-      cur.appendChild(card);
-    }else{
-      cur.appendChild(rowItem("plus","#e8581c","Import an APK","Pick an APK you own to inspect, edit, patch and re-sign",
-        ()=>nativeCall("pickApk")));
-    }
-  }
-}
-function apkSummary(a){
-  const dl=el("dl","kv");
-  [["Name",a.name],["Package",a["package"]],["Version",(a.version||"")+(a.versionCode!=null?" ("+a.versionCode+")":"")],
-   ["minSdk / targetSdk",(a.minSdk==null?"?":a.minSdk)+" / "+(a.targetSdk==null?"?":a.targetSdk)],
-   ["Permissions",(a.permissions||[]).length],["Components",(a.components||[]).length]
-  ].forEach(function(pair){
-    dl.appendChild(el("dt",null,pair[0]));
-    dl.appendChild(el("dd",null,pair[1]==null||pair[1]===""?"—":String(pair[1])));
-  });
-  return dl;
-}
-function showHistory(){
-  const body=el("div");
-  if(!S.history||!S.history.length){
-    body.appendChild(el("p","muted","No activity yet. Imports, edits, builds and backups will appear here."));
+function goTools(tab){show("tools");if(tab)switchTab(tab);}
+function renderHome(){
+  const s=$("#home");if(!s)return;s.replaceChildren();
+  const hero=el("div","card hero");
+  if(S.currentApk){
+    const a=S.currentApk;
+    hero.appendChild(el("span","chip on","CURRENT APK"));
+    const nm=el("div","heroName",a.name);nm.style.marginTop="10px";hero.appendChild(nm);
+    hero.appendChild(el("p","muted",a.package+"  ·  v"+a.version+" (#"+a.versionCode+")"));
+    const chips=el("div","row");chips.style.flexWrap="wrap";
+    ["minSdk "+a.minSdk,"targetSdk "+a.targetSdk,
+     (a.permissions||[]).length+" permissions",(a.components||[]).length+" components"]
+     .forEach(t=>chips.appendChild(el("span","chip",t)));
+    hero.appendChild(chips);
+    const row=el("div","btnrow");
+    const q=el("button","primary","Quick Edit");q.addEventListener("click",()=>goTools("quick"));
+    const i=el("button",null,"Inspect");i.addEventListener("click",()=>{goTools("inspector");nativeCall("inspect");});
+    row.appendChild(q);row.appendChild(i);hero.appendChild(row);
   }else{
-    const h=el("div","hist");
-    S.history.slice(0,40).forEach(line=>h.appendChild(el("div",null,String(line))));
-    body.appendChild(h);
+    hero.appendChild(el("span","chip on","APK WORKSHOP"));
+    const nm=el("div","heroName","No APK on the bench yet");nm.style.marginTop="10px";hero.appendChild(nm);
+    hero.appendChild(el("p","muted","Import an APK you own, or open an installed app, then edit, patch, repackage, sign and verify it on-device."));
+    const row=el("div","btnrow");
+    const imp=el("button","primary","Import APK");imp.addEventListener("click",()=>nativeCall("pickApk"));
+    const br=el("button",null,"Browse installed apps");br.addEventListener("click",()=>show("apps"));
+    row.appendChild(imp);row.appendChild(br);hero.appendChild(row);
   }
-  openModal("Activity",body,[{label:"Close",cls:"go"}]);
-}
-
-/* ================= bottom nav + quick menu ================= */
-function buildBottomNav(){
-  const nav=el("nav");nav.id="bottomnav";
-  const wrap=el("div","navwrap");
-  function group(items){
-    const g=el("div","navgroup");
-    items.forEach(function(it){
-      const b=el("button");b.setAttribute("data-nav",it[2]);
-      b.appendChild(svgIcon(it[1]));
-      b.appendChild(document.createTextNode(it[0]));
-      b.addEventListener("click",()=>show(it[2]));
-      g.appendChild(b);
-    });
-    return g;
+  s.appendChild(hero);
+  const c=S.counts||{};
+  const stats=el("div","stats");
+  [[c.apks||0,"APKs"],[c.projects||0,"Projects"],[c.icons||0,"Icons"],[c.builds||0,"Builds"]]
+    .forEach(x=>{const d=el("div","stat");d.appendChild(el("b",null,String(x[0])));d.appendChild(el("span",null,x[1]));stats.appendChild(d);});
+  s.appendChild(stats);
+  s.appendChild(el("h2",null,"Workshop"));
+  const grid=el("div","grid");
+  grid.appendChild(toolCard("edit","Quick Edit","Name, package, version, icon, flags",()=>goTools("quick")));
+  grid.appendChild(toolCard("puzzle","Patch Recipes","Reusable edit recipes",()=>goTools("recipes")));
+  grid.appendChild(toolCard("code","DEX Browser","Classes, methods, patching",()=>goTools("dex")));
+  grid.appendChild(toolCard("search","Inspector","Manifest, permissions, signature",()=>goTools("inspector")));
+  grid.appendChild(toolCard("grid","Icon Packs","Search 4,371 Enix icons",()=>show("icons")));
+  grid.appendChild(toolCard("layout","Visual Editor","Layout XML preview + edit",()=>goTools("visual")));
+  grid.appendChild(toolCard("bot","AI Assistant","Your endpoint, your key",()=>goTools("ai")));
+  grid.appendChild(toolCard("folder","Projects","Saved workspaces",()=>show("projects")));
+  grid.appendChild(toolCard("cloud","Backup & Restore","Encrypted backups",()=>show("more")));
+  grid.appendChild(toolCard("palette","Customizations","Accent, theme, density",()=>show("more")));
+  s.appendChild(grid);
+  if(S.hasSigned){
+    const card=el("div","card");
+    card.appendChild(el("h3",null,"Signed build ready"));
+    card.appendChild(el("p","muted","Your last rebuilt APK is signed and verified."));
+    const row=el("div","btnrow");
+    const ex=el("button","accent","Export APK");ex.addEventListener("click",()=>nativeCall("exportSigned"));
+    const ins=el("button",null,"Install");ins.addEventListener("click",()=>nativeCall("installSigned"));
+    row.appendChild(ex);row.appendChild(ins);card.appendChild(row);
+    s.appendChild(card);
   }
-  wrap.appendChild(group([["Home","home","home"],["Apps","grid","apps"],["Projects","folder","projects"]]));
-  const center=el("button","centerbtn");center.setAttribute("aria-label","Quick actions");
-  center.appendChild(logoImg());
-  center.addEventListener("click",()=>{
-    const qm=$("#quickmenu");if(qm)qm.classList.toggle("on");
-  });
-  wrap.appendChild(center);
-  wrap.appendChild(group([["Tools","tools","tools"],["Icons","image","icons"],["Settings","gear","settings"]]));
-  nav.appendChild(wrap);
-  return nav;
 }
-function buildQuickMenu(){
-  const qm=el("div");qm.id="quickmenu";
-  const card=el("div","card");
-  card.appendChild(el("h3",null,"Quick actions"));
-  card.appendChild(el("p","muted","Start something new in your workshop."));
-  card.appendChild(btn("Import APK","go","file",()=>{qm.classList.remove("on");nativeCall("pickApk")}));
-  card.appendChild(btn("Import icon pack","","image",()=>{qm.classList.remove("on");show("icons");nativeCall("pickPack")}));
-  card.appendChild(btn("New project","","folder",()=>{
-    qm.classList.remove("on");show("projects");
-    const i=$("#newProjectName");if(i)i.focus();
-  }));
-  qm.appendChild(card);
-  return qm;
-}
-</script>
-<script>
-/* ================= installed apps ================= */
+window.showApk=function(obj){
+  if(obj){S.currentApk=obj;renderChrome();renderHome();if(toolsBuilt)fillQuickEdit(true);}
+  toast(obj?("Loaded "+obj.name):"APK loaded");
+  show("tools");switchTab("quick");
+};
+/* ---------- APPS ---------- */
+let allApps=[],appsLoaded=false;
 function buildApps(){
-  const s=el("section","screen");s.id="screen-apps";
-  s.appendChild(pageHead("Installed Apps","Apps discovered on this device. Import an APK file to edit or patch it.",null));
-  const sb=el("div","searchbar");
-  sb.appendChild(svgIcon("search"));
-  const inp=el("input");inp.id="appsSearch";inp.placeholder="Search apps by name or package...";
-  inp.addEventListener("input",()=>renderApps(inp.value));
-  sb.appendChild(inp);s.appendChild(sb);
+  const s=$("#apps");s.replaceChildren();
+  s.appendChild(el("h2",null,"Installed apps"));
+  s.appendChild(el("p","muted","Open an app in the workshop to inspect or edit its APK. Only modify apps you own or have permission to modify."));
+  const search=el("input");search.id="appsSearch";search.placeholder="Search apps or packages";
+  search.addEventListener("input",()=>renderApps(search.value));
+  s.appendChild(search);
   const row=el("div","btnrow");
-  row.appendChild(btn("Refresh list","","refresh",()=>loadApps(true)));
-  row.appendChild(btn("Import APK file","go","file",()=>nativeCall("pickApk")));
-  s.appendChild(row);
+  const imp=el("button","primary","Import APK file");imp.addEventListener("click",()=>nativeCall("pickApk"));
+  const ref=el("button",null,"Refresh list");ref.addEventListener("click",()=>{appsLoaded=false;loadApps();});
+  row.appendChild(imp);row.appendChild(ref);s.appendChild(row);
   const list=el("div");list.id="appsList";s.appendChild(list);
-  return s;
 }
-function loadApps(force){
-  if(!hasNative()){renderApps("");return}
-  if(force||!allApps.length){
-    const list=$("#appsList");
-    if(list)list.replaceChildren(emptyBox("phone","Loading installed apps..."));
-    nativeCall("apps");
-  }else renderApps(($("#appsSearch")||{}).value||"");
+function loadApps(){
+  if(appsLoaded){renderApps(($("#appsSearch")||{}).value||"");return;}
+  const list=$("#appsList");
+  if(list)list.replaceChildren(el("p","muted","Loading installed apps..."));
+  nativeCall("apps");
 }
 window.showApps=function(list){
   allApps=Array.isArray(list)?list.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))):[];
+  appsLoaded=true;
   renderApps(($("#appsSearch")||{}).value||"");
 };
 function renderApps(query){
   const list=$("#appsList");if(!list)return;
   const q=String(query||"").trim().toLowerCase();
   list.replaceChildren();
-  if(!hasNative()){
-    list.appendChild(emptyBox("phone","Installed-app discovery needs the Android app. In this browser preview the list stays empty — import an APK inside AppMechanic to begin."));
-    return;
-  }
+  if(!hasNative()){list.appendChild(el("p","muted","Installed-app discovery needs the Android app."));return;}
   const shown=allApps.filter(a=>!q||(String(a.name)+" "+String(a.sub||"")+" "+String(a.pkg||"")).toLowerCase().indexOf(q)>=0);
-  list.appendChild(el("p","muted",shown.length+" app"+(shown.length===1?"":"s")+(q?" matching your search":"")+"."));
-  if(!shown.length){
-    list.appendChild(emptyBox("search",allApps.length?"No apps match that search.":"No apps reported yet. Tap Refresh list."));
-    return;
-  }
-  shown.slice(0,300).forEach(function(a){
-    const r=el("button","row");
-    const tile=el("div","tile");tile.style.background="#127c9c";tile.appendChild(svgIcon("phone"));r.appendChild(tile);
+  list.appendChild(el("p","muted",shown.length+" apps"+(q?" matching":"")+(shown.length>200?" (first 200 shown)":"")));
+  shown.slice(0,200).forEach(a=>{
+    const r=el("button","listRow");
+    r.appendChild(svgIcon("phone"));
     const g=el("div","grow");
-    g.appendChild(el("b",null,String(a.name||a.pkg||"Unknown app")));
-    g.appendChild(el("small",null,String(a.sub||a.pkg||"")));
-    if(a.pkg&&a.sub&&a.sub.indexOf(a.pkg)<0)g.appendChild(el("small",null,String(a.pkg)));
-    r.appendChild(g);
-    const ch=el("span","chev");ch.appendChild(svgIcon("chev"));r.appendChild(ch);
+    g.appendChild(el("b","ellipsis",String(a.name||a.pkg||"App")));
+    const sm=el("small","ellipsis",String(a.sub||a.pkg||""));sm.style.display="block";g.appendChild(sm);
+    r.appendChild(g);r.appendChild(svgIcon("chev"));
     r.addEventListener("click",()=>{
       const body=el("div");
       const dl=el("dl","kv");
-      [["Name",a.name],["Package",a.pkg],["Details",a.sub]].forEach(function(p){
-        dl.appendChild(el("dt",null,p[0]));dl.appendChild(el("dd",null,p[1]?String(p[1]):"—"));
+      [["Name",a.name],["Package",a.pkg],["Details",a.sub]].forEach(p=>{
+        dl.appendChild(el("dt",null,p[0]));dl.appendChild(el("dd",null,p[1]?String(p[1]):"-"));
       });
       body.appendChild(dl);
       body.appendChild(el("p","muted","Open loads this installed app into the workshop. Only modify apps you own or have permission to modify."));
       openModal(String(a.name||"App"),body,[
-        {label:"Open in workshop",cls:"go",onClick:()=>{nativeCall("openInstalled",String(a.pkg||""));show("tools")}},
+        {label:"Open in workshop",cls:"primary",onClick:()=>{nativeCall("openInstalled",String(a.pkg||""));}},
         {label:"Close"}
       ]);
     });
     list.appendChild(r);
   });
-  if(shown.length>300)list.appendChild(el("p","muted","Showing the first 300 matches. Narrow your search to see more."));
 }
-
-/* ================= projects ================= */
-function buildProjects(){
-  const s=el("section","screen");s.id="screen-projects";
-  s.appendChild(pageHead("Projects","Saved workshops: APK, edits, recipes and snapshots.",null));
-  const card=el("div","card");
-  card.appendChild(el("h3",null,"Save current workspace"));
-  card.appendChild(el("p","muted","Saves the current APK reference, Quick Edit values and recipes as a project."));
-  card.appendChild(field("newProjectName","text","Project name, e.g. My app v2","folder"));
-  card.appendChild(btn("Save as new project","go","save",()=>{
-    const name=($("#newProjectName").value||"").trim();
-    if(!name){toast("Give the project a name first");return}
-    if(nativeCall("saveProject",name)!==null)$("#newProjectName").value="";
-  }));
-  s.appendChild(card);
-  const list=el("div");list.id="projectsList";s.appendChild(list);
-  return s;
-}
+/* ---------- PROJECTS ---------- */
 function renderProjects(){
-  const list=$("#projectsList");if(!list)return;
-  list.replaceChildren();
-  list.appendChild(el("div","group","Your projects"));
-  if(!S.projects||!S.projects.length){
-    list.appendChild(emptyBox("folder","No projects yet. Import an APK, make your edits, then save the workspace above."));
-    return;
-  }
-  S.projects.forEach(function(p){
-    const r=el("div","row");
-    const tile=el("div","tile");tile.style.background="#c24a7c";tile.appendChild(svgIcon("folder"));r.appendChild(tile);
+  const s=$("#projects");if(!s)return;s.replaceChildren();
+  s.appendChild(el("h2",null,"Projects"));
+  s.appendChild(el("p","muted","Save the current APK workspace, originals included, and reopen it any time."));
+  const card=el("div","card");
+  const name=el("input");name.id="projName";
+  name.placeholder=S.currentApk?("Project name (default: "+S.currentApk.name+")"):"Import an APK first";
+  card.appendChild(name);
+  const row=el("div","btnrow");
+  const save=el("button","primary","Save current project");
+  save.addEventListener("click",()=>nativeCall("saveProject",name.value));
+  const imp=el("button",null,"Import APK");imp.addEventListener("click",()=>nativeCall("pickApk"));
+  row.appendChild(save);row.appendChild(imp);card.appendChild(row);
+  s.appendChild(card);
+  const list=S.projects||[];
+  if(!list.length)s.appendChild(el("p","muted","No saved projects yet."));
+  list.forEach(p=>{
+    const r=el("div","listRow");
+    r.appendChild(svgIcon("folder"));
     const g=el("div","grow");
-    g.appendChild(el("b",null,String(p.name||"Untitled project")));
-    g.appendChild(el("small",null,p.updated?("Updated "+String(p.updated)):"Saved project"));
+    g.appendChild(el("b","ellipsis",String(p.name||"Project")));
+    const sm=el("small",null,"Updated "+String(p.updated||""));sm.style.display="block";g.appendChild(sm);
     r.appendChild(g);
-    const open=btn("Open","small go",null,()=>nativeCall("openProject",String(p.id)));
-    const dup=btn("Duplicate","small ghost","copy",()=>nativeCall("duplicateProject",String(p.id)));
-    const del=btn("Delete","small danger","trash",()=>{
-      const body=el("p","muted","Delete this project? The original APK file on your device is not touched.");
-      openModal("Delete project",body,[
-        {label:"Delete",cls:"go",onClick:()=>nativeCall("deleteProject",String(p.id))},
+    const open=el("button","accent","Open");
+    open.addEventListener("click",()=>nativeCall("openProject",String(p.id)));
+    r.appendChild(open);
+    const more=el("button","ghost","More");
+    more.addEventListener("click",()=>{
+      openModal(String(p.name||"Project"),el("p","muted","Duplicate keeps a copy; delete removes this saved workspace (your exported APKs are untouched)."),[
+        {label:"Duplicate",onClick:()=>nativeCall("duplicateProject",String(p.id))},
+        {label:"Delete",cls:"primary",onClick:()=>nativeCall("deleteProject",String(p.id))},
         {label:"Cancel"}
       ]);
     });
-    const acts=el("div");acts.style.display="flex";acts.style.gap="6px";acts.style.flexWrap="wrap";
-    acts.appendChild(open);acts.appendChild(dup);acts.appendChild(del);
-    r.appendChild(acts);
-    list.appendChild(r);
+    r.appendChild(more);
+    s.appendChild(r);
   });
 }
-
-/* ================= icon packs ================= */
+/* ---------- ICONS ---------- */
+let iconTimer=null;
 function buildIcons(){
-  const s=el("section","screen");s.id="screen-icons";
-  s.appendChild(pageHead("Icon Packs","Search imported packs and pick an icon for Quick Edit. The chosen icon is injected into the APK on build.",null));
-  const packs=el("div");packs.id="packsList";s.appendChild(packs);
-  const row=el("div","btnrow");
-  row.appendChild(btn("Import icon pack ZIP","go","image",()=>nativeCall("pickPack")));
-  row.appendChild(btn("Use in Quick Edit","","wrench",()=>show("tools:quick")));
-  s.appendChild(row);
-  const sel=el("div");sel.id="selectedIconBox";s.appendChild(sel);
-  const sb=el("div","searchbar");
-  sb.appendChild(svgIcon("search"));
-  const inp=el("input");inp.id="iconQuery";inp.placeholder="Search icons, e.g. Facebook, WhatsApp...";
-  let debounce=null;
-  inp.addEventListener("input",()=>{
-    clearTimeout(debounce);
-    debounce=setTimeout(()=>loadIcons(inp.value),220);
-  });
-  sb.appendChild(inp);s.appendChild(sb);
-  const grid=el("div");grid.id="iconGrid";s.appendChild(grid);
-  return s;
+  const s=$("#icons");s.replaceChildren();
+  s.appendChild(el("h2",null,"Icon packs"));
+  const head=el("div");head.id="iconsHead";s.appendChild(head);
+  const search=el("input");search.id="iconSearch";search.placeholder="Search icons, e.g. facebook, whatsapp";
+  search.addEventListener("input",()=>{clearTimeout(iconTimer);iconTimer=setTimeout(searchIcons,250);});
+  s.appendChild(search);
+  const banner=el("div");banner.id="iconBanner";s.appendChild(banner);
+  const grid=el("div","iconGrid");grid.id="iconGrid";s.appendChild(grid);
 }
-function currentIconQuery(){const i=$("#iconQuery");return i?i.value:""}
-function loadIcons(query){
-  if(!hasNative()){renderIcons();return}
-  nativeCall("icons",String(query||""));
+function renderIconsHead(){
+  const head=$("#iconsHead");if(!head)return;head.replaceChildren();
+  const packs=S.packs||[];
+  if(packs.length){
+    head.appendChild(el("p","muted",packs.map(p=>p.name+" ("+p.count+" icons)").join("  ·  ")));
+  }else{
+    head.appendChild(el("p","muted","No icon pack imported yet. Import the Enix icon pack ZIP parts (4,371 icons) and search works instantly, offline."));
+  }
+  const row=el("div","btnrow");
+  const imp=el("button","primary","Import icon pack ZIP");
+  imp.addEventListener("click",()=>nativeCall("pickPack"));
+  row.appendChild(imp);head.appendChild(row);
+  renderIconBanner();
+}
+function renderIconBanner(){
+  const b=$("#iconBanner");if(!b)return;b.replaceChildren();
+  if(!selectedIcon)return;
+  const card=el("div","card");
+  const row=el("div","row");
+  const img=el("img");img.alt="";img.style.width="52px";img.style.height="52px";
+  if(hasNative())img.src=Native.iconData(selectedIcon.pack,selectedIcon.entry)||"";
+  row.appendChild(img);
+  const g=el("div","grow");
+  g.appendChild(el("b",null,"Selected: "+selectedIcon.name));
+  const sm=el("small",null,"Will replace the launcher icon in Quick Edit");sm.style.display="block";g.appendChild(sm);
+  row.appendChild(g);card.appendChild(row);
+  const btns=el("div","btnrow");
+  const use=el("button","primary","Use in Quick Edit");use.addEventListener("click",()=>goTools("quick"));
+  const clear=el("button",null,"Clear");clear.addEventListener("click",()=>{selectedIcon=null;renderIconBanner();if(toolsBuilt)fillQuickEdit(false);});
+  btns.appendChild(use);btns.appendChild(clear);card.appendChild(btns);
+  b.appendChild(card);
+}
+function searchIcons(){
+  const q=(($("#iconSearch")||{}).value||"").trim();
+  if(hasNative())nativeCall("icons",q);
+  else{const g=$("#iconGrid");if(g)g.replaceChildren(el("p","muted","Icon search needs the Android app with an imported pack."));}
 }
 window.showIcons=function(list){
-  allIcons=Array.isArray(list)?list:[];
-  renderIcons();
-};
-function renderPacks(){
-  const box=$("#packsList");if(!box)return;
-  box.replaceChildren();
-  if(S.packs&&S.packs.length){
-    S.packs.forEach(function(p){
-      box.appendChild(rowItem("image","#3d6fb4",String(p.name||"Icon pack"),
-        (p.count!=null?p.count+" icons indexed":"Indexed and searchable"),null));
-    });
-  }
-  renderSelectedIcon();
-}
-function renderSelectedIcon(){
-  const box=$("#selectedIconBox");if(!box)return;
-  box.replaceChildren();
-  const wrap=el("div","selicon");
-  if(selectedIcon){
+  const grid=$("#iconGrid");if(!grid)return;grid.replaceChildren();
+  const items=Array.isArray(list)?list.slice(0,60):[];
+  if(!items.length){grid.appendChild(el("p","muted","No matching icons. Import a pack or try another search."));return;}
+  items.forEach(it=>{
+    const cell=el("button","iconCell"+(selectedIcon&&selectedIcon.entry===it.entry?" sel":""));
     const img=el("img");img.alt="";
-    const uri=iconUri(selectedIcon);
-    if(uri)img.src=uri;else img.style.display="none";
-    wrap.appendChild(img);
-    const g=el("div","grow");
-    g.appendChild(el("b",null,"Selected: "+selectedIcon.name));
-    g.appendChild(el("small",null,"From "+selectedIcon.pack+" — applied to android:icon, roundIcon, every density and adaptive layers on build."));
-    wrap.appendChild(g);
-    wrap.appendChild(btn("Clear","small ghost","x",()=>{selectedIcon=null;renderSelectedIcon();renderIcons();syncQuickIcon()}));
-  }else{
-    const ic=svgIcon("image");ic.style.width="34px";ic.style.height="34px";ic.style.color="#b6ab93";
-    wrap.appendChild(ic);
-    const g=el("div","grow");
-    g.appendChild(el("b",null,"No icon selected"));
-    g.appendChild(el("small",null,"Search below and tap an icon to use it in Quick Edit."));
-    wrap.appendChild(g);
-  }
-  box.appendChild(wrap);
-}
-function iconUri(icon){
-  if(!hasNative()||typeof Native.iconData!=="function")return "";
-  try{return String(Native.iconData(icon.pack,icon.entry)||"")}catch(e){return ""}
-}
-function renderIcons(){
-  const grid=$("#iconGrid");if(!grid)return;
-  grid.replaceChildren();
-  if(!hasNative()){
-    grid.appendChild(emptyBox("image","Icon packs are indexed on-device. In this browser preview there is no pack to search — import a pack ZIP inside AppMechanic (for example the Enix pack), then search here."));
-    return;
-  }
-  if(!allIcons.length){
-    const q=currentIconQuery().trim();
-    grid.appendChild(emptyBox("search",q?("No icons match \""+q+"\". Try a shorter search."):"No icons yet. Import an icon pack ZIP above, then search — try Facebook or WhatsApp."));
-    return;
-  }
-  grid.appendChild(el("p","muted",allIcons.length+" icon"+(allIcons.length===1?"":"s")+" found. Tap one to select it for Quick Edit."));
-  const g=el("div","icon-grid");
-  allIcons.slice(0,240).forEach(function(icon){
-    const cell=el("button","icon-cell");
-    if(selectedIcon&&selectedIcon.pack===icon.pack&&selectedIcon.entry===icon.entry)cell.classList.add("sel");
-    const uri=iconUri(icon);
-    if(uri){const img=el("img");img.alt="";img.loading="lazy";img.src=uri;cell.appendChild(img)}
-    else cell.appendChild(el("div","ph"));
-    cell.appendChild(el("span",null,String(icon.name||icon.entry||"icon")));
-    cell.appendChild(el("small",null,String(icon.pack||"")));
-    cell.title=String(icon.entry||"");
+    if(hasNative())img.src=Native.iconData(it.pack,it.entry)||"";
+    cell.appendChild(img);
+    cell.appendChild(el("small",null,String(it.name||it.entry)));
     cell.addEventListener("click",()=>{
-      selectedIcon={name:String(icon.name||icon.entry||"icon"),entry:String(icon.entry||""),pack:String(icon.pack||"")};
-      renderSelectedIcon();renderIcons();syncQuickIcon();
-      toast("Icon selected for Quick Edit");
+      selectedIcon={pack:it.pack,entry:it.entry,name:it.name};
+      renderIconBanner();searchIcons();
+      toast("Icon selected: "+it.name);
     });
-    g.appendChild(cell);
+    grid.appendChild(cell);
   });
-  grid.appendChild(g);
-  if(allIcons.length>240)grid.appendChild(el("p","muted","Showing the first 240 matches. Keep typing to narrow the search."));
-}
-
-/* ================= current APK callback ================= */
-window.showApk=function(apk){
-  if(apk&&typeof apk==="object")S.currentApk=apk;
-  refreshState();
-  renderHomeDynamic();prefillQuickEdit();
-  show("home");
-  toast("APK imported and inspected");
 };
-</script>
-<script>
-/* ================= tools shell ================= */
-const TOOLS_TABS=[["quick","Quick Edit"],["recipes","Patch Recipes"],["dex","DEX Browser"],
-  ["inspect","Inspector"],["visual","Visual Editor"],["ai","AI Assistant"]];
+/* ---------- TOOLS ---------- */
+let toolsBuilt=false,activeTab="quick";
+function switchTab(tab){
+  activeTab=tab;
+  document.querySelectorAll("#tools .tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
+  document.querySelectorAll("#tools .panel").forEach(p=>p.classList.toggle("active",p.id==="panel-"+tab));
+}
+function field(parent,label,id,type){
+  parent.appendChild(el("label","f",label));
+  const i=el("input");i.id=id;if(type)i.type=type;
+  parent.appendChild(i);return i;
+}
 function buildTools(){
-  const s=el("section","screen");s.id="screen-tools";
-  s.appendChild(pageHead("Tools","Edit, patch and inspect APKs you own — every change shows an exact diff and needs your approval.",null));
-  const tabs=el("div","tabs");tabs.id="toolsTabs";
-  TOOLS_TABS.forEach(function(t){
-    const b=el("button","tab",t[1]);b.setAttribute("data-tab",t[0]);
-    b.addEventListener("click",()=>{
-      if(t[0]==="ai"){show("ai");return}
-      setToolsTab(t[0]);
+  toolsBuilt=true;
+  const s=$("#tools");s.replaceChildren();
+  s.appendChild(el("h2",null,"Tools"));
+  const tabs=el("div","tabs");
+  [["quick","Quick Edit"],["recipes","Recipes"],["dex","DEX"],["inspector","Inspector"],["visual","Visual"],["ai","AI"]]
+    .forEach(t=>{
+      const b=el("button",null,t[1]);b.dataset.tab=t[0];
+      b.addEventListener("click",()=>switchTab(t[0]));
+      tabs.appendChild(b);
     });
-    tabs.appendChild(b);
-  });
   s.appendChild(tabs);
-  s.appendChild(buildQuickPanel());
-  s.appendChild(buildRecipesPanel());
-  s.appendChild(buildDexPanel());
-  s.appendChild(buildInspectPanel());
-  s.appendChild(buildVisualPanel());
-  return s;
+  ["quick","recipes","dex","inspector","visual","ai"].forEach(t=>{
+    const p=el("div","panel");p.id="panel-"+t;s.appendChild(p);
+  });
+  buildQuick();buildRecipes();buildDex();buildInspector();buildVisual();buildAi();
+  switchTab(activeTab);
+  fillQuickEdit(true);
 }
-function setToolsTab(tab){
-  toolsTab=tab;
-  $$("#toolsTabs .tab").forEach(b=>b.classList.toggle("on",b.getAttribute("data-tab")===tab));
-  $$("#screen-tools .panel").forEach(p=>p.classList.toggle("on",p.id==="panel-"+tab));
-  if(tab==="quick")prefillQuickEdit(false);
-  if(tab==="recipes")renderRecipes();
-}
-
-/* ================= Quick Edit ================= */
-function switchRow(id,title,sub,checked){
-  const row=el("div","switchrow");
-  const g=el("div","grow");g.appendChild(el("b",null,title));g.appendChild(el("small",null,sub));
-  row.appendChild(g);
-  const sw=el("label","sw");
-  const inp=el("input");inp.type="checkbox";inp.id=id;inp.checked=!!checked;
-  sw.appendChild(inp);sw.appendChild(el("i"));
-  row.appendChild(sw);
-  return row;
-}
-function buildQuickPanel(){
-  const p=el("div","panel");p.id="panel-quick";
-  const cur=el("div");cur.id="quickCurrent";p.appendChild(cur);
-
+/* Quick Edit */
+function buildQuick(){
+  const p=$("#panel-quick");p.replaceChildren();
   const card=el("div","card");
   card.appendChild(el("h3",null,"Quick Edit"));
-  card.appendChild(el("p","muted","Values are prefilled from the imported APK. Review shows the exact before/after diff; nothing is applied without your approval, and the original APK is backed up for rollback."));
-  card.appendChild(labeledField("App label / launcher name",field("qLabel","text","App label","file")));
-  card.appendChild(labeledField("Package name",field("qPackage","text","com.example.app","code")));
-  const grid=el("div","grid2");
-  grid.appendChild(labeledField("Version name",field("qVersionName","text","1.0","tag")));
-  grid.appendChild(labeledField("Version code",field("qVersionCode","number","1","chart")));
-  grid.appendChild(labeledField("minSdk",field("qMinSdk","number","26","phone")));
-  grid.appendChild(labeledField("targetSdk",field("qTargetSdk","number","35","phone")));
-  card.appendChild(grid);
-
-  card.appendChild(el("label","lbl","Launcher icon"));
-  const iconBox=el("div");iconBox.id="quickIconBox";card.appendChild(iconBox);
-  card.appendChild(btn("Choose icon from packs","","image",()=>show("icons")));
-
-  card.appendChild(el("label","lbl","Manifest flags"));
-  card.appendChild(switchRow("qDebuggable","android:debuggable","Allow debugging of the rebuilt app.",false));
-  card.appendChild(switchRow("qAllowBackup","android:allowBackup","Allow Android backup of app data.",true));
-  card.appendChild(switchRow("qCleartext","usesCleartextTraffic","Allow plain HTTP traffic.",false));
-  p.appendChild(card);
-
-  const permCard=el("div","card");
-  permCard.appendChild(el("h3",null,"Remove permissions"));
-  permCard.appendChild(el("p","muted","Tick permissions to remove from the manifest. Removing one the app needs can break features — the diff will list every removal."));
-  const permList=el("div","picklist");permList.id="qPermissions";permCard.appendChild(permList);
-  p.appendChild(permCard);
-
-  const compCard=el("div","card");
-  compCard.appendChild(el("h3",null,"Disable components"));
-  compCard.appendChild(el("p","muted","Tick activities, services, receivers or providers to disable. Disabling the launcher activity can make the app unopenable."));
-  const compList=el("div","picklist");compList.id="qComponents";compCard.appendChild(compList);
-  p.appendChild(compCard);
-
-  p.appendChild(btn("Review exact diff","go","search",reviewQuickEdit));
+  const note=el("p","muted");note.id="qeNote";card.appendChild(note);
+  field(card,"App name / launcher label","qeLabel");
+  field(card,"Package name","qePackage");
+  field(card,"Version name","qeVersion");
+  field(card,"Version code","qeCode","number");
+  const sdkRow=el("div","row");
+  const d1=el("div","grow");field(d1,"minSdk","qeMin","number");sdkRow.appendChild(d1);
+  const d2=el("div","grow");field(d2,"targetSdk","qeTarget","number");sdkRow.appendChild(d2);
+  card.appendChild(sdkRow);
+  card.appendChild(el("label","f","Launcher icon"));
+  const iconRow=el("div","row");iconRow.id="qeIconRow";card.appendChild(iconRow);
+  card.appendChild(el("label","f","Manifest flags"));
+  [["qeDebuggable","debuggable"],["qeAllowBackup","allowBackup"],["qeCleartext","usesCleartextTraffic"]]
+    .forEach(x=>{
+      const r=el("label","switchRow");
+      const cb=el("input");cb.type="checkbox";cb.id=x[0];
+      r.appendChild(cb);r.appendChild(el("span",null,x[1]));
+      card.appendChild(r);
+    });
+  card.appendChild(el("label","f","Remove permissions"));
+  const permBox=el("div","checkBox");permBox.id="qePerms";card.appendChild(permBox);
+  card.appendChild(el("label","f","Disable / remove components"));
+  const compBox=el("div","checkBox");compBox.id="qeComps";card.appendChild(compBox);
   const row=el("div","btnrow");
-  row.appendChild(btn("Export signed APK","","download",()=>nativeCall("exportSigned")));
-  row.appendChild(btn("Install signed APK","teal","phone",()=>nativeCall("installSigned")));
-  p.appendChild(row);
-  const signedNote=el("p","muted","");signedNote.id="signedNote";p.appendChild(signedNote);
-  return p;
-}
-function syncQuickIcon(){
-  const box=$("#quickIconBox");if(!box)return;
-  box.replaceChildren();
-  const wrap=el("div","selicon");
-  if(selectedIcon){
-    const uri=iconUri(selectedIcon);
-    if(uri){const img=el("img");img.alt="";img.src=uri;wrap.appendChild(img)}
-    const g=el("div","grow");
-    g.appendChild(el("b",null,selectedIcon.name));
-    g.appendChild(el("small",null,"Will replace android:icon, roundIcon, all densities and adaptive layers."));
-    wrap.appendChild(g);
-    wrap.appendChild(btn("Clear","small ghost","x",()=>{selectedIcon=null;syncQuickIcon();renderSelectedIcon()}));
-  }else{
-    const ic=svgIcon("image");ic.style.width="32px";ic.style.height="32px";ic.style.color="#b6ab93";
-    wrap.appendChild(ic);
-    const g=el("div","grow");
-    g.appendChild(el("b",null,"Keep original icon"));
-    g.appendChild(el("small",null,"Or pick a replacement from your icon packs."));
-    wrap.appendChild(g);
-  }
-  box.appendChild(wrap);
-}
-let quickPrefilledFor=null;
-function prefillQuickEdit(force){
-  const cur=$("#quickCurrent");
-  if(cur){
-    cur.replaceChildren();
-    if(S.currentApk){
-      const card=el("div","card glow");
-      card.appendChild(el("h3",null,"Editing: "+String(S.currentApk.name||"APK")));
-      card.appendChild(apkSummary(S.currentApk));
-      cur.appendChild(card);
-    }else{
-      cur.appendChild(emptyBox("file","No APK imported yet. Import an APK you own, then Quick Edit fills in its current values."));
-      cur.appendChild(btn("Import APK","go","file",()=>nativeCall("pickApk")));
-    }
-  }
-  syncQuickIcon();
-  const note=$("#signedNote");
-  if(note)note.textContent=S.hasSigned
-    ?"A signed build is ready: export it to a file or install it on this device."
-    :"Export and Install unlock after a successful apply, rebuild, zipalign, sign and verify.";
-  const key=S.currentApk?String(S.currentApk["package"]||"")+"@"+String(S.currentApk.versionCode||""):null;
-  if(!S.currentApk||(!force&&quickPrefilledFor===key))return;
-  quickPrefilledFor=key;
-  const a=S.currentApk;
-  const set=(id,v)=>{const n=$(id);if(n)n.value=v==null?"":String(v)};
-  set("#qLabel",a.name);set("#qPackage",a["package"]);set("#qVersionName",a.version);
-  set("#qVersionCode",a.versionCode);set("#qMinSdk",a.minSdk);set("#qTargetSdk",a.targetSdk);
-  renderPickList("#qPermissions",a.permissions||[],"No permissions declared in this APK.");
-  renderPickList("#qComponents",a.components||[],"No components reported for this APK.");
-}
-function renderPickList(sel,items,emptyText){
-  const box=$(sel);if(!box)return;
-  box.replaceChildren();
-  if(!items.length){box.appendChild(el("p","muted",emptyText));return}
-  items.forEach(function(item){
-    const label=el("label");
-    const cb=el("input");cb.type="checkbox";cb.value=String(item);
-    label.appendChild(cb);
-    label.appendChild(document.createTextNode(String(item)));
-    box.appendChild(label);
-  });
-}
-function pickedValues(sel){
-  return $$(sel+" input[type=checkbox]:checked").map(cb=>cb.value);
-}
-function collectConfig(){
-  const val=id=>{const n=$(id);return n?n.value.trim():""};
-  const num=id=>{const v=parseInt(val(id),10);return isNaN(v)?null:v};
-  return {
-    label:val("#qLabel"),
-    packageName:val("#qPackage"),
-    versionName:val("#qVersionName"),
-    versionCode:num("#qVersionCode"),
-    minSdk:num("#qMinSdk"),
-    targetSdk:num("#qTargetSdk"),
-    debuggable:!!($("#qDebuggable")||{}).checked,
-    allowBackup:!!($("#qAllowBackup")||{}).checked,
-    cleartext:!!($("#qCleartext")||{}).checked,
-    iconPack:selectedIcon?selectedIcon.pack:"",
-    iconEntry:selectedIcon?selectedIcon.entry:"",
-    removePermissions:pickedValues("#qPermissions"),
-    removeComponents:pickedValues("#qComponents"),
-    authorized:true
-  };
-}
-function localDiff(config){
-  const a=S.currentApk||{};
-  const lines=["Exact diff (computed locally — native preview unavailable in this preview):"];
-  const cmp=(name,before,after)=>{
-    if(String(before==null?"":before)!==String(after==null?"":after))
-      lines.push("- "+name+": "+(before==null?"(none)":before)+"\n+ "+name+": "+(after==null?"(none)":after));
-  };
-  cmp("label",a.name,config.label);
-  cmp("package",a["package"],config.packageName);
-  cmp("versionName",a.version,config.versionName);
-  cmp("versionCode",a.versionCode,config.versionCode);
-  cmp("minSdk",a.minSdk,config.minSdk);
-  cmp("targetSdk",a.targetSdk,config.targetSdk);
-  if(config.iconEntry)lines.push("+ icon: "+config.iconEntry+" from pack "+config.iconPack+" (all densities + adaptive layers)");
-  config.removePermissions.forEach(p=>lines.push("- permission: "+p));
-  config.removeComponents.forEach(c=>lines.push("- component disabled: "+c));
-  if(lines.length===1)lines.push("(no changes — edit a value, pick an icon, or tick a removal)");
-  return lines.join("\n");
-}
-function reviewQuickEdit(){
-  if(!S.currentApk&&hasNative()){toast("Import an APK first");nativeCall("pickApk");return}
-  const config=collectConfig();
-  let diff=null;
-  if(hasNative()&&typeof Native.previewDiff==="function"){
-    try{diff=String(Native.previewDiff(JSON.stringify(config))||"")}catch(e){fail(String(e&&e.message||e));return}
-  }
-  if(!diff)diff=localDiff(config);
-  const body=el("div");
-  body.appendChild(el("p","muted","Review every change. Applying rebuilds, zipaligns, signs and verifies the APK; the original is backed up so you can roll back."));
-  const pre=el("pre","out diff");pre.textContent=diff;body.appendChild(pre);
-  const auth=el("label","checkline");
-  const cb=el("input");cb.type="checkbox";cb.id="authCheck";
-  auth.appendChild(cb);
-  auth.appendChild(el("span",null,"I own this app or have permission to modify it, and I approve the exact changes above."));
-  body.appendChild(auth);
-  const sheet=openModal("Review & approve",body,[
-    {label:"Approve & Apply",cls:"go",id:"approveApplyBtn",disabled:true,onClick:()=>{
-      progress(2,"Applying edits, rebuilding and signing...");
-      nativeCall("applyEdit",JSON.stringify(config));
-    }},
-    {label:"Back"}
-  ]);
-  cb.addEventListener("change",()=>{
-    const b=sheet.querySelector("#approveApplyBtn");
-    if(b)b.disabled=!cb.checked;
-  });
-}
-</script>
-<script>
-/* ================= patch recipes (legitimate templates only) ================= */
-const BUILTIN_RECIPES=[
-  {id:"builtin-remove-permissions",builtin:true,name:"Remove selected permissions",
-   desc:"Removes the permissions you tick in Quick Edit from the manifest.",
-   config:{removePermissions:"__pick__"}},
-  {id:"builtin-disable-components",builtin:true,name:"Disable selected components",
-   desc:"Disables the activities, services, receivers or providers you tick in Quick Edit.",
-   config:{removeComponents:"__pick__"}},
-  {id:"builtin-repoint-launcher",builtin:true,name:"Repoint launcher activity",
-   desc:"Points the launcher entry at a component you choose, for your own app builds and test variants.",
-   config:{removeComponents:"__pick__"},note:"Tick the old launcher component to disable it, and confirm the new entry in the diff before applying."},
-  {id:"builtin-replace-icon",builtin:true,name:"Replace launcher icon",
-   desc:"Applies the icon selected in Icon Packs to every density and adaptive layer.",
-   config:{icon:"__selected__"}},
-  {id:"builtin-rename-reversion",builtin:true,name:"Rename & reversion",
-   desc:"Sets a new label, version name and version code from the Quick Edit form.",
-   config:{label:"__form__",versionName:"__form__",versionCode:"__form__"}}
-];
-function userRecipes(){return storeJSON("am_recipes",[])}
-function saveUserRecipes(list){store("am_recipes",JSON.stringify(list))}
-function buildRecipesPanel(){
-  const p=el("div","panel");p.id="panel-recipes";
-  const intro=el("div","card");
-  intro.appendChild(el("h3",null,"Patch Recipes"));
-  intro.appendChild(el("p","muted","Reusable edit recipes for APKs you own or have permission to modify. Running a recipe fills the Quick Edit form and takes you to the exact-diff review — nothing applies without your authorization and approval, and the original APK is backed up for rollback."));
-  p.appendChild(intro);
-  const list=el("div");list.id="recipesList";p.appendChild(list);
-
-  const create=el("div","card");
-  create.appendChild(el("h3",null,"Create / edit recipe"));
-  create.appendChild(labeledField("Recipe name",field("rName","text","e.g. My release rebrand","puzzle")));
-  create.appendChild(labeledField("Description",field("rDesc","text","What this recipe changes","doc")));
-  const taWrap=el("div","field");
-  const ta=el("textarea");ta.id="rConfig";ta.spellcheck=false;
-  ta.value=JSON.stringify({label:"",versionName:"",versionCode:null,removePermissions:[],removeComponents:[]},null,2);
-  taWrap.appendChild(ta);create.appendChild(labeledField("Config JSON (Quick Edit fields)",taWrap));
-  const row=el("div","btnrow");
-  row.appendChild(btn("Save recipe","go","save",saveRecipeFromForm));
-  row.appendChild(btn("Clear form","","x",()=>{
-    $("#rName").value="";$("#rDesc").value="";$("#rConfig").value="{}";editingRecipeId=null;
-  }));
-  create.appendChild(row);
-  p.appendChild(create);
-
-  const io=el("div","card");
-  io.appendChild(el("h3",null,"Import / export"));
-  io.appendChild(el("p","muted","Export copies your recipes as JSON. Paste JSON here to import recipes shared with you — review them before running."));
-  const ioWrap=el("div","field");
-  const ioTa=el("textarea");ioTa.id="recipesIO";ioTa.spellcheck=false;ioTa.placeholder="Recipe JSON";
-  ioWrap.appendChild(ioTa);io.appendChild(ioWrap);
-  const ioRow=el("div","btnrow");
-  ioRow.appendChild(btn("Export to box","","upload",()=>{
-    ioTa.value=JSON.stringify(userRecipes(),null,2);
-    ioTa.select();toast("Recipes exported into the box");
-  }));
-  ioRow.appendChild(btn("Import from box","","download",()=>{
-    try{
-      const parsed=JSON.parse(ioTa.value);
-      const incoming=Array.isArray(parsed)?parsed:[parsed];
-      const clean=incoming.filter(r=>r&&r.name&&r.config&&typeof r.config==="object")
-        .map(r=>({id:"r"+Date.now()+Math.random().toString(36).slice(2,7),name:String(r.name),
-          desc:String(r.desc||""),config:r.config}));
-      if(!clean.length){toast("No valid recipes found in that JSON");return}
-      saveUserRecipes(userRecipes().concat(clean));
-      renderRecipes();toast(clean.length+" recipe(s) imported");
-    }catch(e){fail("Import failed: "+e.message)}
-  }));
-  io.appendChild(ioRow);
-  p.appendChild(io);
-  return p;
-}
-let editingRecipeId=null;
-function saveRecipeFromForm(){
-  const name=($("#rName").value||"").trim();
-  if(!name){toast("Give the recipe a name");return}
-  let config;
-  try{config=JSON.parse($("#rConfig").value||"{}")}
-  catch(e){fail("Config is not valid JSON: "+e.message);return}
-  const list=userRecipes();
-  if(editingRecipeId){
-    const i=list.findIndex(r=>r.id===editingRecipeId);
-    if(i>=0)list[i]={id:editingRecipeId,name:name,desc:$("#rDesc").value.trim(),config:config};
-    editingRecipeId=null;
-  }else{
-    list.push({id:"r"+Date.now(),name:name,desc:$("#rDesc").value.trim(),config:config});
-  }
-  saveUserRecipes(list);renderRecipes();toast("Recipe saved");
-}
-function renderRecipes(){
-  const list=$("#recipesList");if(!list)return;
-  list.replaceChildren();
-  list.appendChild(el("div","group","Built-in templates"));
-  BUILTIN_RECIPES.forEach(r=>list.appendChild(recipeRow(r)));
-  list.appendChild(el("div","group","Your recipes"));
-  const mine=userRecipes();
-  if(!mine.length)list.appendChild(emptyBox("puzzle","No saved recipes yet. Create one below, or import JSON."));
-  mine.forEach(r=>list.appendChild(recipeRow(r)));
-}
-function recipeRow(r){
-  const row=el("div","row");
-  const tile=el("div","tile");tile.style.background=r.builtin?"#127c9c":"#2e9e6b";
-  tile.appendChild(svgIcon("puzzle"));row.appendChild(tile);
-  const g=el("div","grow");
-  g.appendChild(el("b",null,r.name));
-  g.appendChild(el("small",null,r.desc||""));
-  if(r.note)g.appendChild(el("small",null,r.note));
-  row.appendChild(g);
-  const acts=el("div");acts.style.display="flex";acts.style.gap="6px";acts.style.flexWrap="wrap";
-  acts.appendChild(btn("Run","small go","play",()=>runRecipe(r)));
-  if(!r.builtin){
-    acts.appendChild(btn("Edit","small ghost",null,()=>{
-      editingRecipeId=r.id;
-      $("#rName").value=r.name;$("#rDesc").value=r.desc||"";
-      $("#rConfig").value=JSON.stringify(r.config,null,2);
-      $("#rName").scrollIntoView({behavior:"smooth",block:"center"});
-    }));
-    acts.appendChild(btn("Delete","small danger","trash",()=>{
-      saveUserRecipes(userRecipes().filter(x=>x.id!==r.id));renderRecipes();toast("Recipe deleted");
-    }));
-  }
-  row.appendChild(acts);
-  return row;
-}
-function runRecipe(r){
-  setToolsTab("quick");show("tools:quick");
-  prefillQuickEdit(true);
-  const cfg=r.config||{};
-  const setVal=(id,v)=>{const n=$(id);if(n&&v!=null&&v!=="")n.value=String(v)};
-  if(cfg.label&&cfg.label!=="__form__")setVal("#qLabel",cfg.label);
-  if(cfg.packageName)setVal("#qPackage",cfg.packageName);
-  if(cfg.versionName&&cfg.versionName!=="__form__")setVal("#qVersionName",cfg.versionName);
-  if(cfg.versionCode!=null&&cfg.versionCode!=="__form__")setVal("#qVersionCode",cfg.versionCode);
-  if(cfg.minSdk!=null)setVal("#qMinSdk",cfg.minSdk);
-  if(cfg.targetSdk!=null)setVal("#qTargetSdk",cfg.targetSdk);
-  if(typeof cfg.debuggable==="boolean")$("#qDebuggable").checked=cfg.debuggable;
-  if(typeof cfg.allowBackup==="boolean")$("#qAllowBackup").checked=cfg.allowBackup;
-  if(typeof cfg.cleartext==="boolean")$("#qCleartext").checked=cfg.cleartext;
-  if(Array.isArray(cfg.removePermissions))
-    $$("#qPermissions input").forEach(cb=>{cb.checked=cfg.removePermissions.indexOf(cb.value)>=0});
-  if(Array.isArray(cfg.removeComponents))
-    $$("#qComponents input").forEach(cb=>{cb.checked=cfg.removeComponents.indexOf(cb.value)>=0});
-  if(cfg.iconPack&&cfg.iconEntry){
-    selectedIcon={name:String(cfg.iconEntry).split("/").pop(),pack:String(cfg.iconPack),entry:String(cfg.iconEntry)};
-    syncQuickIcon();renderSelectedIcon();
-  }
-  const hints=[];
-  if(cfg.removePermissions==="__pick__")hints.push("tick the permissions to remove");
-  if(cfg.removeComponents==="__pick__")hints.push("tick the components to disable");
-  if(cfg.icon==="__selected__"&&!selectedIcon)hints.push("pick an icon in Icon Packs first");
-  if(cfg.label==="__form__")hints.push("set the new label and version");
-  toast(hints.length?("Recipe loaded — "+hints.join(", ")+", then Review exact diff")
-                    :"Recipe loaded — review the exact diff to apply");
-  const reviewBtn=$$("#panel-quick .btn.go")[0];
-  if(reviewBtn)reviewBtn.scrollIntoView({behavior:"smooth",block:"center"});
-}
-
-/* ================= DEX browser ================= */
-function buildDexPanel(){
-  const p=el("div","panel");p.id="panel-dex";
-  const card=el("div","card");
-  card.appendChild(el("h3",null,"DEX Browser"));
-  card.appendChild(el("p","muted","Browse classes and methods in the imported APK's DEX. Patching a method return value is for code you own — you will see the exact change and must authorize it before anything is reassembled, re-signed and verified."));
-  const sb=el("div","searchbar");
-  sb.appendChild(svgIcon("search"));
-  const inp=el("input");inp.id="dexQuery";inp.placeholder="Search class or method, e.g. MainActivity";
-  inp.addEventListener("keydown",e=>{if(e.key==="Enter")searchDex()});
-  sb.appendChild(inp);card.appendChild(sb);
-  card.appendChild(btn("Search methods","go","code",searchDex));
+  const review=el("button","primary","Review exact diff");
+  review.addEventListener("click",reviewEdit);
+  row.appendChild(review);card.appendChild(row);
+  const row2=el("div","btnrow");
+  const ex=el("button",null,"Export signed APK");ex.id="qeExport";
+  ex.addEventListener("click",()=>nativeCall("exportSigned"));
+  const ins=el("button",null,"Install signed APK");ins.id="qeInstall";
+  ins.addEventListener("click",()=>nativeCall("installSigned"));
+  row2.appendChild(ex);row2.appendChild(ins);card.appendChild(row2);
   p.appendChild(card);
-  const list=el("div");list.id="dexList";p.appendChild(list);
-  const patch=el("div");patch.id="dexPatchBox";p.appendChild(patch);
-  return p;
 }
-function searchDex(){
-  const q=($("#dexQuery")||{}).value||"";
-  if(!hasNative()){
-    const list=$("#dexList");
-    if(list)list.replaceChildren(emptyBox("code","DEX inspection runs on-device with dexlib2. Import an APK inside AppMechanic to browse its classes and methods."));
-    return;
-  }
-  const list=$("#dexList");
-  if(list)list.replaceChildren(emptyBox("code","Searching DEX..."));
-  nativeCall("dexMethods",q.trim());
-}
-window.showDex=function(list){
-  const box=$("#dexList");if(!box)return;
+function checkList(boxId,items){
+  const box=document.getElementById(boxId);if(!box)return;
   box.replaceChildren();
-  const items=Array.isArray(list)?list:[];
-  if(!items.length){
-    box.appendChild(emptyBox("code","No methods matched. Import an APK first, or try a broader search."));
-    return;
-  }
-  box.appendChild(el("p","muted",items.length+" method"+(items.length===1?"":"s")+" found. Tap one to patch its return value."));
-  items.slice(0,300).forEach(function(m){
-    const r=el("button","row dexrow");
-    const tile=el("div","tile");tile.style.background="#6a5acd";tile.appendChild(svgIcon("code"));r.appendChild(tile);
-    const g=el("div","grow");
-    g.appendChild(el("b","mono",String(m.method||"")+"("+(m.params||"")+") : "+String(m.ret||"")));
-    g.appendChild(el("small","mono",String(m.cls||"")));
-    r.appendChild(g);
-    r.addEventListener("click",()=>selectDexMethod(m));
+  if(!items||!items.length){box.appendChild(el("p","muted","None reported."));return;}
+  items.forEach(name=>{
+    const r=el("label","checkRow");
+    const cb=el("input");cb.type="checkbox";cb.value=name;cb.dataset.check=boxId;
+    r.appendChild(cb);r.appendChild(el("span",null,name));
     box.appendChild(r);
   });
-  if(items.length>300)box.appendChild(el("p","muted","Showing the first 300 matches. Narrow your search."));
-};
-function selectDexMethod(m){
-  selectedDex={cls:String(m.cls||""),method:String(m.method||""),ret:String(m.ret||""),params:String(m.params||"")};
-  const box=$("#dexPatchBox");if(!box)return;
-  box.replaceChildren();
-  const card=el("div","card glow");
-  card.appendChild(el("h3",null,"Patch method return"));
-  const dl=el("dl","kv");
-  [["Class",selectedDex.cls],["Method",selectedDex.method+"("+selectedDex.params+")"],["Returns",selectedDex.ret]]
-    .forEach(function(pair){dl.appendChild(el("dt",null,pair[0]));dl.appendChild(el("dd",null,pair[1]))});
-  card.appendChild(dl);
-  card.appendChild(el("label","lbl","New return value"));
-  const seg=el("div","seg");seg.id="dexValueSeg";
-  ["true","false","0","void"].forEach(function(v,i){
-    const b=el("button",i===0?"on":"",v);b.setAttribute("data-value",v);
-    b.addEventListener("click",()=>{
-      $$("#dexValueSeg button").forEach(x=>x.classList.toggle("on",x===b));
-    });
-    seg.appendChild(b);
-  });
-  card.appendChild(seg);
-  card.appendChild(el("p","muted","Choose a value that matches the return type: true/false for boolean, 0 for numeric, void to make the body a no-op. The native patcher validates the type and reports an error instead of producing a broken DEX."));
-  card.appendChild(btn("Review DEX patch","go","shield",reviewDexPatch));
-  box.appendChild(card);
-  card.scrollIntoView({behavior:"smooth",block:"center"});
 }
-function reviewDexPatch(){
-  if(!selectedDex){toast("Select a method first");return}
-  const chosen=$("#dexValueSeg button.on");
-  const value=chosen?chosen.getAttribute("data-value"):"true";
-  const diff=[
-    "DEX patch diff:",
-    "  class:  "+selectedDex.cls,
-    "  method: "+selectedDex.method+"("+selectedDex.params+") : "+selectedDex.ret,
-    "- body:   original instructions",
-    "+ body:   return "+value+(value==="void"?" (no-op body)":""),
-    "",
-    "After patching: DEX is reassembled, APK repacked, zipaligned, signed and verified.",
-    "The original APK is backed up for rollback."
-  ].join("\n");
-  const body=el("div");
-  const pre=el("pre","out diff");pre.textContent=diff;body.appendChild(pre);
-  const auth=el("label","checkline");
-  const cb=el("input");cb.type="checkbox";
-  auth.appendChild(cb);
-  auth.appendChild(el("span",null,"I own this app or have permission to modify it, and I approve this exact DEX change."));
-  body.appendChild(auth);
-  const sheet=openModal("Review & authorize DEX patch",body,[
-    {label:"Approve & Patch",cls:"go",id:"approveDexBtn",disabled:true,onClick:()=>{
-      progress(2,"Patching DEX, rebuilding and signing...");
-      nativeCall("dexPatch",JSON.stringify({
-        cls:selectedDex.cls,method:selectedDex.method,ret:selectedDex.ret,value:value
-      }));
-    }},
-    {label:"Back"}
-  ]);
-  cb.addEventListener("change",()=>{
-    const b=sheet.querySelector("#approveDexBtn");
-    if(b)b.disabled=!cb.checked;
-  });
+function checkedValues(boxId){
+  return Array.prototype.slice.call(document.querySelectorAll('input[data-check="'+boxId+'"]:checked'))
+    .map(c=>c.value);
 }
-
-/* ================= inspector ================= */
-function buildInspectPanel(){
-  const p=el("div","panel");p.id="panel-inspect";
-  const card=el("div","card");
-  card.appendChild(el("h3",null,"APK Inspector"));
-  card.appendChild(el("p","muted","Manifest, permissions, components, resources, DEX, native libraries, certificates and ZIP entries of the imported APK."));
-  const cur=el("div");cur.id="inspectCurrent";card.appendChild(cur);
-  card.appendChild(btn("Inspect current APK","go","search",()=>{
-    const out=$("#inspectOut");
-    if(out)out.textContent="Inspecting...";
-    if(!hasNative()){
-      if(out)out.textContent="Inspection runs on-device. Import an APK inside AppMechanic to see its manifest, resources, DEX and signature details here.";
-      return;
+function fillQuickEdit(reset){
+  if(!toolsBuilt)return;
+  const a=S.currentApk;
+  const note=$("#qeNote");
+  if(note)note.textContent=a?("Editing "+a.name+" ("+a.package+"). Changes rebuild, zipalign, sign and verify a new APK; the original is backed up.")
+    :"Import an APK or open an installed app first — then this form fills itself in.";
+  if(a&&reset){
+    $("#qeLabel").value=a.name||"";$("#qePackage").value=a.package||"";
+    $("#qeVersion").value=a.version||"";$("#qeCode").value=a.versionCode||"";
+    $("#qeMin").value=a.minSdk||"";$("#qeTarget").value=a.targetSdk||"";
+    checkList("qePerms",a.permissions||[]);
+    checkList("qeComps",a.components||[]);
+  }
+  const iconRow=$("#qeIconRow");
+  if(iconRow){
+    iconRow.replaceChildren();
+    if(selectedIcon){
+      const img=el("img");img.alt="";img.style.width="48px";img.style.height="48px";
+      if(hasNative())img.src=Native.iconData(selectedIcon.pack,selectedIcon.entry)||"";
+      iconRow.appendChild(img);
+      iconRow.appendChild(el("span","grow",selectedIcon.name));
+      const clear=el("button",null,"Clear");
+      clear.addEventListener("click",()=>{selectedIcon=null;fillQuickEdit(false);renderIconBanner();});
+      iconRow.appendChild(clear);
+    }else{
+      iconRow.appendChild(el("span","grow muted","Keep original icon"));
     }
-    nativeCall("inspect");
-  }));
+    const choose=el("button","accent","Choose icon");
+    choose.addEventListener("click",()=>show("icons"));
+    iconRow.appendChild(choose);
+  }
+  const ex=$("#qeExport"),ins=$("#qeInstall");
+  if(ex)ex.disabled=!S.hasSigned;
+  if(ins)ins.disabled=!S.hasSigned;
+}
+function quickConfig(){
+  const cfg={
+    label:$("#qeLabel").value.trim(),
+    packageName:$("#qePackage").value.trim(),
+    versionName:$("#qeVersion").value.trim(),
+    versionCode:$("#qeCode").value.trim(),
+    minSdk:$("#qeMin").value.trim(),
+    targetSdk:$("#qeTarget").value.trim(),
+    iconPack:selectedIcon?selectedIcon.pack:"",
+    iconEntry:selectedIcon?selectedIcon.entry:"",
+    removePermissions:checkedValues("qePerms"),
+    removeComponents:checkedValues("qeComps")
+  };
+  if($("#qeDebuggable").checked)cfg.debuggable=true;
+  if($("#qeAllowBackup").checked)cfg.allowBackup=true;
+  if($("#qeCleartext").checked)cfg.cleartext=true;
+  return cfg;
+}
+function reviewEdit(){
+  if(!S.currentApk){toast("Import an APK first");return;}
+  const cfg=quickConfig();
+  let diff="Diff unavailable in browser preview.";
+  if(hasNative()){try{diff=Native.previewDiff(JSON.stringify(cfg));}catch(e){diff=String(e);}}
+  const body=el("div");
+  const pre=el("pre","out",diff);body.appendChild(pre);
+  const authRow=el("label","checkRow");
+  const auth=el("input");auth.type="checkbox";auth.id="authCheck";
+  authRow.appendChild(auth);
+  authRow.appendChild(el("span",null,"I own this app or have permission to modify it. I understand the rebuilt APK has a new signature and the original must be uninstalled first."));
+  body.appendChild(authRow);
+  openModal("Review exact diff",body,[
+    {label:"Approve & Apply",cls:"primary",keep:true,onClick:()=>{
+      if(!auth.checked){toast("Confirm authorization first");return;}
+      cfg.authorized=true;
+      closeModal();
+      nativeCall("applyEdit",JSON.stringify(cfg));
+    }},
+    {label:"Cancel"}
+  ]);
+}
+/* Recipes */
+function loadRecipes(){
+  try{return JSON.parse(localStorage.getItem("am_recipes")||"[]");}catch(e){return[];}
+}
+function saveRecipes(r){localStorage.setItem("am_recipes",JSON.stringify(r));}
+function buildRecipes(){
+  const p=$("#panel-recipes");p.replaceChildren();
+  const card=el("div","card");
+  card.appendChild(el("h3",null,"Patch recipes"));
+  card.appendChild(el("p","muted","Reusable edit recipes for apps you own. Running one fills Quick Edit and opens the exact-diff review — nothing applies without your approval."));
+  const templates=[
+    ["Remove selected permissions","Tick permissions in Quick Edit, then review.",()=>{
+      goTools("quick");toast("Tick the permissions to remove, then Review exact diff");}],
+    ["Disable selected components","Tick components in Quick Edit, then review.",()=>{
+      goTools("quick");toast("Tick the components to remove, then Review exact diff");}],
+    ["Repoint launcher activity","Move the LAUNCHER intent-filter to another activity.",()=>{
+      const body=el("div");
+      const inp=el("input");inp.placeholder="com.example.MainActivity";body.appendChild(inp);
+      openModal("Repoint launcher",body,[
+        {label:"Review",cls:"primary",onClick:()=>{
+          if(!inp.value.trim()){toast("Enter an activity class name");return;}
+          runRecipeConfig({launcherActivity:inp.value.trim()});
+        }},{label:"Cancel"}]);
+    }],
+    ["Replace launcher icon","Pick any icon from your packs.",()=>show("icons")],
+    ["Rename / reversion","Change label, package and version in Quick Edit.",()=>goTools("quick")]
+  ];
+  templates.forEach(t=>{
+    const r=el("button","listRow");
+    r.appendChild(svgIcon("puzzle"));
+    const g=el("div","grow");
+    g.appendChild(el("b",null,t[0]));
+    const sm=el("small",null,t[1]);sm.style.display="block";g.appendChild(sm);
+    r.appendChild(g);r.appendChild(svgIcon("chev"));
+    r.addEventListener("click",t[2]);
+    card.appendChild(r);
+  });
   p.appendChild(card);
-  const pre=el("pre","out");pre.id="inspectOut";
-  pre.textContent="Import an APK, then tap Inspect. Results appear here.";
-  p.appendChild(pre);
-  return p;
+  const custom=el("div","card");
+  custom.appendChild(el("h3",null,"My recipes"));
+  const list=el("div");list.id="recipeList";custom.appendChild(list);
+  const row=el("div","btnrow");
+  const add=el("button","accent","Save current Quick Edit as recipe");
+  add.addEventListener("click",()=>{
+    const body=el("div");
+    const inp=el("input");inp.placeholder="Recipe name";inp.value="My recipe";body.appendChild(inp);
+    openModal("Save recipe",body,[
+      {label:"Save",cls:"primary",onClick:()=>{
+        if(!inp.value.trim()){toast("Enter a recipe name");return;}
+        const r=loadRecipes();r.push({name:inp.value.trim(),config:quickConfig()});saveRecipes(r);renderRecipes();
+        toast("Recipe saved");
+      }},{label:"Cancel"}]);
+  });
+  row.appendChild(add);custom.appendChild(row);
+  custom.appendChild(el("label","f","Import / export recipes (JSON)"));
+  const ta=el("textarea");ta.id="recipeJson";custom.appendChild(ta);
+  const row2=el("div","btnrow");
+  const exp=el("button",null,"Export to box");
+  exp.addEventListener("click",()=>{ta.value=JSON.stringify(loadRecipes(),null,2);});
+  const imp=el("button",null,"Import from box");
+  imp.addEventListener("click",()=>{
+    try{const r=JSON.parse(ta.value);if(!Array.isArray(r))throw new Error("Expected a JSON array");
+      saveRecipes(r);renderRecipes();toast("Recipes imported");}
+    catch(e){toast("Import failed: "+e.message);}
+  });
+  row2.appendChild(exp);row2.appendChild(imp);custom.appendChild(row2);
+  p.appendChild(custom);
+  renderRecipes();
+}
+function renderRecipes(){
+  const list=$("#recipeList");if(!list)return;list.replaceChildren();
+  const recipes=loadRecipes();
+  if(!recipes.length){list.appendChild(el("p","muted","No custom recipes yet."));return;}
+  recipes.forEach((r,idx)=>{
+    const row=el("div","listRow");
+    row.appendChild(svgIcon("puzzle"));
+    row.appendChild(el("span","grow ellipsis",String(r.name||"Recipe")));
+    const run=el("button","accent","Run");
+    run.addEventListener("click",()=>runRecipeConfig(r.config||{}));
+    row.appendChild(run);
+    const del=el("button","ghost","Delete");
+    del.addEventListener("click",()=>{const all=loadRecipes();all.splice(idx,1);saveRecipes(all);renderRecipes();});
+    row.appendChild(del);
+    list.appendChild(row);
+  });
+}
+function runRecipeConfig(cfg){
+  if(!S.currentApk){toast("Import an APK first");return;}
+  goTools("quick");
+  if(cfg.label)$("#qeLabel").value=cfg.label;
+  if(cfg.packageName)$("#qePackage").value=cfg.packageName;
+  if(cfg.versionName)$("#qeVersion").value=cfg.versionName;
+  if(cfg.versionCode)$("#qeCode").value=cfg.versionCode;
+  if(cfg.minSdk)$("#qeMin").value=cfg.minSdk;
+  if(cfg.targetSdk)$("#qeTarget").value=cfg.targetSdk;
+  if(cfg.iconEntry)selectedIcon={pack:cfg.iconPack||"",entry:cfg.iconEntry,name:cfg.iconEntry};
+  fillQuickEdit(false);
+  const full=quickConfig();
+  if(cfg.launcherActivity)full.launcherActivity=cfg.launcherActivity;
+  if(cfg.removePermissions)full.removePermissions=cfg.removePermissions;
+  if(cfg.removeComponents)full.removeComponents=cfg.removeComponents;
+  let diff="Diff unavailable in browser preview.";
+  if(hasNative()){try{diff=Native.previewDiff(JSON.stringify(full));}catch(e){diff=String(e);}}
+  const body=el("div");
+  body.appendChild(el("pre","out",diff));
+  const authRow=el("label","checkRow");
+  const auth=el("input");auth.type="checkbox";
+  authRow.appendChild(auth);
+  authRow.appendChild(el("span",null,"I own this app or have permission to modify it."));
+  body.appendChild(authRow);
+  openModal("Review recipe diff",body,[
+    {label:"Approve & Apply",cls:"primary",keep:true,onClick:()=>{
+      if(!auth.checked){toast("Confirm authorization first");return;}
+      full.authorized=true;closeModal();
+      nativeCall("applyEdit",JSON.stringify(full));
+    }},
+    {label:"Cancel"}
+  ]);
+}
+/* DEX */
+function buildDex(){
+  const p=$("#panel-dex");p.replaceChildren();
+  const card=el("div","card");
+  card.appendChild(el("h3",null,"DEX browser"));
+  card.appendChild(el("p","muted","Browse classes and methods in the current APK (dexlib2). Constant-return patching is for debugging and feature-flag experiments in your own apps."));
+  const row=el("div","row");
+  const q=el("input");q.id="dexQuery";q.placeholder="Search class or method, e.g. isPremium";
+  const btn=el("button","accent","Search");
+  btn.addEventListener("click",()=>nativeCall("dexMethods",q.value.trim()));
+  row.appendChild(q);row.appendChild(btn);card.appendChild(row);
+  const list=el("div");list.id="dexList";card.appendChild(list);
+  p.appendChild(card);
+}
+window.showDex=function(list){
+  const box=$("#dexList");if(!box)return;box.replaceChildren();
+  const items=Array.isArray(list)?list.slice(0,80):[];
+  if(!items.length){box.appendChild(el("p","muted","No methods matched."));return;}
+  box.appendChild(el("p","muted",items.length+" methods"));
+  items.forEach(m=>{
+    const r=el("button","listRow");
+    r.appendChild(svgIcon("code"));
+    const g=el("div","grow");
+    g.appendChild(el("b","ellipsis",String(m.method)+"() -> "+String(m.ret)));
+    const sm=el("small","ellipsis",String(m.cls)+"  ·  "+String(m.dex||"")+"  ·  "+String(m.instructions||0)+" instructions");
+    sm.style.display="block";g.appendChild(sm);
+    r.appendChild(g);r.appendChild(svgIcon("chev"));
+    r.addEventListener("click",()=>dexDetail(m));
+    box.appendChild(r);
+  });
+};
+function dexDetail(m){
+  const body=el("div");
+  body.appendChild(el("p","muted",String(m.cls)+" -> "+String(m.method)+"() returns "+String(m.ret)));
+  body.appendChild(el("label","f","Replace body with constant return"));
+  const sel=el("select");sel.id="dexValue";
+  const opts=m.ret==="V"?["void"]:m.ret==="Z"?["true","false"]:(m.ret&&m.ret[0]==="L")||(m.ret&&m.ret[0]==="[")?["null"]:["0","1","-1"];
+  opts.forEach(o=>{const op=el("option",null,o);op.value=o;sel.appendChild(op);});
+  body.appendChild(sel);
+  const authRow=el("label","checkRow");
+  const auth=el("input");auth.type="checkbox";
+  authRow.appendChild(auth);
+  authRow.appendChild(el("span",null,"I own this app or have permission to modify it. Diff: "+m.method+"() body -> return "+opts[0]+" (rebuild, zipalign, sign, verify; original backed up)."));
+  body.appendChild(authRow);
+  openModal("DEX method",body,[
+    {label:"Dump instructions",onClick:()=>{goTools("inspector");nativeCall("dexDump",String(m.cls),String(m.method));}},
+    {label:"Apply patch",cls:"primary",keep:true,onClick:()=>{
+      if(!auth.checked){toast("Confirm authorization first");return;}
+      closeModal();
+      nativeCall("dexPatch",JSON.stringify({cls:m.cls,method:m.method,ret:m.ret,value:sel.value,authorized:true}));
+    }},
+    {label:"Cancel"}
+  ]);
+}
+/* Inspector */
+function buildInspector(){
+  const p=$("#panel-inspector");p.replaceChildren();
+  const card=el("div","card");
+  card.appendChild(el("h3",null,"APK inspector"));
+  card.appendChild(el("p","muted","Manifest dump, permissions, components, ZIP/DEX/native counts, anomalies and signature schemes."));
+  const row=el("div","btnrow");
+  const run=el("button","primary","Inspect current APK");
+  run.addEventListener("click",()=>nativeCall("inspect"));
+  const copy=el("button",null,"Copy report");
+  copy.addEventListener("click",()=>{
+    const pre=$("#inspectOut");
+    if(pre&&navigator.clipboard)navigator.clipboard.writeText(pre.textContent).then(()=>toast("Copied"));
+  });
+  row.appendChild(run);row.appendChild(copy);card.appendChild(row);
+  const pre=el("pre","out","No report yet.");pre.id="inspectOut";card.appendChild(pre);
+  p.appendChild(card);
 }
 window.showInspect=function(text){
   const pre=$("#inspectOut");
-  if(pre)pre.textContent=String(text==null?"":text);
-  if(currentScreen!=="tools"||toolsTab!=="inspect")show("tools:inspect");
+  if(pre)pre.textContent=String(text);
+  goTools("inspector");
 };
-</script>
-<script>
-/* ================= visual editor ================= */
-const VE_SAMPLE=[
-  '<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"',
-  '    android:layout_width="match_parent" android:layout_height="match_parent"',
-  '    android:orientation="vertical" android:padding="24dp" android:background="#fbf6ec">',
-  '    <TextView android:text="Welcome" android:textSize="28sp" android:textColor="#14283e" />',
-  '    <TextView android:text="Edit me in the property panel" android:textColor="#6b7280" />',
-  '    <Button android:text="Get started" android:background="#d95a1c" android:textColor="#ffffff" />',
-  '</LinearLayout>'
-].join("\n");
-let veDoc=null,veSelected=null;
-function buildVisualPanel(){
-  const p=el("div","panel");p.id="panel-visual";
+/* Visual editor */
+let visualSelected=null;
+function buildVisual(){
+  const p=$("#panel-visual");p.replaceChildren();
   const card=el("div","card");
-  card.appendChild(el("h3",null,"Visual Editor"));
-  card.appendChild(el("p","muted","Paste a layout XML, render it in the phone frame, tap an element and edit its text, color and padding. Note: compiled binary layouts inside an APK cannot be safely reconstructed into editable XML — use this editor for source layouts and design drafts, and the resource editors for values inside a built APK."));
-  const wrap=el("div","field");
-  const ta=el("textarea");ta.id="veXml";ta.spellcheck=false;ta.rows=10;
-  ta.value=store("am_visual_xml")||VE_SAMPLE;
-  wrap.appendChild(ta);card.appendChild(wrap);
+  card.appendChild(el("h3",null,"Visual layout editor"));
+  card.appendChild(el("p","muted","Paste a text layout XML, render it, tap an element to edit its text, background and padding. Compiled binary layouts inside APKs cannot be safely reconstructed, so those are not edited here."));
+  const ta=el("textarea");ta.id="visualXml";
+  ta.value=localStorage.getItem("am_visual")||'<LinearLayout android:orientation="vertical" android:padding="16dp">\n  <TextView android:text="Hello AppMechanic" android:textSize="20sp" />\n  <Button android:text="Tap me" android:background="#F97316" />\n</LinearLayout>';
+  card.appendChild(ta);
   const row=el("div","btnrow");
-  row.appendChild(btn("Render preview","go","phone",renderVisual));
-  row.appendChild(btn("Save layout","","save",()=>{
-    store("am_visual_xml",$("#veXml").value);
-    toast("Layout saved on this device");
-  }));
-  card.appendChild(row);
+  const render=el("button","primary","Render preview");
+  render.addEventListener("click",renderVisual);
+  row.appendChild(render);card.appendChild(row);
+  const frame=el("div","phoneFrame");frame.id="visualFrame";card.appendChild(frame);
+  const editor=el("div");editor.id="visualEditor";card.appendChild(editor);
   p.appendChild(card);
-
-  const phone=el("div","phone");phone.id="vePhone";
-  phone.appendChild(el("div","notch"));
-  const stage=el("div");stage.id="veStage";
-  stage.appendChild(el("p","muted","Tap Render preview to draw the layout here."));
-  phone.appendChild(stage);
-  p.appendChild(phone);
-
-  const props=el("div","card");props.id="veProps";
-  props.appendChild(el("h3",null,"Properties"));
-  props.appendChild(el("p","muted","Select an element in the phone frame to edit it."));
-  const body=el("div");body.id="vePropsBody";props.appendChild(body);
-  p.appendChild(props);
-  return p;
-}
-function veAttr(node,name){
-  return node.getAttribute("android:"+name)||node.getAttribute(name)||"";
-}
-function veSetAttr(node,name,value){
-  if(node.hasAttribute("android:"+name)||node.namespaceURI)node.setAttribute("android:"+name,value);
-  else node.setAttribute(name,value);
 }
 function renderVisual(){
-  const xml=$("#veXml").value;
-  const stage=$("#veStage");
-  const parsed=new DOMParser().parseFromString(xml,"text/xml");
-  const err=parsed.querySelector("parsererror");
-  stage.replaceChildren();
-  veSelected=null;renderVeProps();
-  if(err||!parsed.documentElement){
-    stage.appendChild(el("p","muted","That XML could not be parsed. Check for unclosed tags and try again."));
-    veDoc=null;return;
-  }
-  veDoc=parsed;
-  stage.appendChild(veBox(parsed.documentElement));
-  toast("Layout rendered — tap an element to edit it");
+  const xml=$("#visualXml").value;
+  localStorage.setItem("am_visual",xml);
+  const frame=$("#visualFrame");frame.replaceChildren();
+  const doc=new DOMParser().parseFromString(xml,"text/xml");
+  if(doc.querySelector("parsererror")){frame.appendChild(el("p","muted","XML parse error — check the markup."));return;}
+  frame.appendChild(visualNode(doc.documentElement));
 }
-function veBox(node){
-  const box=el("div","ve-box");
-  box.appendChild(el("div","ve-tag",node.tagName));
-  const text=veAttr(node,"text");
-  if(text)box.appendChild(el("div","ve-text",text));
-  const bg=veAttr(node,"background");
-  if(/^#[0-9a-fA-F]{3,8}$/.test(bg))box.style.background=bg;
-  const color=veAttr(node,"textColor");
-  if(/^#[0-9a-fA-F]{3,8}$/.test(color))box.style.color=color;
-  const pad=parseInt(veAttr(node,"padding"),10);
-  if(!isNaN(pad))box.style.padding=Math.min(40,Math.max(4,pad))+"px";
-  box.addEventListener("click",e=>{
-    e.stopPropagation();
-    $$("#veStage .ve-box").forEach(b=>b.classList.remove("sel"));
-    box.classList.add("sel");
-    veSelected=node;renderVeProps();
-  });
-  Array.from(node.children||[]).forEach(child=>box.appendChild(veBox(child)));
+function visualNode(node){
+  const box=el("div","vBox");
+  const label=node.tagName+(node.getAttribute("android:text")?": "+node.getAttribute("android:text"):"");
+  box.appendChild(el("small",null,label));
+  const bg=node.getAttribute("android:background");
+  if(bg&&/^#[0-9a-fA-F]{3,8}$/.test(bg))box.style.background=bg;
+  const pad=node.getAttribute("android:padding");
+  if(pad)box.style.padding=parseInt(pad,10)+"px";
+  box.addEventListener("click",e=>{e.stopPropagation();editVisual(node);});
+  Array.prototype.forEach.call(node.children,child=>box.appendChild(visualNode(child)));
   return box;
 }
-function renderVeProps(){
-  const body=$("#vePropsBody");if(!body)return;
-  body.replaceChildren();
-  if(!veSelected){
-    body.appendChild(el("p","muted","Select an element in the phone frame to edit it."));
-    return;
-  }
-  const node=veSelected;
-  body.appendChild(el("p","muted","Editing <"+node.tagName+">. Changes write back into the XML above and are saved on this device."));
-  body.appendChild(labeledField("Text (android:text)",field("veText","text","Element text","doc",veAttr(node,"text"))));
-  const colorRow=el("div","colorrow");
-  const cg=el("div","grow");
-  cg.appendChild(el("b",null,"Text color"));
-  cg.appendChild(el("small",null,"android:textColor"));
-  colorRow.appendChild(cg);
-  const colorInp=el("input");colorInp.type="color";colorInp.id="veColor";
-  const cur=veAttr(node,"textColor");
-  colorInp.value=/^#[0-9a-fA-F]{6}$/.test(cur)?cur:"#14283e";
-  colorRow.appendChild(colorInp);
-  body.appendChild(colorRow);
-  const bgRow=el("div","colorrow");
-  const bgG=el("div","grow");
-  bgG.appendChild(el("b",null,"Background"));
-  bgG.appendChild(el("small",null,"android:background"));
-  bgRow.appendChild(bgG);
-  const bgInp=el("input");bgInp.type="color";bgInp.id="veBg";
-  const curBg=veAttr(node,"background");
-  bgInp.value=/^#[0-9a-fA-F]{6}$/.test(curBg)?curBg:"#ffffff";
-  bgRow.appendChild(bgInp);
-  body.appendChild(bgRow);
-  body.appendChild(labeledField("Padding dp (android:padding)",
-    field("vePadding","number","16","layers",parseInt(veAttr(node,"padding"),10)||"")));
-  body.appendChild(btn("Apply to XML","go","check",()=>{
-    veSetAttr(node,"text",$("#veText").value);
-    veSetAttr(node,"textColor",$("#veColor").value);
-    veSetAttr(node,"background",$("#veBg").value);
-    const pad=$("#vePadding").value.trim();
-    if(pad)veSetAttr(node,"padding",pad+"dp");
-    const xml=new XMLSerializer().serializeToString(veDoc);
-    $("#veXml").value=xml;
-    store("am_visual_xml",xml);
-    renderVisual();
-    toast("Element updated and layout saved");
-  }));
+function editVisual(node){
+  visualSelected=node;
+  const ed=$("#visualEditor");ed.replaceChildren();
+  ed.appendChild(el("h3",null,"Edit "+node.tagName));
+  const text=field(ed,"android:text","vText");text.value=node.getAttribute("android:text")||"";
+  const bg=field(ed,"android:background (hex)","vBg");bg.value=node.getAttribute("android:background")||"";
+  const pad=field(ed,"android:padding (dp)","vPad");pad.value=node.getAttribute("android:padding")||"";
+  const row=el("div","btnrow");
+  const apply=el("button","accent","Apply to XML");
+  apply.addEventListener("click",()=>{
+    if(text.value)node.setAttribute("android:text",text.value);
+    if(bg.value)node.setAttribute("android:background",bg.value);
+    if(pad.value)node.setAttribute("android:padding",pad.value);
+    const xml=new XMLSerializer().serializeToString(node.ownerDocument);
+    $("#visualXml").value=xml;localStorage.setItem("am_visual",xml);
+    renderVisual();toast("Layout updated");
+  });
+  row.appendChild(apply);ed.appendChild(row);
 }
-
-/* ================= AI assistant ================= */
-function aiSettings(){return Object.assign({endpoint:"",model:"",key:""},storeJSON("am_ai",{}))}
-function aiHistory(){return storeJSON("am_ai_history",[])}
+/* AI */
 let aiAbort=null;
 function buildAi(){
-  const s=el("section","screen");s.id="screen-ai";
-  s.appendChild(pageHead("AI Assistant","Project-aware help from your own OpenAI-compatible endpoint. Proposals are shown as text only — you review and apply changes yourself in Quick Edit or Recipes.","tools"));
-  const cfg=aiSettings();
+  const p=$("#panel-ai");p.replaceChildren();
   const card=el("div","card");
-  card.appendChild(el("h3",null,"Connection"));
-  card.appendChild(labeledField("Endpoint base URL",field("aiEndpoint","url","https://api.example.com/v1","cloud",cfg.endpoint)));
-  card.appendChild(labeledField("Model",field("aiModel","text","model name","bot",cfg.model)));
-  card.appendChild(labeledField("API key",field("aiKey","password","Stored only on this device","key",cfg.key)));
-  const row=el("div","btnrow");
-  row.appendChild(btn("Save settings","go","save",()=>{
-    store("am_ai",JSON.stringify({
-      endpoint:$("#aiEndpoint").value.trim(),model:$("#aiModel").value.trim(),key:$("#aiKey").value
-    }));
+  card.appendChild(el("h3",null,"AI assistant"));
+  card.appendChild(el("p","muted","Any OpenAI-compatible endpoint with your own key. Proposals are text only — applying changes always goes through the Quick Edit diff review."));
+  const ep=field(card,"Endpoint base URL","aiEndpoint");ep.value=localStorage.getItem("am_ai_ep")||"https://api.openai.com/v1";
+  const model=field(card,"Model","aiModel");model.value=localStorage.getItem("am_ai_model")||"gpt-4o-mini";
+  const key=field(card,"API key","aiKey","password");key.value=localStorage.getItem("am_ai_key")||"";
+  const save=el("div","btnrow");
+  const saveBtn=el("button",null,"Save settings");
+  saveBtn.addEventListener("click",()=>{
+    localStorage.setItem("am_ai_ep",ep.value.trim());
+    localStorage.setItem("am_ai_model",model.value.trim());
+    localStorage.setItem("am_ai_key",key.value.trim());
     toast("AI settings saved on this device");
-  }));
-  row.appendChild(btn("Test connection","","bolt",()=>aiSend("Reply with the single word: ready",true)));
-  card.appendChild(row);
-  const status=el("div","msg");status.id="aiStatus";card.appendChild(status);
-  s.appendChild(card);
-
-  const quick=el("div","seg");
-  ["Review my current APK permissions","Suggest a better app label","Explain this APK structure","Help me design an icon"]
-    .forEach(function(q){
-      const b=el("button",null,q);
-      b.addEventListener("click",()=>{$("#aiInput").value=q;aiSend(q)});
-      quick.appendChild(b);
+  });
+  save.appendChild(saveBtn);card.appendChild(save);
+  const history=el("div");history.id="aiHistory";card.appendChild(history);
+  const q=el("textarea");q.id="aiPrompt";q.placeholder="Ask about the current APK, a layout, permissions, a patch idea...";
+  card.appendChild(q);
+  const row=el("div","btnrow");
+  const send=el("button","primary","Send");
+  send.addEventListener("click",sendAi);
+  const cancel=el("button",null,"Cancel");
+  cancel.addEventListener("click",()=>{if(aiAbort)aiAbort.abort();});
+  row.appendChild(send);row.appendChild(cancel);card.appendChild(row);
+  p.appendChild(card);
+  renderAiHistory();
+}
+function aiMessages(){
+  try{return JSON.parse(localStorage.getItem("am_ai_history")||"[]");}catch(e){return[];}
+}
+function renderAiHistory(){
+  const box=$("#aiHistory");if(!box)return;box.replaceChildren();
+  aiMessages().slice(-20).forEach(m=>{
+    box.appendChild(el("div","chatMsg"+(m.role==="user"?" me":""),m.content));
+  });
+}
+async function sendAi(){
+  const prompt=$("#aiPrompt").value.trim();
+  if(!prompt){toast("Type a question first");return;}
+  const ep=($("#aiEndpoint").value||"").replace(/\/$/,"");
+  const model=$("#aiModel").value.trim();
+  const key=$("#aiKey").value.trim();
+  if(!ep||!model){toast("Set endpoint and model first");return;}
+  const msgs=aiMessages();
+  const context=S.currentApk?("Current APK: "+S.currentApk.name+" "+S.currentApk.package+" v"+S.currentApk.version+". "):"";
+  msgs.push({role:"user",content:prompt});
+  localStorage.setItem("am_ai_history",JSON.stringify(msgs.slice(-40)));
+  renderAiHistory();
+  $("#aiPrompt").value="";
+  aiAbort=new AbortController();
+  try{
+    const res=await fetch(ep+"/chat/completions",{
+      method:"POST",signal:aiAbort.signal,
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
+      body:JSON.stringify({model:model,messages:[
+        {role:"system",content:"You are the AppMechanic assistant for Android APK editing. "+context+"Give concrete, safe advice for apps the user owns. Never suggest bypassing licensing, ads or premium checks."},
+        {role:"user",content:prompt}]})
     });
-  s.appendChild(quick);
-
-  const log=el("div","chatlog");log.id="aiLog";s.appendChild(log);
-
-  const bar=el("div","chatbar");
-  const wrap=el("div","field");
-  const ta=el("textarea");ta.id="aiInput";ta.placeholder="Ask about your project...";ta.rows=2;
-  ta.addEventListener("keydown",e=>{
-    if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();aiSend(ta.value)}
-  });
-  wrap.appendChild(ta);bar.appendChild(wrap);
-  const send=el("button","send");send.setAttribute("aria-label","Send");
-  send.appendChild(svgIcon("send"));
-  send.addEventListener("click",()=>aiSend($("#aiInput").value));
-  bar.appendChild(send);
-  const stop=el("button","send");stop.setAttribute("aria-label","Stop");
-  stop.style.background="#14283e";stop.appendChild(svgIcon("x"));
-  stop.addEventListener("click",()=>{if(aiAbort)aiAbort.abort()});
-  bar.appendChild(stop);
-  s.appendChild(bar);
-  s.appendChild(btn("Clear chat history","ghost small","trash",()=>{
-    store("am_ai_history","[]");renderAiLog();toast("Chat history cleared");
-  }));
-  return s;
-}
-function renderAiLog(){
-  const log=$("#aiLog");if(!log)return;
-  log.replaceChildren();
-  const hist=aiHistory();
-  if(!hist.length){
-    log.appendChild(el("div","bubble sys","Configure your endpoint above, then ask a question. Your current APK summary is included as context when one is imported."));
-    return;
+    if(!res.ok)throw new Error("HTTP "+res.status);
+    const data=await res.json();
+    const reply=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||"(empty reply)";
+    msgs.push({role:"assistant",content:reply});
+    localStorage.setItem("am_ai_history",JSON.stringify(msgs.slice(-40)));
+    renderAiHistory();
+  }catch(e){
+    toast(e.name==="AbortError"?"AI request cancelled":"AI request failed: "+e.message);
   }
-  hist.slice(-60).forEach(function(m){
-    log.appendChild(el("div","bubble "+(m.role==="user"?"me":"ai"),String(m.content||"")));
-  });
-  log.scrollIntoView({block:"end"});
 }
-function aiContext(){
-  if(!S.currentApk)return "";
-  const a=S.currentApk;
-  return "\n\n[Current APK context] name="+a.name+", package="+a["package"]+
-    ", version="+a.version+" ("+a.versionCode+"), minSdk="+a.minSdk+", targetSdk="+a.targetSdk+
-    ", permissions="+(a.permissions||[]).join(", ")+
-    ". The user is using AppMechanic to edit an APK they own. Give proposals as text only; never claim a change was applied.";
+/* ---------- MORE ---------- */
+function uiPrefs(){
+  try{return JSON.parse(localStorage.getItem("am_ui")||"{}");}catch(e){return{};}
 }
-function aiSend(text,isTest){
-  const prompt=String(text||"").trim();
-  if(!prompt)return;
-  const endpoint=($("#aiEndpoint").value||"").trim().replace(/\/+$/,"");
-  const model=($("#aiModel").value||"").trim();
-  const key=$("#aiKey").value;
-  const status=$("#aiStatus");
-  if(!endpoint||!model){
-    status.className="msg warn on";
-    status.textContent="Add your endpoint base URL and model first, then Save settings. No request was sent.";
-    return;
+function applyUi(){
+  const u=uiPrefs();
+  document.documentElement.classList.toggle("light",u.theme==="light");
+  document.documentElement.classList.toggle("compact",u.density==="compact");
+  if(u.accent)document.documentElement.style.setProperty("--accent",u.accent);
+}
+function setUi(patch){
+  const u=Object.assign(uiPrefs(),patch);
+  localStorage.setItem("am_ui",JSON.stringify(u));
+  applyUi();renderMore();
+}
+function menuRow(icon,title,sub,fn){
+  const r=el("button","listRow");
+  r.appendChild(svgIcon(icon));
+  const g=el("div","grow");
+  g.appendChild(el("b",null,title));
+  if(sub){const sm=el("small",null,sub);sm.style.display="block";g.appendChild(sm);}
+  r.appendChild(g);r.appendChild(svgIcon("chev"));
+  r.addEventListener("click",fn);
+  return r;
+}
+function renderMore(){
+  const s=$("#more");if(!s)return;s.replaceChildren();
+  s.appendChild(el("h2",null,"More"));
+  const account=el("div","card");
+  const arow=el("div","row");
+  arow.appendChild(svgIcon("user"));
+  const ag=el("div","grow");
+  ag.appendChild(el("b",null,session?(session.name||"Signed in"):"Guest"));
+  const asm=el("small",null,session?(session.email||""):"Full local studio, no account needed");
+  asm.style.display="block";ag.appendChild(asm);
+  arow.appendChild(ag);account.appendChild(arow);
+  const c=S.counts||{};
+  account.appendChild(el("p","muted",(c.projects||0)+" projects · "+(c.icons||0)+" icons · "+(c.builds||0)+" builds · "+(c.backups||0)+" backups"));
+  if(session){
+    const row=el("div","btnrow");
+    const out=el("button",null,"Sign out");
+    out.addEventListener("click",()=>{
+      session=null;localStorage.removeItem("am_session");
+      nativeCall("signOut");
+      renderChrome();show("login");
+    });
+    row.appendChild(out);account.appendChild(row);
   }
-  store("am_ai",JSON.stringify({endpoint:endpoint,model:model,key:key}));
-  const hist=aiHistory();
-  if(!isTest){
-    hist.push({role:"user",content:prompt});
-    store("am_ai_history",JSON.stringify(hist.slice(-80)));
-    $("#aiInput").value="";
-    renderAiLog();
-  }
-  status.className="msg info on";
-  status.textContent=isTest?"Testing connection...":"Thinking... tap the stop button to cancel.";
-  const messages=[
-    {role:"system",content:"You are the AppMechanic assistant inside an Android APK workshop by Black Labs Tech. Be concise and practical."+aiContext()}
-  ].concat(hist.slice(-12).map(m=>({role:m.role,content:m.content})));
-  if(isTest)messages.push({role:"user",content:prompt});
-  aiAbort=(typeof AbortController!=="undefined")?new AbortController():null;
-  const headers={"Content-Type":"application/json"};
-  if(key)headers["Authorization"]="Bearer "+key;
-  fetch(endpoint+"/chat/completions",{
-    method:"POST",headers:headers,
-    body:JSON.stringify({model:model,messages:messages}),
-    signal:aiAbort?aiAbort.signal:undefined
-  }).then(function(res){
-    if(!res.ok)throw new Error("Endpoint returned HTTP "+res.status);
-    return res.json();
-  }).then(function(data){
-    const reply=data&&data.choices&&data.choices[0]&&data.choices[0].message
-      ?String(data.choices[0].message.content||""):"(empty reply)";
-    status.className="msg ok on";
-    status.textContent=isTest?"Connection works. Model replied: "+reply:"Done.";
-    if(!isTest){
-      const h=aiHistory();h.push({role:"assistant",content:reply});
-      store("am_ai_history",JSON.stringify(h.slice(-80)));
-      renderAiLog();
-    }
-  }).catch(function(e){
-    status.className="msg err on";
-    status.textContent=(e&&e.name==="AbortError")
-      ?"Request cancelled."
-      :"Request failed: "+String(e&&e.message||e)+". Check the endpoint, model, key and network, then try again.";
-  });
-}
-</script>
-<script>
-/* ================= settings ================= */
-function buildSettings(){
-  const s=el("section","screen");s.id="screen-settings";
-  s.appendChild(pageHead("Settings","Account, data, builds and customization.",null));
-  const banner=el("button","banner");banner.id="settingsBanner";
-  banner.addEventListener("click",()=>show("account"));
-  s.appendChild(banner);
+  s.appendChild(account);
 
-  s.appendChild(el("div","group","Account and data"));
-  s.appendChild(rowItem("user","#6a5acd","Account","Profile, stats and sign-in state",()=>show("account")));
-  s.appendChild(rowItem("cloud","#3d6fb4","Backup and restore","Encrypted local backup of projects and settings",()=>{
-    const body=el("div");
-    body.appendChild(el("p","muted","Create an encrypted backup on this device, or restore one you saved earlier. Restoring replaces current projects and settings."));
+  const data=el("div","card");
+  data.appendChild(el("h3",null,"Your data"));
+  data.appendChild(menuRow("cloud","Backup & restore","Encrypted backup of projects, packs and APKs",()=>{
+    const body=el("p","muted","Create an encrypted backup on this device, export it to a file (for example a Drive folder), or restore one you saved earlier.");
     openModal("Backup & restore",body,[
-      {label:"Create backup",cls:"go",onClick:()=>nativeCall("backupCreate","")},
+      {label:"Create backup",cls:"primary",onClick:()=>nativeCall("backupCreate","")},
       {label:"Export backup",onClick:()=>nativeCall("backupExport")},
       {label:"Restore backup",onClick:()=>nativeCall("backupRestore","")},
       {label:"Cancel"}
     ]);
   }));
-  s.appendChild(rowItem("download","#2e9e6b","Export signed APK","Save the last signed build to a file you choose",()=>nativeCall("exportSigned")));
-  s.appendChild(rowItem("phone","#127c9c","Install signed APK","Install the last signed build on this device",()=>nativeCall("installSigned")));
-  s.appendChild(rowItem("upload","#1f8a9c","Import a file","APK, icon pack ZIP or project",()=>{
-    const body=el("div");
-    openModal("Import a file",body,[
-      {label:"Import APK",cls:"go",onClick:()=>nativeCall("pickApk")},
-      {label:"Import icon pack",onClick:()=>{show("icons");nativeCall("pickPack")}},
+  data.appendChild(menuRow("download","Export signed APK","Save the last signed build",()=>nativeCall("exportSigned")));
+  data.appendChild(menuRow("phone","Install signed APK","Install the last signed build",()=>nativeCall("installSigned")));
+  data.appendChild(menuRow("upload","Import a file","APK or icon pack ZIP",()=>{
+    openModal("Import a file",el("p","muted","Choose what to import."),[
+      {label:"Import APK",cls:"primary",onClick:()=>nativeCall("pickApk")},
+      {label:"Import icon pack",onClick:()=>nativeCall("pickPack")},
       {label:"Cancel"}
     ]);
   }));
+  data.appendChild(menuRow("folder","Projects","Saved workspaces",()=>show("projects")));
+  s.appendChild(data);
 
-  s.appendChild(el("div","group","Customizations"));
-  s.appendChild(rowItem("sun","#e6498c","Customizations","Themes, colors, fonts, bottom bar and more",()=>show("custom")));
-  s.appendChild(rowItem("palette","#c24a7c","Themes","Light, Dark, AMOLED, Aurora and more",()=>show("custom")));
-
-  s.appendChild(el("div","group","About"));
-  const about=el("div");about.id="aboutBox";s.appendChild(about);
-  s.appendChild(rowItem("chart","#8a6408","Diagnostics & history","Recent activity on this device",()=>showHistory()));
-  s.appendChild(rowItem("info","#14283e","About AppMechanic","Black Labs Tech — authorized APK workshop",()=>{
-    showTextModal("About AppMechanic",
-      "AppMechanic by BLACK LABS TECH\n\nAn on-device APK workshop for apps you own or have permission to modify: Quick Edit, patch recipes, DEX browser, icon packs, visual editor, AI assistant, encrypted backup, rebuild, zipalign, sign and verify.\n\nYour projects and APK files stay on this device in guest/local mode.");
-  }));
-  const signOut=btn(session()&&session().mode!=="guest"?"Sign out":"Reset guest session","danger ghost","x",()=>{
-    try{localStorage.removeItem("am_session")}catch(e){}
-    show("login");toast("Signed out — guest mode is always available");
+  const custom=el("div","card");
+  custom.appendChild(el("h3",null,"Customizations"));
+  custom.appendChild(el("label","f","Accent color"));
+  const sw=el("div","swatchRow");
+  [["#22D3EE","Cyan"],["#F97316","Orange"],["#A78BFA","Violet"],["#34D399","Green"]].forEach(x=>{
+    const b=el("button","swatch"+((uiPrefs().accent||"#22D3EE")===x[0]?" on":""));
+    b.style.background=x[0];b.title=x[1];b.setAttribute("aria-label",x[1]);
+    b.addEventListener("click",()=>setUi({accent:x[0]}));
+    sw.appendChild(b);
   });
-  s.appendChild(signOut);
-  return s;
-}
-function renderSettings(){
-  const banner=$("#settingsBanner");
-  if(banner){
-    banner.replaceChildren();
-    const pav=el("div","pav");pav.appendChild(logoImg());banner.appendChild(pav);
-    const g=el("div","grow");
-    g.appendChild(el("b",null,displayName()));
-    g.appendChild(el("small",null,displayEmail()));
-    banner.appendChild(g);
-    const ch=el("span","chev");ch.appendChild(svgIcon("chev"));banner.appendChild(ch);
-  }
-  const about=$("#aboutBox");
-  if(about){
-    about.replaceChildren();
-    const b=S.build||{};
-    const card=el("div","card");
-    card.appendChild(el("h3",null,"Build info"));
-    const dl=el("dl","kv");
-    [["Version",b.version],["Branch",b.branch],["Commit",b.sha],["Built",b.time],
-     ["Signed build ready",S.hasSigned?"Yes":"No"]]
-      .forEach(function(p){
-        dl.appendChild(el("dt",null,p[0]));
-        dl.appendChild(el("dd",null,p[1]?String(p[1]):"—"));
-      });
-    card.appendChild(dl);
-    about.appendChild(card);
-  }
-}
+  custom.appendChild(sw);
+  const themeRow=el("div","btnrow");
+  const dark=el("button",uiPrefs().theme==="light"?"":"accent","Dark theme");
+  dark.addEventListener("click",()=>setUi({theme:"dark"}));
+  const light=el("button",uiPrefs().theme==="light"?"accent":"","Light theme");
+  light.addEventListener("click",()=>setUi({theme:"light"}));
+  themeRow.appendChild(dark);themeRow.appendChild(light);custom.appendChild(themeRow);
+  const densRow=el("div","btnrow");
+  const comfy=el("button",uiPrefs().density==="compact"?"":"accent","Comfortable");
+  comfy.addEventListener("click",()=>setUi({density:"comfortable"}));
+  const compact=el("button",uiPrefs().density==="compact"?"accent":"","Compact");
+  compact.addEventListener("click",()=>setUi({density:"compact"}));
+  densRow.appendChild(comfy);densRow.appendChild(compact);custom.appendChild(densRow);
+  const resetRow=el("div","btnrow");
+  const reset=el("button","ghost","Reset customizations");
+  reset.addEventListener("click",()=>{localStorage.removeItem("am_ui");document.documentElement.style.removeProperty("--accent");applyUi();renderMore();});
+  resetRow.appendChild(reset);custom.appendChild(resetRow);
+  s.appendChild(custom);
 
-/* ================= account ================= */
-function buildAccount(){
-  const s=el("section","screen");s.id="screen-account";
-  s.appendChild(pageHead("Account","Your profile and workshop data.","settings"));
-  const profile=el("div");profile.id="profileCard";s.appendChild(profile);
-
-  s.appendChild(el("div","group","Profile"));
-  s.appendChild(rowItem("user",null,"Display name","Shown in your workshop",()=>{
+  const about=el("div","card");
+  about.appendChild(el("h3",null,"About & diagnostics"));
+  const b=S.build||{};
+  const dl=el("dl","kv");
+  [["App","AppMechanic "+(b.version||"")],["Developer","BLACK LABS TECH"],
+   ["Branch",b.branch||"-"],["Commit",b.sha||"-"],["Built",b.time||"-"],
+   ["Firebase",S.firebaseConfigured?"Configured":"Not in this build (guest/local mode)"]]
+   .forEach(p=>{dl.appendChild(el("dt",null,p[0]));dl.appendChild(el("dd",null,String(p[1])));});
+  about.appendChild(dl);
+  about.appendChild(menuRow("info","Diagnostics","Raw app state",()=>{
     const body=el("div");
-    body.appendChild(field("profileName","text","Display name","user",displayName()==="Guest"?"":displayName()));
-    openModal("Display name",body,[
-      {label:"Save",cls:"go",onClick:()=>{
-        const name=($("#profileName").value||"").trim();
-        const cur=session()||{mode:"guest",email:""};
-        cur.name=name||"Guest";
-        store("am_session",JSON.stringify(cur));
-        renderAccount();renderSettings();toast("Display name saved");
-      }},
-      {label:"Cancel"}
-    ]);
-  },true));
-  s.appendChild(rowItem("image",null,"Profile photo","Uses the AppMechanic logo in this build",()=>{
-    toast("Profile photo picker is not part of this build");
-  },true));
-
-  s.appendChild(el("div","group","Your data"));
-  s.appendChild(rowItem("cloud",null,"Backup & restore","Encrypted local backup, verify and restore",()=>{
+    body.appendChild(el("pre","out",JSON.stringify(S,null,2)));
+    openModal("Diagnostics",body,[{label:"Close"}]);
+  }));
+  about.appendChild(menuRow("clock","History","Recent workshop activity",()=>{
     const body=el("div");
-    body.appendChild(el("p","muted","Create an encrypted backup on this device, or restore one you saved earlier."));
-    openModal("Backup & restore",body,[
-      {label:"Create backup",cls:"go",onClick:()=>nativeCall("backupCreate","")},
-      {label:"Restore backup",onClick:()=>nativeCall("backupRestore","")},
-      {label:"Cancel"}
-    ]);
-  },true));
-  s.appendChild(rowItem("folder",null,"Projects","Open, duplicate or delete saved workshops",()=>show("projects"),true));
-  s.appendChild(rowItem("swap",null,"Export and import","Recipes as JSON, signed APK export",()=>show("tools:recipes"),true));
-
-  s.appendChild(el("div","group","Security"));
-  s.appendChild(rowItem("shield",null,"Authorized use","Only modify APKs you own or may modify",()=>{
-    showTextModal("Authorized use",
-      "AppMechanic is a workshop for your own apps and APKs you have permission to modify.\n\nEvery Quick Edit, recipe and DEX patch shows an exact diff, asks for your authorization, backs up the original APK, and can roll back on failure. Rebuilt APKs are zipaligned, signed and verified before export or install.");
-  },true));
-  s.appendChild(rowItem("key",null,"Signing keys","Protected by Android Keystore on-device",()=>{
-    toast("Signing keys never leave this device");
-  },true));
-
-  s.appendChild(el("div","group","Make it yours"));
-  s.appendChild(rowItem("sun",null,"Customizations","Themes, bottom bar, icon, fonts, popups",()=>show("custom"),true));
-  s.appendChild(rowItem("palette",null,"Themes","Pick one or let it change by itself",()=>show("custom"),true));
-
-  s.appendChild(el("div","group","App care"));
-  s.appendChild(rowItem("chart",null,"Diagnostics","Build info and recent activity",()=>showHistory(),true));
-  s.appendChild(rowItem("info",null,"About / build info","Version, branch, commit and build time",()=>show("settings"),true));
-  return s;
-}
-function renderAccount(){
-  const box=$("#profileCard");if(!box)return;
-  box.replaceChildren();
-  const card=el("div","profile-card");
-  const top=el("div","top");
-  const pav=el("div","pav");pav.appendChild(logoImg());top.appendChild(pav);
-  const g=el("div");
-  g.appendChild(el("div","kicker","MY ACCOUNT"));
-  g.appendChild(el("h3",null,displayName()));
-  g.appendChild(el("div","sub",displayEmail()));
-  const sess=session();
-  g.appendChild(el("div","sub",sess&&sess.mode==="google"?"Signed in with Google":"Guest — local studio"));
-  top.appendChild(g);card.appendChild(top);
-  const stats=el("div","stats");
-  [[S.counts.apks,"APKs"],[S.counts.projects,"Projects"],[S.counts.icons,"Icons"],[S.counts.builds,"Builds"]]
-    .forEach(function(pair){
-      const cell=el("div");
-      cell.appendChild(el("b",null,String(pair[0]==null?0:pair[0])));
-      cell.appendChild(el("span",null,pair[1]));
-      stats.appendChild(cell);
-    });
-  card.appendChild(stats);
-  const acts=el("div","acts");
-  const edit=el("button",null,"Edit profile");
-  edit.addEventListener("click",()=>window.scrollTo({top:420,behavior:"smooth"}));
-  const backup=el("button",null,"Backup & restore");
-  backup.addEventListener("click",()=>nativeCall("backupCreate",""));
-  acts.appendChild(edit);acts.appendChild(backup);
-  card.appendChild(acts);
-  box.appendChild(card);
-}
-
-/* ================= customizations ================= */
-function buildCustom(){
-  const s=el("section","screen");s.id="screen-custom";
-  s.appendChild(pageHead("Customizations","Make every part of AppMechanic your own. Choices save instantly on this device.","settings"));
-
-  const themeCard=el("div","card");
-  themeCard.appendChild(el("h3",null,"Themes"));
-  themeCard.appendChild(el("p","muted","Presets restyle the whole workshop, including the bottom bar."));
-  const grid=el("div","theme-grid");grid.id="themeGrid";themeCard.appendChild(grid);
-  s.appendChild(themeCard);
-
-  const colorCard=el("div","card");
-  colorCard.appendChild(el("h3",null,"Colors"));
-  colorCard.appendChild(el("p","muted","Fine-tune the preset. Clearing a color returns to the theme default."));
-  [["accent","Accent color","Buttons, highlights and the center ring"],
-   ["bg","Background","Page background behind the pattern"],
-   ["text","Text color","Headings and body text"]].forEach(function(c){
-    const row=el("div","colorrow");
-    const g=el("div","grow");g.appendChild(el("b",null,c[1]));g.appendChild(el("small",null,c[2]));
-    row.appendChild(g);
-    const inp=el("input");inp.type="color";inp.id="color-"+c[0];
-    inp.addEventListener("input",()=>{const patch={};patch[c[0]]=inp.value;saveTheme(patch)});
-    row.appendChild(inp);
-    row.appendChild(btn("Reset","small ghost",null,()=>{
-      const patch={};patch[c[0]]="";saveTheme(patch);renderCustom();
-    }));
-    colorCard.appendChild(row);
-  });
-  s.appendChild(colorCard);
-
-  const fontCard=el("div","card");
-  fontCard.appendChild(el("h3",null,"Fonts"));
-  fontCard.appendChild(el("p","muted","Built-in font families for the whole app."));
-  const fontSeg=el("div","seg");fontSeg.id="fontSeg";
-  Object.keys(FONTS).forEach(function(name){
-    const b=el("button",null,name);
-    b.style.fontFamily=FONTS[name];
-    b.addEventListener("click",()=>{saveTheme({font:name});renderCustom()});
-    fontSeg.appendChild(b);
-  });
-  fontCard.appendChild(fontSeg);
-  s.appendChild(fontCard);
-
-  const barCard=el("div","card");
-  barCard.appendChild(el("h3",null,"Bottom bar studio"));
-  barCard.appendChild(el("p","muted","Shape of the floating navigation and centered logo button."));
-  const barSeg=el("div","seg");barSeg.id="barSeg";
-  [["pill","Floating pills"],["float","Rounded blocks"],["flat","Flat bar"]].forEach(function(pair){
-    const b=el("button",null,pair[1]);b.setAttribute("data-bar",pair[0]);
-    b.addEventListener("click",()=>{saveTheme({bar:pair[0]});renderCustom()});
-    barSeg.appendChild(b);
-  });
-  barCard.appendChild(barSeg);
-  s.appendChild(barCard);
-
-  const ioCard=el("div","card");
-  ioCard.appendChild(el("h3",null,"Import / export theme"));
-  const wrap=el("div","field");
-  const ta=el("textarea");ta.id="themeIO";ta.spellcheck=false;ta.placeholder="Theme JSON";
-  wrap.appendChild(ta);ioCard.appendChild(wrap);
-  const ioRow=el("div","btnrow");
-  ioRow.appendChild(btn("Export theme","","upload",()=>{
-    ta.value=JSON.stringify(themeState(),null,2);ta.select();toast("Theme exported into the box");
+    const h=S.history||[];
+    if(!h.length)body.appendChild(el("p","muted","Nothing yet."));
+    h.slice(0,50).forEach(x=>body.appendChild(el("p",null,String(x))));
+    openModal("History",body,[{label:"Close"}]);
   }));
-  ioRow.appendChild(btn("Import theme","","download",()=>{
-    try{
-      const t=JSON.parse(ta.value);
-      if(!t||typeof t!=="object")throw new Error("not a theme object");
-      if(t.preset&&!THEMES[t.preset])throw new Error("unknown preset "+t.preset);
-      store("am_theme",JSON.stringify(Object.assign(themeState(),t)));
-      applyTheme();renderCustom();toast("Theme imported");
-    }catch(e){fail("Theme import failed: "+e.message)}
+  about.appendChild(menuRow("shield","Reset guest session","Back to the login screen",()=>{
+    session=null;localStorage.removeItem("am_session");renderChrome();show("login");
   }));
-  ioCard.appendChild(ioRow);
-  ioCard.appendChild(btn("Reset all customizations","danger ghost","refresh",()=>{
-    try{localStorage.removeItem("am_theme")}catch(e){}
-    applyTheme();renderCustom();toast("Customizations reset to the cream workshop theme");
-  }));
-  s.appendChild(ioCard);
-  return s;
+  s.appendChild(about);
 }
-function renderCustom(){
-  const t=themeState();
-  const grid=$("#themeGrid");
-  if(grid){
-    grid.replaceChildren();
-    Object.keys(THEMES).forEach(function(name){
-      const cell=el("button","theme-cell"+(t.preset===name?" on":""));
-      const sw=el("div","swatch");sw.style.background=THEMES[name].sw;cell.appendChild(sw);
-      cell.appendChild(el("b",null,name));
-      cell.addEventListener("click",()=>{
-        saveTheme({preset:name,accent:"",bg:"",text:""});renderCustom();
-        toast(name+" theme applied");
-      });
-      grid.appendChild(cell);
-    });
-  }
-  const p=THEMES[t.preset]||THEMES.Light;
-  [["accent",t.accent||p.accent],["bg",t.bg||p.bg],["text",t.text||p.text]].forEach(function(pair){
-    const inp=$("#color-"+pair[0]);
-    if(inp&&/^#[0-9a-fA-F]{6}$/.test(pair[1]))inp.value=pair[1];
-  });
-  $$("#fontSeg button").forEach(b=>b.classList.toggle("on",b.textContent===t.font));
-  $$("#barSeg button").forEach(b=>b.classList.toggle("on",b.getAttribute("data-bar")===t.bar));
-}
-</script>
-<script>
-/* ================= state refresh + boot ================= */
-window.refreshState=function(){
-  if(hasNative()&&typeof Native.state==="function"){
-    try{
-      const raw=Native.state();
-      const parsed=typeof raw==="string"?JSON.parse(raw):raw;
-      if(parsed&&typeof parsed==="object"){
-        S.counts=Object.assign({apks:0,projects:0,patches:0,icons:0,backups:0,builds:0},parsed.counts||{});
-        S.projects=Array.isArray(parsed.projects)?parsed.projects:[];
-        S.history=Array.isArray(parsed.history)?parsed.history:[];
-        S.build=Object.assign({version:"",branch:"",sha:"",time:""},parsed.build||{});
-        S.packs=Array.isArray(parsed.packs)?parsed.packs:[];
-        if(parsed.currentApk!==undefined)S.currentApk=parsed.currentApk;
-        S.hasSigned=!!parsed.hasSigned;
-      }
-    }catch(e){/* keep last known state; native errors surface via fail() */}
-  }
-  renderHomeDynamic();
-  renderProjects();
-  renderPacks();
-  renderSettings();
-  renderAccount();
-  const inspectCur=$("#inspectCurrent");
-  if(inspectCur){
-    inspectCur.replaceChildren();
-    inspectCur.appendChild(S.currentApk?apkSummary(S.currentApk)
-      :el("p","muted","No APK imported yet."));
-  }
+/* ---------- AUTH / LOGIN ---------- */
+window.onAuth=function(name,email){
+  session={name:name||"",email:email||""};
+  localStorage.setItem("am_session",JSON.stringify(session));
+  hideProgress();
+  renderChrome();renderMore();
+  toast("Signed in"+(name?" as "+name:""));
+  show("home");
 };
-function boot(){
-  applyTheme();
-  const app=$("#app");
-  app.appendChild(buildSplash());
-  app.appendChild(buildLogin());
-  app.appendChild(buildHome());
-  app.appendChild(buildApps());
-  app.appendChild(buildProjects());
-  app.appendChild(buildTools());
-  app.appendChild(buildIcons());
-  app.appendChild(buildSettings());
-  app.appendChild(buildAccount());
-  app.appendChild(buildCustom());
-  app.appendChild(buildAi());
-  document.body.appendChild(buildQuickMenu());
-  document.body.appendChild(buildBottomNav());
-  renderCustom();
-  renderAiLog();
-  renderRecipes();
-  refreshState();
-  show("splash");
-  setTimeout(function(){
-    if(currentScreen!=="splash")return;
-    if(session()){refreshState();show("home")}
-    else show("login");
-  },2800);
+function validEmailPw(needPw){
+  const email=$("#loginEmail").value.trim();
+  const pw=$("#loginPw").value;
+  if(!email||email.indexOf("@")<0){toast("Enter a valid email address");return null;}
+  if(needPw&&!pw){toast("Enter your password");return null;}
+  return {email:email,password:pw};
 }
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);
-else boot();
+function buildLogin(){
+  $("#pwToggle").addEventListener("click",()=>{
+    const pw=$("#loginPw");
+    pw.type=pw.type==="password"?"text":"password";
+    $("#pwToggle").textContent=pw.type==="password"?"Show":"Hide";
+  });
+  $("#googleBtn").addEventListener("click",()=>{
+    if(!hasNative()){toast("Google sign-in needs the Android app");return;}
+    nativeCall("signInGoogle");
+  });
+  $("#loginBtn").addEventListener("click",()=>{
+    const v=validEmailPw(true);if(!v)return;
+    if(!hasNative()){toast("Email sign-in needs the Android app");return;}
+    nativeCall("signInEmail",v.email,v.password);
+  });
+  $("#createBtn").addEventListener("click",()=>{
+    const v=validEmailPw(true);if(!v)return;
+    if(!hasNative()){toast("Account creation needs the Android app");return;}
+    nativeCall("createAccount",v.email,v.password);
+  });
+  $("#forgotBtn").addEventListener("click",()=>{
+    const v=validEmailPw(false);if(!v)return;
+    if(!hasNative()){toast("Password reset needs the Android app");return;}
+    nativeCall("resetPassword",v.email);
+  });
+  $("#guestBtn").addEventListener("click",()=>{
+    session={name:"Guest",email:""};
+    localStorage.setItem("am_session",JSON.stringify(session));
+    renderChrome();renderMore();
+    show("home");
+  });
+}
+/* ---------- INIT ---------- */
+applyUi();
+buildDock();
+buildApps();
+buildIcons();
+buildLogin();
+renderHome();
+renderProjects();
+renderIconsHead();
+renderMore();
+refreshState();
+show("splash");
+requestAnimationFrame(()=>{$("#splashBar").style.width="100%";});
+setTimeout(()=>{show(session?"home":"login");},1650);
 </script>
 </body>
 </html>

@@ -568,6 +568,31 @@ public class MainActivity extends Activity {
     z.closeEntry();
   }
 
+
+  // ---------- auth ----------
+  private AuthHelper.Callback authCallback() {
+    return new AuthHelper.Callback() {
+      @Override public void onAuth(String name, String email) {
+        history("Signed in as " + email);
+        send("onAuth", JSONObject.quote(name) + "," + JSONObject.quote(email));
+      }
+      @Override public void onError(String message) { fail(new IOException(message)); }
+    };
+  }
+  @JavascriptInterface public void signInGoogle() {
+    runOnUiThread(() -> AuthHelper.signInGoogle(this, authCallback()));
+  }
+  @JavascriptInterface public void signInEmail(String email, String password) {
+    AuthHelper.signInEmail(this, email, password, authCallback());
+  }
+  @JavascriptInterface public void createAccount(String email, String password) {
+    AuthHelper.createAccount(this, email, password, authCallback());
+  }
+  @JavascriptInterface public void resetPassword(String email) {
+    AuthHelper.resetPassword(this, email, authCallback());
+  }
+  @JavascriptInterface public void signOut() { AuthHelper.signOut(this); }
+
   @JavascriptInterface public void toast(String msg) {
     runOnUiThread(() -> Toast.makeText(this, msg, Toast.LENGTH_LONG).show());
   }

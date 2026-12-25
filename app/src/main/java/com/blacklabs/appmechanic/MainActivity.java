@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     web.setWebChromeClient(new WebChromeClient());
     web.setWebViewClient(new WebViewClient());
     web.addJavascriptInterface(this, "Native");
+    ensureBundledPacks();
     web.loadUrl("file:///android_asset/index.html");
     setContentView(web);
   }
@@ -105,6 +106,40 @@ public class MainActivity extends Activity {
     }
   }
 
+
+  private String appIconDataUri(android.graphics.drawable.Drawable d) {
+    try {
+      int size = 96;
+      android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(
+          size, size, android.graphics.Bitmap.Config.ARGB_8888);
+      android.graphics.Canvas canvas = new android.graphics.Canvas(bmp);
+      d.setBounds(0, 0, size, size);
+      d.draw(canvas);
+      ByteArrayOutputStream out = new ByteArrayOutputStream();
+      bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+      return "data:image/png;base64,"
+          + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP);
+    } catch (Exception e) { return ""; }
+  }
+
+  /** Extract icon packs bundled in assets/packs (e.g. Enix) on first launch. */
+  private void ensureBundledPacks() {
+    new Thread(() -> {
+      try {
+        String[] names = getAssets().list("packs");
+        if (names == null) return;
+        for (String name : names) {
+          if (!name.endsWith(".zip")) continue;
+          File dest = new File(IconPacks.dir(this), name);
+          if (dest.exists() && dest.length() > 0) continue;
+          try (InputStream in = getAssets().open("packs/" + name);
+               OutputStream out = new FileOutputStream(dest)) { copy(in, out, 512L << 20); }
+        }
+        send("refreshState", "");
+      } catch (Exception ignored) { }
+    }).start();
+  }
+
   @JavascriptInterface public void apps() {
     new Thread(() -> {
       try {
@@ -118,6 +153,7 @@ public class MainActivity extends Activity {
           JSONObject o = new JSONObject();
           o.put("name", r.loadLabel(pm).toString());
           o.put("pkg", p.packageName);
+          o.put("icon", appIconDataUri(r.loadIcon(pm)));
           o.put("sub", p.packageName + " - " + p.versionName + " - target "
               + p.applicationInfo.targetSdkVersion
               + ((p.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0 ? " - system" : ""));

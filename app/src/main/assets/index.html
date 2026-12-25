@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:sans-serif;background:#f8f2e6;color:#14283e;text-align:center}
+section{display:none;padding:20px 16px 110px}section.on{display:block}
+.logo{width:220px;height:220px;margin:auto;font-size:110px;line-height:220px;animation:drop .8s cubic-bezier(.2,1.6,.4,1) both,float 3s 1s ease-in-out infinite}
+.logo img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+h1{margin:8px 0 0;font-size:36px}h4{color:#e85d20;letter-spacing:4px;margin:4px 0 18px}
+.pills{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.pills span{width:31%;padding:10px 2px;background:#fff;border-radius:20px;font-size:12px;animation:pop .5s both}
+.card{background:#fff;border-radius:22px;padding:16px;margin:16px 0;box-shadow:0 6px 20px #0001}
+.bar{height:8px;background:#eee;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#159e9c,#f0a22a);animation:load 2.6s both}
+button,input{width:100%;padding:14px;margin:6px 0;border:1px solid #e5dccb;border-radius:16px;font-size:15px;background:#fff;color:#14283e}
+.go{background:#e85d20;color:#fff;border:0}button:disabled{opacity:.45}
+nav{position:fixed;bottom:10px;left:10px;right:10px;display:none;gap:6px;background:#fff;padding:8px;border-radius:26px;box-shadow:0 6px 24px #0003}
+nav button{margin:0;border:0}
+.row{display:flex;gap:12px;align-items:center;text-align:left;padding:10px 0;border-top:1px solid #eee;overflow-wrap:anywhere}.row img{width:48px;height:48px}
+pre{text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+@keyframes drop{from{opacity:0;transform:translateY(-80px) scale(.5)}}
+@keyframes float{50%{transform:translateY(-10px)}}
+@keyframes pop{from{opacity:0;transform:scale(.4)}}
+@keyframes load{from{width:0}}
+</style>
+<section id="splash" class="on"></section>
+<section id="login"></section>
+<section id="home"><h1>AppMechanic</h1><h4>BLACK LABS TECH</h4>
+  <div class="card"><button onclick="tab('apps')">📱 Installed Apps</button><button onclick="tab('icons')">🖼 Icon Packs</button><button class="go" onclick="Native.pickApk()">🔎 Inspect an APK</button></div>
+  <pre id="apk"></pre></section>
+<section id="apps"><h2>Installed Apps</h2><input placeholder="Search apps" oninput="drawApps(this.value)"><div id="appList">Loading…</div></section>
+<section id="icons"><h2>Icon Packs</h2><button class="go" onclick="Native.pickPack()">Import icon pack ZIP</button><input id="q" placeholder="Search icons, e.g. facebook" oninput="drawIcons()"><div id="iconList">No pack imported yet.</div></section>
+<nav><button onclick="tab('home')">🏠 Home</button><button onclick="tab('apps')">📱 Apps</button><button onclick="tab('icons')">🖼 Icons</button></nav>
+<script>
+const $=s=>document.querySelector(s);
+const brand='<div class="logo"><img src="logo.jpg" onerror="this.parentNode.textContent=\'🧰\'"></div><h1>AppMechanic</h1><h4>BLACK LABS TECH</h4>';
+const pills='<div class="pills">'+['🔧 Quick Edit','🧩 APK Patches','📱 Installed Apps','🎨 Visual Editor','🤖 AI Assistant','🛠 APK Tools','🔒 Build & Sign','🖼 Icon Packs','☁️ Backup'].map((t,i)=>`<span style="animation-delay:${.5+i*.1}s">${t}</span>`).join('')+'</div>';
+$('#splash').innerHTML=brand+pills+'<div class="card"><b>Preparing your APK workshop...</b><p>Loading tools, patches & customizations</p><div class="bar"><i></i></div></div>';
+$('#login').innerHTML=brand+'<div class="card"><h3>Welcome to AppMechanic</h3><p>Online sign-in is not set up yet.</p><button disabled>Sign in with Google</button><input disabled placeholder="Email"><input disabled placeholder="Password" type="password"><button class="go" disabled>Log in</button></div><button onclick="tab(\'home\')">Not now or Continue as guest</button>';
+function tab(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));$('nav').style.display=(id==='login'||id==='splash')?'none':'flex';scrollTo(0,0);if(id==='apps')Native.apps();if(id==='icons')Native.icons()}
+setTimeout(()=>tab('login'),3000);
+function row(title,sub,src){const d=document.createElement('div');d.className='row';if(src){const i=new Image();i.src=src;d.append(i)}const t=document.createElement('div');t.textContent=title;if(sub){const s=document.createElement('small');s.textContent=sub;t.append(document.createElement('br'),s)}d.append(t);return d}
+let apps=[],icons=[];
+function showApps(a){apps=a.sort((x,y)=>x.name.localeCompare(y.name));drawApps($('#apps input').value)}
+function drawApps(q){$('#appList').replaceChildren(...apps.filter(a=>(a.name+a.sub).toLowerCase().includes(q.toLowerCase())).map(a=>row(a.name,a.sub)))}
+function showIcons(a){icons=a;drawIcons()}
+function drawIcons(){const q=$('#q').value.toLowerCase(),m=icons.filter(n=>n.split('/').pop().toLowerCase().includes(q));$('#iconList').replaceChildren(row(m.length+' icons (first 40 shown)'),...m.slice(0,40).map(n=>row(n.split('/').pop().replace(/\.png$/i,''),'',Native.icon(n))))}
+function showApk(t){tab('home');$('#apk').textContent=t}
+function fail(m){alert(m)}
+</script>

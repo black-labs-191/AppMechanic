@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Toolbox mark matching the AppMechanic logo: teal case, orange latches, APK sheet, wrench. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+  <path android:fillColor="#127C9C" android:pathData="M18,44 h72 v34 a8,8 0 0 1 -8,8 h-56 a8,8 0 0 1 -8,-8 z"/>
+  <path android:fillColor="#27B6C4" android:pathData="M18,44 h72 v10 h-72 z"/>
+  <path android:fillColor="#14283E" android:pathData="M40,34 h28 v10 h-6 v-4 h-16 v4 h-6 z"/>
+  <path android:fillColor="#F07B24" android:pathData="M24,40 h10 v8 h-10 z M74,40 h10 v8 h-10 z M44,72 h20 v7 h-20 z"/>
+  <path android:fillColor="#FFFFFF" android:pathData="M38,20 h24 l8,8 v22 h-32 z"/>
+  <path android:fillColor="#F0A22A" android:pathData="M62,20 v8 h8 z M36,38 l36,-8 l2,7 l-36,8 z"/>
+  <path android:fillColor="#14283E" android:pathData="M42,30 h14 v3 h-14 z M42,35 h10 v3 h-10 z"/>
+  <path android:fillColor="#9AA7B4" android:pathData="M78,14 a7,7 0 1 0 6,11 l-14,16 l5,5 l16,-14 a7,7 0 0 0 -11,-6 l4,5 l-5,1 l-3,-4 z"/>
+</vector>

@@ -6,6 +6,7 @@ import android.content.pm.*;
 import android.os.Bundle;
 import android.util.Base64;
 import android.webkit.*;
+import android.widget.Toast;
 import java.io.*;
 import java.util.*;
 import java.util.zip.*;
@@ -19,6 +20,11 @@ public class MainActivity extends Activity {
     web = new WebView(this);
     web.getSettings().setJavaScriptEnabled(true);
     web.setWebChromeClient(new WebChromeClient());
+    web.setWebViewClient(new WebViewClient() {
+      @Override public void onPageFinished(WebView v, String url) {
+        v.evaluateJavascript("document.querySelectorAll('#login [disabled]').forEach(e=>{e.disabled=false;if(e.tagName==='BUTTON')e.onclick=()=>alert('Online sign-in needs your Firebase config. Use guest mode.')});document.querySelector('#login small').textContent='Sign in to backup projects, sync patches, and access your studio.'", null);
+      }
+    });
     web.addJavascriptInterface(this, "Native");
     web.loadUrl("file:///android_asset/index.html");
     setContentView(web);
@@ -57,6 +63,12 @@ public class MainActivity extends Activity {
     new Thread(() -> {
       File tmp = new File(getCacheDir(), "import" + code + ".tmp");
       try {
+        if (code == 3) {
+          try (InputStream in = new FileInputStream(new File(getCacheDir(), "signed.apk"));
+               OutputStream out = getContentResolver().openOutputStream(data.getData())) { copy(in, out, 1L << 30); }
+          runOnUiThread(() -> Toast.makeText(this, "Signed APK saved", Toast.LENGTH_LONG).show());
+          return;
+        }
         try (InputStream in = getContentResolver().openInputStream(data.getData());
              OutputStream out = new FileOutputStream(tmp)) { copy(in, out, 512L << 20); }
         if (code == 1) {
@@ -67,21 +79,21 @@ public class MainActivity extends Activity {
           PackageInfo p = getPackageManager().getPackageArchiveInfo(tmp.getPath(), PackageManager.GET_PERMISSIONS);
           if (p == null) throw new IOException("Not a readable APK");
           p.applicationInfo.sourceDir = p.applicationInfo.publicSourceDir = tmp.getPath();
-          StringBuilder s = new StringBuilder();
-          s.append("Name: ").append(p.applicationInfo.loadLabel(getPackageManager()))
-              .append("\nPackage: ").append(p.packageName)
-              .append("\nVersion: ").append(p.versionName)
-              .append("\nTarget SDK: ").append(p.applicationInfo.targetSdkVersion)
-              .append("\n\nPermissions:\n");
+          String label = p.applicationInfo.loadLabel(getPackageManager()).toString();
+          StringBuilder s = new StringBuilder("Name: " + label + "\nPackage: " + p.packageName + "\nVersion: " + p.versionName
+              + "\nTarget SDK: " + p.applicationInfo.targetSdkVersion + "\n\nPermissions:\n");
           if (p.requestedPermissions != null) for (String x : p.requestedPermissions) s.append(x).append('\n');
           send("showApk", JSONObject.quote(s.toString()));
+          File edit = new File(getCacheDir(), "edit.apk");
+          if (!tmp.renameTo(edit)) throw new IOException("Could not prepare APK");
+          runOnUiThread(() -> QuickEdit.offer(this, edit, label, p.versionName, p.versionCode));
         }
       } catch (Exception e) { fail(e); }
       finally { tmp.delete(); }
     }).start();
   }
 
-  private static void copy(InputStream in, OutputStream out, long limit) throws IOException {
+  static void copy(InputStream in, OutputStream out, long limit) throws IOException {
     byte[] b = new byte[65536];
     int n;
     while ((n = in.read(b)) > 0) {

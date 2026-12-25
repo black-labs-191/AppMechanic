@@ -2,42 +2,56 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:sans-serif;background:#f8f2e6;color:#14283e;text-align:center}
-section{display:none;padding:20px 16px 110px}section.on{display:block}
-.logo{width:220px;height:220px;margin:auto;font-size:110px;line-height:220px;animation:drop .8s cubic-bezier(.2,1.6,.4,1) both,float 3s 1s ease-in-out infinite}
+*{box-sizing:border-box}
+html{background:#fbf6ec linear-gradient(#e9a85b18 1px,transparent 1px) 0 0/28px 28px;min-height:100%}
+html::before{content:'';position:fixed;inset:0;z-index:-2;background:linear-gradient(90deg,#e9a85b18 1px,transparent 1px) 0 0/28px 28px}
+body{margin:0;font-family:sans-serif;color:#14283e;text-align:center}
+.wave{position:fixed;left:0;bottom:0;width:100%;height:190px;z-index:-1}
+section{display:none;padding:16px 16px 120px}section.on{display:block;animation:fade .4s}
+.logo{width:240px;height:240px;margin:auto;font-size:120px;line-height:240px;animation:drop .9s cubic-bezier(.2,1.6,.4,1) both,float 3s 1s ease-in-out infinite}
 .logo img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
-h1{margin:8px 0 0;font-size:36px}h4{color:#e85d20;letter-spacing:4px;margin:4px 0 18px}
+h1{margin:6px 0 0;font-size:40px;font-weight:800}h4{color:#d95a1c;letter-spacing:6px;margin:4px 0 16px;font-weight:600}
 .pills{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-.pills span{width:31%;padding:10px 2px;background:#fff;border-radius:20px;font-size:12px;animation:pop .5s both}
-.card{background:#fff;border-radius:22px;padding:16px;margin:16px 0;box-shadow:0 6px 20px #0001}
-.bar{height:8px;background:#eee;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#159e9c,#f0a22a);animation:load 2.6s both}
-button,input{width:100%;padding:14px;margin:6px 0;border:1px solid #e5dccb;border-radius:16px;font-size:15px;background:#fff;color:#14283e}
-.go{background:#e85d20;color:#fff;border:0}button:disabled{opacity:.45}
-nav{position:fixed;bottom:10px;left:10px;right:10px;display:none;gap:6px;background:#fff;padding:8px;border-radius:26px;box-shadow:0 6px 24px #0003}
-nav button{margin:0;border:0}
-.row{display:flex;gap:12px;align-items:center;text-align:left;padding:10px 0;border-top:1px solid #eee;overflow-wrap:anywhere}.row img{width:48px;height:48px}
+.pills span{padding:9px 13px;background:#fff;border-radius:22px;font-size:13px;box-shadow:0 3px 9px #0002;animation:pop .5s both}
+.card{background:#ffffffd9;border:2px solid #f3c795;border-radius:24px;padding:16px;margin:18px 0 10px;box-shadow:0 0 18px #27b6c440}
+.load{display:flex;align-items:center;gap:12px;text-align:left}.load>div{flex:1}.load i.ic{font-size:40px;font-style:normal}
+.bar{height:9px;background:#e8e4da;border-radius:9px;overflow:hidden;margin-top:10px}.bar b{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#127c9c,#27b6c4,#f0a22a);animation:load 2.8s ease-in-out both}
+.badge{display:inline-block;margin-top:16px;padding:10px 20px;border-radius:30px;background:#14283e;color:#fff;border:2px solid #f07b24;font-weight:700}
+button,input{width:100%;padding:13px;margin:5px 0;border:1px solid #d9d4c8;border-radius:14px;font-size:15px;background:#fff;color:#14283e}
+.go{background:linear-gradient(90deg,#e8581c,#d94a12);color:#fff;border:0;font-weight:700}
+.g{color:#4285f4;font-weight:800;margin-right:8px}.or{color:#777;font-size:13px}
+.links{display:flex;justify-content:space-between;color:#d95a1c;font-size:14px;margin-top:8px}
+.guest{border-radius:30px}small{color:#666}
+nav{position:fixed;bottom:12px;left:10px;right:10px;display:none;align-items:center;gap:4px;background:#fff;padding:7px;border-radius:30px;box-shadow:0 8px 26px #0003}
+nav button{margin:0;border:0;padding:10px 2px;font-size:13px}
+nav .mid{flex:none;width:66px;height:66px;margin-top:-34px;border-radius:50%;border:3px solid #f07b24;font-size:30px;box-shadow:0 6px 16px #0003}
+#menu{display:none;position:fixed;bottom:96px;left:40px;right:40px}#menu.on{display:block;animation:pop .25s}
+.row{display:flex;gap:12px;align-items:center;text-align:left;padding:10px;margin:6px 0;background:#fff;border-radius:16px;overflow-wrap:anywhere}.row img{width:48px;height:48px}
 pre{text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
-@keyframes drop{from{opacity:0;transform:translateY(-80px) scale(.5)}}
+@keyframes fade{from{opacity:0}}
+@keyframes drop{from{opacity:0;transform:translateY(-90px) scale(.4) rotate(-12deg)}}
 @keyframes float{50%{transform:translateY(-10px)}}
-@keyframes pop{from{opacity:0;transform:scale(.4)}}
+@keyframes pop{from{opacity:0;transform:scale(.3)}}
 @keyframes load{from{width:0}}
 </style>
+<svg class="wave" viewBox="0 0 400 190" preserveAspectRatio="none"><path fill="#f0a22a" d="M0 80C110 40 220 170 400 60V190H0Z"/><path fill="#1f5f7a" d="M0 105C130 70 240 190 400 90V190H0Z"/><path fill="#fbf6ec" d="M0 130C140 100 250 200 400 120V190H0Z"/></svg>
 <section id="splash" class="on"></section>
 <section id="login"></section>
 <section id="home"><h1>AppMechanic</h1><h4>BLACK LABS TECH</h4>
-  <div class="card"><button onclick="tab('apps')">📱 Installed Apps</button><button onclick="tab('icons')">🖼 Icon Packs</button><button class="go" onclick="Native.pickApk()">🔎 Inspect an APK</button></div>
-  <pre id="apk"></pre></section>
+<div class="card"><button onclick="tab('apps')">📱 Installed Apps</button><button onclick="tab('icons')">🖼 Icon Packs</button><button class="go" onclick="Native.pickApk()">🔎 Inspect an APK</button></div><pre id="apk"></pre></section>
 <section id="apps"><h2>Installed Apps</h2><input placeholder="Search apps" oninput="drawApps(this.value)"><div id="appList">Loading…</div></section>
 <section id="icons"><h2>Icon Packs</h2><button class="go" onclick="Native.pickPack()">Import icon pack ZIP</button><input id="q" placeholder="Search icons, e.g. facebook" oninput="drawIcons()"><div id="iconList">No pack imported yet.</div></section>
-<nav><button onclick="tab('home')">🏠 Home</button><button onclick="tab('apps')">📱 Apps</button><button onclick="tab('icons')">🖼 Icons</button></nav>
+<div id="menu" class="card"><button onclick="Native.pickApk()">🔎 Inspect an APK</button><button onclick="tab('icons');Native.pickPack()">🖼 Import icon pack</button></div>
+<nav><button onclick="tab('home')">🏠<br>Home</button><button onclick="tab('apps')">📱<br>Apps</button><button class="mid" onclick="$('#menu').classList.toggle('on')">🧰</button><button onclick="tab('icons')">🖼<br>Icons</button><button onclick="tab('login')">👤<br>Account</button></nav>
 <script>
 const $=s=>document.querySelector(s);
 const brand='<div class="logo"><img src="logo.jpg" onerror="this.parentNode.textContent=\'🧰\'"></div><h1>AppMechanic</h1><h4>BLACK LABS TECH</h4>';
-const pills='<div class="pills">'+['🔧 Quick Edit','🧩 APK Patches','📱 Installed Apps','🎨 Visual Editor','🤖 AI Assistant','🛠 APK Tools','🔒 Build & Sign','🖼 Icon Packs','☁️ Backup'].map((t,i)=>`<span style="animation-delay:${.5+i*.1}s">${t}</span>`).join('')+'</div>';
-$('#splash').innerHTML=brand+pills+'<div class="card"><b>Preparing your APK workshop...</b><p>Loading tools, patches & customizations</p><div class="bar"><i></i></div></div>';
-$('#login').innerHTML=brand+'<div class="card"><h3>Welcome to AppMechanic</h3><p>Online sign-in is not set up yet.</p><button disabled>Sign in with Google</button><input disabled placeholder="Email"><input disabled placeholder="Password" type="password"><button class="go" disabled>Log in</button></div><button onclick="tab(\'home\')">Not now or Continue as guest</button>';
-function tab(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));$('nav').style.display=(id==='login'||id==='splash')?'none':'flex';scrollTo(0,0);if(id==='apps')Native.apps();if(id==='icons')Native.icons()}
-setTimeout(()=>tab('login'),3000);
+const pills='<div class="pills">'+['🔧 Quick Edit','🧩 APK Patches','📱 Installed Apps','🎨 Visual Editor','🤖 AI Assistant','🛠 APK Tools','🔒 Build & Sign','🖼 Icon Packs','☁️ Backup & Restore'].map((t,i)=>`<span style="animation-delay:${.6+i*.12}s">${t}</span>`).join('')+'</div>';
+const badge='<div class="badge">BLACK LABS TECH</div>';
+$('#splash').innerHTML=brand+pills+'<div class="card load"><i class="ic">🛠</i><div><b>Preparing your APK workshop...</b><br><small>Loading tools, patches & customizations</small><div class="bar"><b></b></div></div></div>'+badge;
+$('#login').innerHTML=brand+pills+'<div class="card"><h3>Welcome to AppMechanic</h3><small>Online sign-in is not set up yet. Continue as guest.</small><button disabled><span class="g">G</span>Sign in with Google</button><div class="or">— or use email —</div><input disabled placeholder="✉️ Email"><input disabled type="password" placeholder="🔒 Password"><button class="go" disabled>Log in</button><div class="links"><span>Create an account</span><span>Forgot password</span></div></div><button class="guest" onclick="tab(\'home\')">Not now or Continue as guest</button><p><small>Your APK files stay on this device.</small></p>'+badge;
+function tab(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));$('#menu').classList.remove('on');$('nav').style.display=(id==='login'||id==='splash')?'none':'flex';scrollTo(0,0);if(id==='apps')Native.apps();if(id==='icons')Native.icons()}
+setTimeout(()=>tab('login'),3200);
 function row(title,sub,src){const d=document.createElement('div');d.className='row';if(src){const i=new Image();i.src=src;d.append(i)}const t=document.createElement('div');t.textContent=title;if(sub){const s=document.createElement('small');s.textContent=sub;t.append(document.createElement('br'),s)}d.append(t);return d}
 let apps=[],icons=[];
 function showApps(a){apps=a.sort((x,y)=>x.name.localeCompare(y.name));drawApps($('#apps input').value)}

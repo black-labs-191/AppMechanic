@@ -307,6 +307,87 @@ public class MainActivity extends Activity {
     }).start();
   }
 
+
+  /** List binary layout XML files inside the current APK. */
+  @JavascriptInterface public void layouts() {
+    new Thread(() -> { try {
+      if (!currentApk().exists()) throw new IOException("Import an APK first");
+      JSONArray arr = new JSONArray();
+      try (ZipFile z = new ZipFile(currentApk())) {
+        Enumeration<? extends ZipEntry> en = z.entries();
+        while (en.hasMoreElements()) {
+          String n = en.nextElement().getName();
+          if (n.startsWith("res/layout") && n.endsWith(".xml")) arr.put(n);
+        }
+      }
+      send("showLayouts", arr.toString());
+      } catch (Exception e) { fail(e); }
+    }).start();
+  }
+
+  /** Decode one binary layout from the current APK to text XML. */
+  @JavascriptInterface public void layoutXml(String entry) {
+    new Thread(() -> { try {
+      if (!currentApk().exists()) throw new IOException("Import an APK first");
+      try (ZipFile z = new ZipFile(currentApk())) {
+        ZipEntry e = z.getEntry(entry);
+        if (e == null) throw new IOException("Layout not found: " + entry);
+        byte[] data;
+        try (InputStream in = z.getInputStream(e)) { data = in.readAllBytes(); }
+        if (data.length > 0 && data[0] == '<') {
+          send("showLayoutXml", new String(data, java.nio.charset.StandardCharsets.UTF_8));
+        } else {
+          send("showLayoutXml", new Axml(data).toXml());
+        }
+      }
+      } catch (Exception e) { fail(e); }
+    }).start();
+  }
+
+  /** Auto-scan current APK and list legitimate one-click operations found. */
+  @JavascriptInterface public void autoScan() {
+    new Thread(() -> { try {
+      if (!currentApk().exists()) throw new IOException("Import an APK first");
+      JSONArray ops = new JSONArray();
+      Axml ax = new Axml(ApkEngine.readManifest(currentApk()));
+      for (Axml.Element e : ax.elements) {
+        Axml.Attr name = e.byId(Axml.ID_NAME);
+        String n = name == null ? "" : ax.str(name.raw >= 0 ? name.raw : name.data);
+        if (n == null) n = "";
+        if (e.tag.equals("uses-permission")) {
+          ops.put(op("Remove permission", n, "permission", n));
+        } else if (e.tag.equals("activity") || e.tag.equals("service")
+            || e.tag.equals("receiver") || e.tag.equals("provider")) {
+          ops.put(op("Disable " + e.tag, n, "component", e.tag + " " + n));
+        }
+      }
+      int layouts = 0, dex = 0, libs = 0, assets = 0;
+      try (ZipFile z = new ZipFile(currentApk())) {
+        Enumeration<? extends ZipEntry> en = z.entries();
+        while (en.hasMoreElements()) {
+          String n = en.nextElement().getName();
+          if (n.startsWith("res/layout") && n.endsWith(".xml")) layouts++;
+          else if (n.endsWith(".dex")) dex++;
+          else if (n.endsWith(".so")) libs++;
+          else if (n.startsWith("assets/")) assets++;
+        }
+      }
+      JSONObject root = new JSONObject();
+      root.put("operations", ops);
+      root.put("layouts", layouts); root.put("dexFiles", dex);
+      root.put("nativeLibs", libs); root.put("assets", assets);
+      send("showScan", root.toString());
+      } catch (Exception e) { fail(e); }
+    }).start();
+  }
+
+  private JSONObject op(String title, String detail, String kind, String value) throws Exception {
+    JSONObject o = new JSONObject();
+    o.put("title", title); o.put("detail", detail);
+    o.put("kind", kind); o.put("value", value);
+    return o;
+  }
+
   @JavascriptInterface public void inspect() {
     new Thread(() -> {
       try {

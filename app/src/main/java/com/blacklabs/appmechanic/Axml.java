@@ -124,6 +124,67 @@ final class Axml {
     return strings.size() + added.size() - 1;
   }
 
+  /** Decode binary XML (manifest or layout) back to readable text XML. */
+  String toXml() {
+    StringBuilder out = new StringBuilder("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n");
+    int depth = 0;
+    for (int i = 0; i < chunks.size(); i++) {
+      int type = chunkTypes.get(i);
+      if (type == 0x0102) {
+        Element e = null;
+        for (Element el : elements) if (el.chunkIndex == i) { e = el; break; }
+        if (e == null) continue;
+        indent(out, depth);
+        out.append('<').append(e.tag);
+        if (depth == 0) out.append(" xmlns:android=\"http://schemas.android.com/apk/res/android\"");
+        for (Attr a : e.attrs) {
+          out.append("\n"); indent(out, depth + 1);
+          out.append("android:").append(a.nameStr).append("=\"")
+             .append(esc(attrValue(a))).append('"');
+        }
+        out.append(">\n");
+        depth++;
+      } else if (type == 0x0103) {
+        depth = Math.max(0, depth - 1);
+        ByteBuffer b = wrap(chunks.get(i));
+        indent(out, depth);
+        out.append("</").append(str(b.getInt(20))).append(">\n");
+      }
+    }
+    return out.toString();
+  }
+
+  private static void indent(StringBuilder out, int depth) {
+    for (int i = 0; i < depth; i++) out.append("    ");
+  }
+
+  private static String esc(String v) {
+    return v == null ? "" : v.replace("&", "&amp;").replace("<", "&lt;")
+        .replace(">", "&gt;").replace("\"", "&quot;");
+  }
+
+  String attrValue(Attr a) {
+    if (a.raw >= 0) { String r = str(a.raw); if (r != null) return r; }
+    switch (a.type) {
+      case 0x03: { String r = str(a.data); return r == null ? "" : r; }
+      case 0x12: return a.data != 0 ? "true" : "false";
+      case 0x10: return String.valueOf(a.data);
+      case 0x11: return "0x" + Integer.toHexString(a.data);
+      case 0x01: return "@" + String.format("%08x", a.data);
+      case 0x02: return "?" + String.format("%08x", a.data);
+      case 0x1c: case 0x1d: case 0x1e: case 0x1f:
+        return String.format("#%08x", a.data);
+      case 0x05: {
+        float v = Float.intBitsToFloat((a.data & 0xffffff00));
+        String[] units = {"px", "dp", "sp", "pt", "in", "mm"};
+        int u = a.data & 0xff;
+        return v + (u < units.length ? units[u] : "dp");
+      }
+      case 0x04: return String.valueOf(Float.intBitsToFloat(a.data));
+      default: return String.valueOf(a.data);
+    }
+  }
+
   Element first(String tag) {
     for (Element e : elements) if (e.tag.equals(tag)) return e;
     return null;
